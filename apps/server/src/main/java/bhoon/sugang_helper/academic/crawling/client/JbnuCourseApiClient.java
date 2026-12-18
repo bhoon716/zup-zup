@@ -20,10 +20,13 @@ import java.net.URISyntaxException;
 import java.net.http.HttpClient;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.zip.GZIPInputStream;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.event.Level;
@@ -51,6 +54,7 @@ public class JbnuCourseApiClient implements CourseApiClient {
     private static final String ATTEMPT_KEY = "attempt";
     private static final String CERT_DIVISION_KEY = "certDiv";
     private static final String EVENT_KEY = "event";
+    private static final String GRADE_CODE_KEY = "gradeCode";
     private static final String RESULT_KEY = "result";
     private static final String SEMESTER_KEY = "semester";
     private static final String STAGE_KEY = "stage";
@@ -74,6 +78,9 @@ public class JbnuCourseApiClient implements CourseApiClient {
 
     @Value("${jbnu.api.retry-wait-ms:1000}")
     private int retryWaitMs;
+
+    @Value("${jbnu.api.inter-request-delay-ms:100}")
+    private long interRequestDelayMs;
 
     @Value("${jbnu.api.max-response-bytes:10485760}")
     private int maximumResponseBytes;
@@ -115,24 +122,19 @@ public class JbnuCourseApiClient implements CourseApiClient {
         return DEFAULT_CERT_DIVISION;
     }
 
-    private byte[] requestCourseData(RestClient restClient, CourseRequest courseRequest) {
-        try {
-            return restClient.post()
-                    .uri(apiUrl)
-                    .header(HttpHeaders.ACCEPT, "application/json, */*")
-                    .header("Accept-Language", "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7")
-                    .header(HttpHeaders.CACHE_CONTROL, NO_CACHE)
-                    .header("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8")
-                    .header("Origin", originOf(apiUrl))
-                    .header("Referer", bootstrapUrl)
-                    .header(HttpHeaders.PRAGMA, NO_CACHE)
-                    .header("X-Requested-With", "XMLHttpRequest")
-                    .header("xb_req_type", "enc")
-                    .body(JbnuJumpRequestEncoder.encode(buildRequestFields(courseRequest)))
-                    .exchange((request, response) -> readResponse(response));
-        } catch (Exception exception) {
-            throw upstreamFailure(CrawlerFailureStage.COURSE_API, exception);
-        }
+    private RestClient.RequestBodySpec prepareCourseRequest(RestClient restClient, CourseRequest courseRequest) {
+        return restClient.post()
+                .uri(apiUrl)
+                .header(HttpHeaders.ACCEPT, "application/json, */*")
+                .header("Accept-Language", "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7")
+                .header(HttpHeaders.CACHE_CONTROL, NO_CACHE)
+                .header("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8")
+                .header("Origin", originOf(apiUrl))
+                .header("Referer", bootstrapUrl)
+                .header(HttpHeaders.PRAGMA, NO_CACHE)
+                .header("X-Requested-With", "XMLHttpRequest")
+                .header("xb_req_type", "enc")
+                .body(JbnuJumpRequestEncoder.encode(buildRequestFields(courseRequest)));
     }
 
     private Map<String, String> buildRequestFields(CourseRequest request) {
@@ -147,7 +149,7 @@ public class JbnuCourseApiClient implements CourseApiClient {
         values.put("strProfNm", "");
         values.put("strMngClgCd", "");
         values.put("strMngScsbjtCd", "");
-        values.put("strScyrDivCd", "");
+        values.put("strScyrDivCd", request.gradeCode());
         values.put("strRlmDivCd", "");
         values.put("strCultDivCd", "");
         values.put("strMtcltnYr", "");
@@ -247,13 +249,13 @@ public class JbnuCourseApiClient implements CourseApiClient {
         return exception;
     }
 
-    private void recordUpstreamLatency(long startedAt) {
+    private void recordUpstreamLatency(long elapsedNanos) {
         if (meterRegistry == null) {
             return;
         }
         Timer timer = meterRegistry.timer("crawler.upstream.latency");
         if (timer != null) {
-            timer.record(System.nanoTime() - startedAt, TimeUnit.NANOSECONDS);
+            timer.record(elapsedNanos, TimeUnit.NANOSECONDS);
         }
     }
 
@@ -271,6 +273,7 @@ public class JbnuCourseApiClient implements CourseApiClient {
                 .addKeyValue(YEAR_KEY, request.year())
                 .addKeyValue(SEMESTER_KEY, request.semester())
                 .addKeyValue(CERT_DIVISION_KEY, request.certDivision())
+                .addKeyValue(GRADE_CODE_KEY, request.gradeCode())
                 .addKeyValue(STAGE_KEY, stage)
                 .addKeyValue(ATTEMPT_KEY, attempt)
                 .addKeyValue("maximumAttempts", maxRetries + 1)
@@ -287,6 +290,7 @@ public class JbnuCourseApiClient implements CourseApiClient {
                 .addKeyValue(YEAR_KEY, request.year())
                 .addKeyValue(SEMESTER_KEY, request.semester())
                 .addKeyValue(CERT_DIVISION_KEY, request.certDivision())
+                .addKeyValue(GRADE_CODE_KEY, request.gradeCode())
                 .addKeyValue(STAGE_KEY, stage)
                 .addKeyValue(ATTEMPT_KEY, attempt)
                 .addKeyValue("waitMs", waitTime)
@@ -320,48 +324,120 @@ public class JbnuCourseApiClient implements CourseApiClient {
 
     private class JumpSession implements Session {
 
-        private final CookieManager cookieManager = new CookieManager();
-        private HttpClient httpClient;
-        private RestClient restClient;
+        private final ReentrantLock requestSpacingLock = new ReentrantLock(true);
+        private final List<JumpConnection> retiredConnections = new ArrayList<>();
+        private volatile JumpConnection sharedConnection = new JumpConnection();
+        private long nextRequestStart = System.nanoTime();
 
         @Override
-        public InputStream fetchCourseDataStream(String year, String semester, String certDivision) {
-            CourseRequest request = new CourseRequest(year, semester, resolveCertDivision(certDivision));
+        public InputStream fetchCourseDataStream(String year, String semester, Query query, Runnable onRequestStart) {
+            CourseRequest request = new CourseRequest(year, semester, resolveCertDivision(query.certDivision()),
+                    query.gradeCode());
+            byte[] bodyBytes = fetchWithRetries(request, onRequestStart);
+            return new BoundedInputStream(new ByteArrayInputStream(bodyBytes), maximumResponseBytes);
+        }
+
+        private byte[] fetchWithRetries(CourseRequest request, Runnable onRequestStart) {
             int attempt = 1;
 
             while (true) {
-                long startedAt = System.nanoTime();
                 try {
-                    byte[] bodyBytes = requestCourseData(authenticatedClient(), request);
-                    recordUpstreamLatency(startedAt);
-                    return new BoundedInputStream(new ByteArrayInputStream(bodyBytes), maximumResponseBytes);
-                } catch (Exception failure) {
-                    close();
-                    recordUpstreamLatency(startedAt);
+                    return fetchAttempt(request, onRequestStart, attempt);
+                } catch (CrawlerUpstreamException failure) {
                     retryOrThrow(request, attempt, failure);
                     attempt++;
                 }
             }
         }
 
-        @Override
-        public void close() {
-            if (httpClient == null) {
-                return;
+        private byte[] fetchAttempt(CourseRequest request, Runnable onRequestStart, int attempt) {
+            if (attempt == 1) {
+                return requestCourseData(sharedConnection, request, onRequestStart);
             }
-            httpClient.close();
-            cookieManager.getCookieStore().removeAll();
+            JumpConnection retryConnection = new JumpConnection();
+            try {
+                byte[] response = requestCourseData(retryConnection, request, onRequestStart);
+                replaceSharedConnection(retryConnection);
+                return response;
+            } catch (RuntimeException | Error failure) {
+                retryConnection.close();
+                throw failure;
+            }
         }
 
-        private RestClient authenticatedClient() {
-            if (httpClient == null || httpClient.isTerminated()) {
-                httpClient = createHttpClient();
-                restClient = createRestClient(httpClient);
+        private synchronized void replaceSharedConnection(JumpConnection retryConnection) {
+            // 진행 중인 요청이 쓸 수 있으므로 기존 연결은 수집이 끝날 때 닫는다.
+            retiredConnections.add(sharedConnection);
+            sharedConnection = retryConnection;
+        }
+
+        private byte[] requestCourseData(JumpConnection connection, CourseRequest courseRequest,
+                                         Runnable onRequestStart) {
+            long startedAt = System.nanoTime();
+            long pacingNanos = 0;
+            try {
+                var request = prepareCourseRequest(connection.authenticatedClient(), courseRequest);
+                long pacingStartedAt = System.nanoTime();
+                awaitRequestStart();
+                pacingNanos = System.nanoTime() - pacingStartedAt;
+                onRequestStart.run();
+                return request.exchange((sentRequest, response) -> readResponse(response));
+            } catch (InterruptedException exception) {
+                Thread.currentThread().interrupt();
+                throw new CustomException(ErrorCode.INTERNAL_ERROR, "강의 조회 간격 대기 중 중단되었습니다.");
+            } catch (CrawlerUpstreamException exception) {
+                throw exception;
+            } catch (Exception exception) {
+                throw upstreamFailure(CrawlerFailureStage.COURSE_API, exception);
+            } finally {
+                recordUpstreamLatency(System.nanoTime() - startedAt - pacingNanos);
             }
-            if (needsSessionCookies()) {
-                fetchSessionCookies();
+        }
+
+        private void awaitRequestStart() throws InterruptedException {
+            requestSpacingLock.lockInterruptibly();
+            try {
+                long remaining = nextRequestStart - System.nanoTime();
+                while (remaining > 0) {
+                    TimeUnit.NANOSECONDS.sleep(remaining);
+                    remaining = nextRequestStart - System.nanoTime();
+                }
+                long interval = TimeUnit.MILLISECONDS.toNanos(Math.max(0, interRequestDelayMs));
+                nextRequestStart = System.nanoTime() + interval;
+            } finally {
+                requestSpacingLock.unlock();
             }
-            return restClient;
+        }
+
+        @Override
+        public void close() {
+            sharedConnection.close();
+            retiredConnections.forEach(JumpConnection::close);
+        }
+    }
+
+    private class JumpConnection implements AutoCloseable {
+
+        private final ReentrantLock bootstrapLock = new ReentrantLock();
+        private final CookieManager cookieManager = new CookieManager();
+        private final HttpClient httpClient = createHttpClient();
+        private final RestClient restClient = createRestClient(httpClient);
+
+        private RestClient authenticatedClient() throws InterruptedException {
+            bootstrapLock.lockInterruptibly();
+            try {
+                if (needsSessionCookies()) {
+                    fetchSessionCookies();
+                }
+                return restClient;
+            } finally {
+                bootstrapLock.unlock();
+            }
+        }
+
+        @Override
+        public void close() {
+            httpClient.close();
         }
 
         private HttpClient createHttpClient() {
@@ -407,6 +483,6 @@ public class JbnuCourseApiClient implements CourseApiClient {
         }
     }
 
-    private record CourseRequest(String year, String semester, String certDivision) {
+    private record CourseRequest(String year, String semester, String certDivision, String gradeCode) {
     }
 }

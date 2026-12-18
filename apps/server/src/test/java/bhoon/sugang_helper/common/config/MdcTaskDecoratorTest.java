@@ -54,4 +54,28 @@ class MdcTaskDecoratorTest {
         assertThat(leakedCorrelationId).isNull();
         assertThat(leakedWorkerValue).isNull();
     }
+
+    @Test
+    @DisplayName("반환값을 수집하는 작업에도 제출 문맥을 전달하고 기존 작업자 문맥을 복원한다")
+    void decoratedCallableReturnsValueAndRestoresContext() throws Exception {
+        // given
+        var decorator = new MdcTaskDecorator();
+        MDC.put(CORRELATION_ID_KEY, "request-123");
+        var task = decorator.decorateCallable(() -> MDC.get(CORRELATION_ID_KEY));
+
+        // when
+        String submittedValue = executor.submit(() -> {
+            MDC.put(CORRELATION_ID_KEY, "worker-context");
+            try {
+                String result = task.call();
+                assertThat(MDC.get(CORRELATION_ID_KEY)).isEqualTo("worker-context");
+                return result;
+            } finally {
+                MDC.clear();
+            }
+        }).get();
+
+        // then
+        assertThat(submittedValue).isEqualTo("request-123");
+    }
 }
