@@ -130,7 +130,7 @@ class CourseCrawlCompletionTransactionTest {
         // given
         courseRepository.saveAndFlush(fullCourse());
         List<ParsedCourse> courses = new ArrayList<>();
-        for (int index = 0; index < 100; index++) {
+        for (int index = 0; index < 500; index++) {
             courses.add(parsedCourse("new-course-" + index, 59));
         }
         courses.add(parsedCourseWithAvailableSeat());

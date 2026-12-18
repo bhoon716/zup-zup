@@ -32,7 +32,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Slf4j
 public class CourseCatalogSynchronizationService {
 
-    private static final int CHUNK_SIZE = 100;
+    private static final int CHUNK_SIZE = 500;
 
     private final CourseRepository courseRepository;
     private final CourseSeatHistoryRepository courseSeatHistoryRepository;
