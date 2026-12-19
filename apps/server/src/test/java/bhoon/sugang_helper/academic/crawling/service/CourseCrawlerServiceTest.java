@@ -97,7 +97,7 @@ class CourseCrawlerServiceTest {
 
 
         assertThat(started).isTrue();
-        verify(courseCrawlCompletionService).complete(List.of(course));
+        verify(courseCrawlCompletionService).complete(YEAR, SEMESTER, List.of(course));
     }
 
     @Test
@@ -154,7 +154,7 @@ class CourseCrawlerServiceTest {
 
         assertThatThrownBy(() -> courseCrawlerService.crawlAndSaveCourses(YEAR, SEMESTER))
                 .isSameAs(failure);
-        verify(courseCrawlCompletionService, never()).complete(any());
+        verify(courseCrawlCompletionService, never()).complete(any(), any(), any());
         verify(crawlerRunStateService).recordFailure(CrawlerFailureStage.FETCH_PARSE, failure);
     }
 
@@ -250,7 +250,7 @@ class CourseCrawlerServiceTest {
                 .isInstanceOf(CustomException.class)
                 .satisfies(exception -> assertThat(((CustomException) exception).getErrorCode())
                         .isEqualTo(ErrorCode.CRAWLER_PARSING_ERROR));
-        verify(courseCrawlCompletionService, never()).complete(any());
+        verify(courseCrawlCompletionService, never()).complete(any(), any(), any());
         verify(crawlerRunStateService)
                 .recordFailure(eq(CrawlerFailureStage.FETCH_PARSE), any(CustomException.class));
     }
@@ -262,7 +262,7 @@ class CourseCrawlerServiceTest {
         ParsedCourse course = mock(ParsedCourse.class);
         RuntimeException failure = new IllegalStateException("database unavailable");
         given(courseCrawlFetcher.fetch(YEAR, SEMESTER)).willReturn(List.of(course));
-        Mockito.doThrow(failure).when(courseCrawlCompletionService).complete(List.of(course));
+        Mockito.doThrow(failure).when(courseCrawlCompletionService).complete(YEAR, SEMESTER, List.of(course));
 
 
         assertThatThrownBy(() -> courseCrawlerService.crawlAndSaveCourses(YEAR, SEMESTER))

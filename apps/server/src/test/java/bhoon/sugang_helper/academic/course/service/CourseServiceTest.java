@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.verify;
 
 import bhoon.sugang_helper.academic.course.dto.criteria.CourseSearchCriteria;
 import bhoon.sugang_helper.academic.course.dto.request.CourseSearchCondition;
@@ -20,7 +21,10 @@ import bhoon.sugang_helper.common.api.error.CustomException;
 import bhoon.sugang_helper.common.api.error.ErrorCode;
 import bhoon.sugang_helper.identity.api.users.UserIdentity;
 import bhoon.sugang_helper.identity.user.service.UserIdentityQueryService;
+import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -83,7 +87,7 @@ class CourseServiceTest {
 
     private void mockSearchContext() {
         given(searchContextProvider.getCurrentContext())
-                .willReturn(new CourseSearchContext(ACADEMIC_YEAR, SemesterType.fromCode(SEMESTER), null));
+                .willReturn(new CourseSearchContext(ACADEMIC_YEAR, SemesterType.fromCode(SEMESTER)));
     }
 
     @Test
@@ -120,6 +124,62 @@ class CourseServiceTest {
 
 
         assertThat(response.getName()).isEqualTo(COURSE_NAME);
+    }
+
+    @Test
+    @DisplayName("다른 학기만 수집했다면 조회한 학기의 미기록 시각을 비워 둔다")
+    void doesNotUseGlobalCrawlTimeForUnrecordedTerm() {
+        Course course = createCourse();
+        given(courseRepository.findWithSchedulesByCourseKey(COURSE_KEY)).willReturn(Optional.of(course));
+        given(searchContextProvider.getCurrentContext())
+                .willReturn(new CourseSearchContext(ACADEMIC_YEAR, SemesterType.SECOND_SEMESTER));
+
+        assertThat(courseService.getCourse(COURSE_KEY).getLastCrawledAt()).isNull();
+        verify(searchContextProvider).findLastSuccessByTerms(Set.of(ACADEMIC_YEAR + ":" + SEMESTER));
+    }
+
+    @Test
+    @DisplayName("기본 수집 대상과 다른 강의 상세에는 조회 강의 학기의 성공 시각을 표시한다")
+    void detailUsesCourseTermInsteadOfDefaultTarget() {
+        Course course = createCourse();
+        LocalDateTime courseUpdate = LocalDateTime.of(2026, 12, 19, 9, 0);
+        given(courseRepository.findWithSchedulesByCourseKey(COURSE_KEY)).willReturn(Optional.of(course));
+        given(searchContextProvider.getCurrentContext())
+                .willReturn(new CourseSearchContext(ACADEMIC_YEAR, SemesterType.SECOND_SEMESTER));
+        given(searchContextProvider.findLastSuccessByTerms(Set.of(ACADEMIC_YEAR + ":" + SEMESTER)))
+                .willReturn(Map.of(ACADEMIC_YEAR + ":" + SEMESTER, courseUpdate));
+
+        CourseDetailResponse response = courseService.getCourse(COURSE_KEY);
+
+        assertThat(response.getLastCrawledAt()).isEqualTo(courseUpdate);
+        assertThat(response.getIsSubscribable()).isFalse();
+    }
+
+    @Test
+    @DisplayName("검색 결과는 학기별 마지막 수집 시각을 한 번의 조회로 가져온다")
+    void searchUsesEachReturnedTermAndBatchesLookup() {
+        Course firstTerm = createCourse();
+        String secondTermCode = SemesterType.SECOND_SEMESTER.getCode();
+        Course secondTerm = Course.builder().courseKey("CK2").academicYear(ACADEMIC_YEAR)
+                .semester(secondTermCode).capacity(50).current(10).build();
+        LocalDateTime firstUpdate = LocalDateTime.of(2026, 12, 19, 9, 0);
+        LocalDateTime secondUpdate = firstUpdate.plusHours(1);
+        String firstKey = ACADEMIC_YEAR + ":" + SEMESTER;
+        String secondKey = ACADEMIC_YEAR + ":" + secondTermCode;
+        Pageable page = PageRequest.of(0, 10);
+        mockSearchContext();
+        given(courseSearchReadRepository.searchCourses(any(CourseSearchCriteria.class), any(Pageable.class)))
+                .willReturn(new SliceImpl<>(List.of(firstTerm, secondTerm), page, true));
+        given(searchContextProvider.findLastSuccessByTerms(Set.of(firstKey, secondKey)))
+                .willReturn(Map.of(firstKey, firstUpdate, secondKey, secondUpdate));
+
+        Slice<CourseResponse> responses = courseService.searchCourses(
+                CourseSearchCondition.builder().name("테스트").build(), page);
+
+        assertThat(responses.hasNext()).isTrue();
+        assertThat(responses.getContent()).extracting(CourseResponse::getLastCrawledAt)
+                .containsExactly(firstUpdate, secondUpdate);
+        verify(searchContextProvider).findLastSuccessByTerms(Set.of(firstKey, secondKey));
     }
 
     @Test

@@ -24,6 +24,7 @@ courses
 crawler_run_failures
 crawler_settings
 crawler_status
+crawler_term_successes
 custom_schedule_times
 custom_schedules
 dday_settings

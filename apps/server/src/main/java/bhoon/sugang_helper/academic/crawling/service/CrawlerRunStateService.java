@@ -31,8 +31,7 @@ public class CrawlerRunStateService implements CrawlerRuns {
     private final OperationalAlerts slackAlertService;
 
     @Transactional
-    public void markSuccess() {
-        LocalDateTime occurredAt = LocalDateTime.now();
+    public void markSuccess(LocalDateTime occurredAt) {
         CrawlerStatus status = crawlerStatusRepository.findById(CrawlerStatus.SINGLETON_ID)
                 .orElseGet(CrawlerStatus::initial);
         status.markSuccess(occurredAt);

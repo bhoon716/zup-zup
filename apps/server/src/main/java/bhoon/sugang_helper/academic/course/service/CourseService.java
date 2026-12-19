@@ -14,6 +14,11 @@ import bhoon.sugang_helper.common.api.error.CustomException;
 import bhoon.sugang_helper.common.api.error.ErrorCode;
 import bhoon.sugang_helper.common.api.web.PageableGuard;
 import bhoon.sugang_helper.identity.api.users.CurrentUserQuery;
+import bhoon.sugang_helper.academic.crawling.entity.CrawlerTermSuccess;
+import java.time.LocalDateTime;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Slice;
@@ -40,9 +45,11 @@ public class CourseService {
             userId = currentUserQuery.requireCurrentUser().id();
         }
         CourseSearchCriteria criteria = condition.toCriteria(userId);
-        return courseSearchReadRepository.searchCourses(criteria, PageableGuard.requireBounded(pageable))
-                .map(course -> CourseResponse.from(
-                        course, context.year(), context.semester().getCode(), context.lastCrawledAt()));
+        Slice<Course> courses = courseSearchReadRepository.searchCourses(criteria, PageableGuard.requireBounded(pageable));
+        Set<String> termKeys = courses.getContent().stream().map(CourseService::termKey).collect(Collectors.toSet());
+        Map<String, LocalDateTime> lastSuccessByTerm = searchContextProvider.findLastSuccessByTerms(termKeys);
+        return courses.map(course -> CourseResponse.from(
+                course, context.year(), context.semester().getCode(), lastSuccessByTerm.get(termKey(course))));
     }
 
     public CourseDetailResponse getCourse(String courseKey) {
@@ -54,7 +61,13 @@ public class CourseService {
                         course.getCourseKey(), course.getSubjectCode(), course.getProfessor(), user.id()))
                 .orElse(false);
 
+        String termKey = termKey(course);
+        LocalDateTime lastSuccess = searchContextProvider.findLastSuccessByTerms(Set.of(termKey)).get(termKey);
         return CourseDetailResponse.from(
-                course, context.year(), context.semester().getCode(), isReviewed, context.lastCrawledAt());
+                course, context.year(), context.semester().getCode(), isReviewed, lastSuccess);
+    }
+
+    private static String termKey(Course course) {
+        return CrawlerTermSuccess.keyOf(course.getAcademicYear(), course.getSemester());
     }
 }
