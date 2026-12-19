@@ -15,10 +15,12 @@
 /.agents/*
 !/.agents/skills/
 /.agents/skills/*
-!/.agents/skills/zup-zup-repo-management/
-!/.agents/skills/zup-zup-repo-management/**
-!/.agents/skills/korean-commit-messages/
-!/.agents/skills/korean-commit-messages/**
+!/.agents/skills/commit/
+!/.agents/skills/commit/**
+!/.agents/skills/pr/
+!/.agents/skills/pr/**
+!/.agents/skills/issue/
+!/.agents/skills/issue/**
 !/.agents/scripts/
 !/.agents/scripts/**
 !/.agents/docs/
