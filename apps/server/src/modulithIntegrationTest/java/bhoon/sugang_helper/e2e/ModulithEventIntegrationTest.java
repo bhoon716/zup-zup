@@ -20,6 +20,7 @@ import bhoon.sugang_helper.academic.events.SeatOpenedEvent;
 import bhoon.sugang_helper.audit.repository.AdminActionLogRepository;
 import bhoon.sugang_helper.common.alert.SlackAlertService;
 import bhoon.sugang_helper.common.api.error.ErrorCode;
+import bhoon.sugang_helper.identity.auth.service.SessionInvalidator;
 import bhoon.sugang_helper.identity.auth.service.SessionPrincipal;
 import bhoon.sugang_helper.identity.events.UserWithdrawnEvent;
 import bhoon.sugang_helper.identity.user.entity.User;
@@ -56,6 +57,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.net.CookieManager;
 import java.net.CookiePolicy;
+import java.net.HttpCookie;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.net.http.HttpClient;
@@ -65,6 +67,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -89,6 +92,8 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.env.Environment;
+import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.orm.jpa.JpaTransactionManager;
@@ -96,6 +101,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
+import org.springframework.session.data.redis.RedisIndexedSessionRepository;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -174,6 +180,7 @@ class ModulithEventIntegrationTest {
     private static final String COURSE_KEY = "modulith-e2e-course";
     private static final String EMAIL = "module-e2e@example.invalid";
     private static final String OTHER_EMAIL = "other-inbox@example.invalid";
+    private static final String MY_PROFILE = "/api/v1/users/me";
     private static final String INBOX = "/api/v1/notifications/inbox";
     private static final String ADMIN_ANNOUNCEMENTS = "/api/v1/admin/announcements";
     private static final String ADMIN_FEEDBACKS = "/api/v1/admin/feedbacks";
@@ -195,6 +202,14 @@ class ModulithEventIntegrationTest {
     @Autowired private ObjectMapper mapper;
 
     @Autowired private PlatformTransactionManager transactionManager;
+
+    @Autowired private UserRepository userRepository;
+
+    @Autowired private RedisIndexedSessionRepository sessionRepository;
+
+    @Autowired private StringRedisTemplate redis;
+
+    @MockitoSpyBean private SessionInvalidator sessionInvalidator;
 
     @MockitoBean private CourseApiClient courseApi;
 
@@ -338,53 +353,155 @@ class ModulithEventIntegrationTest {
         assertThat(state.path("courses").asInt()).isEqualTo(1);
     }
 
-    @Test
-    @DisplayName("탈퇴 리스너는 구독·문의·알림함 항목을 숨긴다")
-    void fullApplicationDiscoversWithdrawalListeners() throws Exception {
+    @Nested
+    class Withdrawal {
 
-        seedInbox(1);
-        loginFixture();
-        assertThat(seatAlerts("").path("totalElements").asInt()).isEqualTo(1);
+        @Test
+        @DisplayName("탈퇴 리스너는 구독·문의·알림함 항목을 숨긴다")
+        void fullApplicationDiscoversWithdrawalListeners() throws Exception {
 
-
-        assertThat(post("/withdraw?rollback=false").statusCode()).isEqualTo(200);
-
-        JsonNode state = state();
-        assertThat(state.path("withdrawn").asInt()).isEqualTo(1);
-        assertThat(state.path("activeSubscriptions").asInt()).isEqualTo(1);
-        assertThat(state.path("activeFeedback").asInt()).isZero();
-        assertThat(state.path("activeInbox").asInt()).isEqualTo(1);
-        assertThat(state.path("devices").asInt()).isZero();
-        assertThat(get(INBOX).statusCode()).isEqualTo(401);
-        loginFixture("?other=true");
-        assertThat(seatAlerts("").path("totalElements").asInt()).isEqualTo(1);
-    }
-
-    @Test
-    @DisplayName("호출자 실패는 모든 탈퇴 리스너의 DB 변경을 롤백한다")
-    void callerFailureRollsBackAllWithdrawalListeners() throws Exception {
-
-        seedInbox(1);
-        loginFixture();
+            seedInbox(1);
+            loginFixture();
+            assertThat(seatAlerts("").path("totalElements").asInt()).isEqualTo(1);
 
 
-        assertThat(post("/withdraw?rollback=true").statusCode()).isEqualTo(500);
-        assertWithdrawalRolledBack(state(), 2);
-        loginFixture();
-        assertThat(seatAlerts("").path("totalElements").asInt()).isEqualTo(1);
-    }
+            assertThat(post("/withdraw?rollback=false").statusCode()).isEqualTo(200);
 
-    @Test
-    @DisplayName("탈퇴 리스너 실패가 HTTP 오류로 전달되고 계정 변경도 롤백된다")
-    void withdrawalListenerFailureReachesHttpAndRollsBackAccount() throws Exception {
+            JsonNode state = state();
+            assertThat(state.path("withdrawn").asInt()).isEqualTo(1);
+            assertThat(state.path("activeSubscriptions").asInt()).isEqualTo(1);
+            assertThat(state.path("activeFeedback").asInt()).isZero();
+            assertThat(state.path("activeInbox").asInt()).isEqualTo(1);
+            assertThat(state.path("devices").asInt()).isZero();
+            assertThat(get(INBOX).statusCode()).isEqualTo(401);
+            loginFixture("?other=true");
+            assertThat(seatAlerts("").path("totalElements").asInt()).isEqualTo(1);
+        }
 
-        doThrow(new IllegalStateException("forced isolated feedback failure"))
-                .when(feedback).findAllByUserId(any());
+        @Test
+        @DisplayName("호출자 롤백 시 탈퇴 리스너의 DB 변경과 두 기기의 인증 상태를 보존한다")
+        void callerFailureRollsBackAllWithdrawalListeners() throws Exception {
+            seedInbox(1);
+            WithdrawalSessions sessions = loginTwoDevicesWithVerifiedEmail();
 
+            assertThat(post("/withdraw?rollback=true").statusCode()).isEqualTo(500);
 
-        assertThat(post("/withdraw?rollback=false").statusCode()).isEqualTo(500);
+            assertWithdrawalRolledBack(state(), 2);
+            assertSessionsPreserved(sessions);
+            assertThat(seatAlerts("").path("totalElements").asInt()).isEqualTo(1);
+            assertThat(getAs(sessions.otherDevice(), MY_PROFILE).statusCode()).isEqualTo(200);
+        }
 
-        assertWithdrawalRolledBack(state(), 1);
+        @Test
+        @DisplayName("실제 탈퇴 API의 리스너 실패는 DB와 기존 세션을 유지한다")
+        void withdrawalListenerFailureReachesHttpAndRollsBackAccount() throws Exception {
+            WithdrawalSessions sessions = loginTwoDevicesWithVerifiedEmail();
+            doThrow(new IllegalStateException("forced isolated feedback failure"))
+                    .when(feedback).findAllByUserId(any());
+
+            assertThat(deleteMyProfile().statusCode()).isEqualTo(500);
+
+            assertWithdrawalRolledBack(state(), 1);
+            assertSessionsPreserved(sessions);
+            assertThat(get(MY_PROFILE).statusCode()).isEqualTo(200);
+            assertThat(getAs(sessions.otherDevice(), MY_PROFILE).statusCode()).isEqualTo(200);
+        }
+
+        @Test
+        @DisplayName("실제 탈퇴 API가 커밋되면 두 기기의 로그인과 이메일 인증 상태를 정리한다")
+        void committedWithdrawalClearsBothDevicesAndVerification() throws Exception {
+            WithdrawalSessions sessions = loginTwoDevicesWithVerifiedEmail();
+
+            assertThat(deleteMyProfile().statusCode()).isEqualTo(200);
+
+            assertThat(state().path("withdrawn").asInt()).isEqualTo(1);
+            assertThat(redis.hasKey(sessions.verificationKey())).isFalse();
+            assertThat(sessionRepository.findById(sessions.currentSessionId())).isNull();
+            assertThat(sessionRepository.findById(sessions.otherSessionId())).isNull();
+            assertThat(get(MY_PROFILE).statusCode()).isEqualTo(401);
+            assertThat(getAs(sessions.otherDevice(), MY_PROFILE).statusCode()).isEqualTo(401);
+        }
+
+        @Test
+        @DisplayName("세션 일괄 정리에 실패해도 탈퇴는 유지되고 남은 세션은 인증에서 거절한다")
+        void sessionCleanupFailureStillDeniesAccessFromAnotherDevice() throws Exception {
+            WithdrawalSessions sessions = loginTwoDevicesWithVerifiedEmail();
+            doThrow(new DataAccessResourceFailureException("isolated cleanup failure"))
+                    .when(sessionInvalidator).invalidateAll(sessions.userId(), EMAIL);
+
+            assertThat(deleteMyProfile().statusCode()).isEqualTo(200);
+
+            assertThat(state().path("withdrawn").asInt()).isEqualTo(1);
+            assertThat(redis.hasKey(sessions.verificationKey())).isFalse();
+            assertThat(sessionRepository.findById(sessions.currentSessionId())).isNull();
+            assertThat(sessionRepository.findById(sessions.otherSessionId())).isNotNull();
+            assertThat(getAs(sessions.otherDevice(), MY_PROFILE).statusCode()).isEqualTo(401);
+            assertThat(sessionRepository.findById(sessions.otherSessionId())).isNull();
+        }
+
+        private WithdrawalSessions loginTwoDevicesWithVerifiedEmail() throws Exception {
+            loginFixture();
+            HttpClient otherDevice = loginSecondDevice();
+            Long userId = userRepository.findByEmail(EMAIL).orElseThrow().getId();
+            String currentSessionId = sessionId(browser);
+            String otherSessionId = sessionId(otherDevice);
+            String verifiedKey = seedVerifiedEmail(userId);
+            assertThat(currentSessionId).isNotEqualTo(otherSessionId);
+            assertThat(sessionRepository.findById(currentSessionId)).isNotNull();
+            assertThat(sessionRepository.findById(otherSessionId)).isNotNull();
+            return new WithdrawalSessions(userId, otherDevice, currentSessionId, otherSessionId, verifiedKey);
+        }
+
+        private void assertSessionsPreserved(WithdrawalSessions sessions) {
+            assertThat(sessionRepository.findById(sessions.currentSessionId())).isNotNull();
+            assertThat(sessionRepository.findById(sessions.otherSessionId())).isNotNull();
+            assertThat(redis.opsForValue().get(sessions.verificationKey())).isEqualTo("true");
+        }
+
+        private HttpClient loginSecondDevice() throws Exception {
+            HttpClient device = HttpClient.newBuilder().cookieHandler(new CookieManager(null, CookiePolicy.ACCEPT_ALL))
+                    .connectTimeout(Duration.ofSeconds(5)).build();
+            HttpResponse<String> token = getAs(device, "/api/auth/csrf");
+            assertThat(token.statusCode()).isEqualTo(200);
+            String deviceCsrf = mapper.readTree(token.body()).path("token").asText();
+            HttpResponse<String> login = device.send(HttpRequest.newBuilder(uri(PREFIX + "/login"))
+                    .timeout(Duration.ofSeconds(20)).header("X-CSRF-TOKEN", deviceCsrf)
+                    .POST(HttpRequest.BodyPublishers.noBody()).build(), HttpResponse.BodyHandlers.ofString());
+            assertThat(login.statusCode()).isEqualTo(200);
+            assertThat(getAs(device, MY_PROFILE).statusCode()).isEqualTo(200);
+            return device;
+        }
+
+        private String seedVerifiedEmail(Long userId) {
+            String key = "EMAIL_VERIFIED:" + userId + ":" + EMAIL;
+            redis.opsForValue().set(key, "true", Duration.ofMinutes(10));
+            return key;
+        }
+
+        private HttpResponse<String> deleteMyProfile() throws Exception {
+            return browser.send(HttpRequest.newBuilder(uri(MY_PROFILE)).timeout(Duration.ofSeconds(20))
+                    .header("X-CSRF-TOKEN", csrf).DELETE().build(), HttpResponse.BodyHandlers.ofString());
+        }
+
+        private HttpResponse<String> getAs(HttpClient device, String path) throws Exception {
+            return device.send(HttpRequest.newBuilder(uri(path)).timeout(Duration.ofSeconds(15)).GET().build(),
+                    HttpResponse.BodyHandlers.ofString());
+        }
+
+        private String sessionId(HttpClient device) {
+            CookieManager manager = (CookieManager) device.cookieHandler().orElseThrow();
+            String encoded = manager.getCookieStore().getCookies().stream()
+                    .filter(cookie -> "SESSION".equals(cookie.getName()))
+                    .map(HttpCookie::getValue)
+                    .findFirst()
+                    .orElseThrow();
+            return new String(Base64.getDecoder().decode(encoded), StandardCharsets.UTF_8);
+        }
+
+        private record WithdrawalSessions(Long userId, HttpClient otherDevice, String currentSessionId,
+                String otherSessionId, String verificationKey) {
+        }
+
     }
 
     @Test

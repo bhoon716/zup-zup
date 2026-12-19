@@ -185,6 +185,6 @@ class UserControllerDiscordOAuthTest {
         assertThat(result.getStatusCode().value()).isEqualTo(200);
         assertThat(result.getBody()).isNull();
         verify(userService).withdraw();
-        verify(authSessionLogout).logout(request, response);
+        verify(authSessionLogout).logoutAfterWithdrawal(request, response);
     }
 }

@@ -2,10 +2,11 @@ package bhoon.sugang_helper.identity.user.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import bhoon.sugang_helper.common.api.error.CustomException;
@@ -35,6 +36,8 @@ import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @ExtendWith(MockitoExtension.class)
 class UserServiceTest {
@@ -95,7 +98,15 @@ class UserServiceTest {
         when(userRepository.findByEmail(TEST_EMAIL)).thenReturn(Optional.of(user));
 
 
-        userService.withdraw();
+        TransactionSynchronizationManager.initSynchronization();
+        try {
+            userService.withdraw();
+            verifyNoInteractions(sessionInvalidator, emailVerificationService);
+            assertThat(TransactionSynchronizationManager.getSynchronizations()).singleElement()
+                    .satisfies(TransactionSynchronization::afterCommit);
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
 
 
         assertThat(user.isDeleted()).isTrue();
@@ -104,11 +115,13 @@ class UserServiceTest {
         assertThat(user.getNotificationEmail()).isNull();
         assertThat(user.getDiscordId()).isNull();
         assertThat(user.hasEnabledNotificationChannels()).isFalse();
-        verify(sessionInvalidator).invalidateAll(1L, TEST_EMAIL);
-        verify(emailVerificationService).clearVerificationState(1L, TEST_EMAIL, NOTIFY_EMAIL);
-        verify(userRepository).saveAndFlush(user);
-        verify(eventPublisher).publishEvent(new UserWithdrawnEvent(1L));
-        verify(userDeviceRepository, times(1)).deleteAllByUserId(1L);
+        var withdrawalOrder = inOrder(userRepository, eventPublisher, userDeviceRepository, sessionInvalidator,
+                emailVerificationService);
+        withdrawalOrder.verify(userRepository).saveAndFlush(user);
+        withdrawalOrder.verify(eventPublisher).publishEvent(new UserWithdrawnEvent(1L));
+        withdrawalOrder.verify(userDeviceRepository).deleteAllByUserId(1L);
+        withdrawalOrder.verify(sessionInvalidator).invalidateAll(1L, TEST_EMAIL);
+        withdrawalOrder.verify(emailVerificationService).clearUserVerificationState(1L, TEST_EMAIL, NOTIFY_EMAIL);
         verify(userRepository, never()).delete(user);
     }
 
@@ -131,11 +144,7 @@ class UserServiceTest {
         assertThatThrownBy(userService::withdraw)
                 .isInstanceOf(ObjectOptimisticLockingFailureException.class);
 
-        verify(sessionInvalidator, never()).invalidateAll(1L, TEST_EMAIL);
-        verify(emailVerificationService, never()).clearVerificationState(
-                ArgumentMatchers.anyLong(), ArgumentMatchers.anyString(),
-                ArgumentMatchers.anyString());
-        verify(userDeviceRepository, never()).deleteAllByUserId(1L);
+        verifyNoInteractions(sessionInvalidator, emailVerificationService, eventPublisher, userDeviceRepository);
     }
 
     @Test

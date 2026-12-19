@@ -8,6 +8,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataAccessException;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.context.SecurityContextRepository;
@@ -15,6 +17,7 @@ import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.session.web.http.HttpSessionIdResolver;
 import org.springframework.stereotype.Service;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class AuthService {
@@ -40,10 +43,27 @@ public class AuthService {
 
     public void logout(HttpServletRequest request, HttpServletResponse response) {
         SecurityContextHolder.clearContext();
+        invalidateSession(request);
+        sessionIdResolver.expireSession(request, response);
+    }
+
+    public void logoutAfterWithdrawal(HttpServletRequest request, HttpServletResponse response) {
+        SecurityContextHolder.clearContext();
+        try {
+            invalidateSession(request);
+        } catch (DataAccessException exception) {
+            log.atWarn().addKeyValue("event", "withdrawal_current_session_cleanup_failed")
+                    .addKeyValue("exceptionType", exception.getClass().getSimpleName())
+                    .log("[SESSION] 탈퇴 후 현재 세션 정리 실패.");
+        } finally {
+            sessionIdResolver.expireSession(request, response);
+        }
+    }
+
+    private void invalidateSession(HttpServletRequest request) {
         HttpSession session = request.getSession(false);
         if (session != null) {
             session.invalidate();
         }
-        sessionIdResolver.expireSession(request, response);
     }
 }

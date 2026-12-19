@@ -1,10 +1,10 @@
 package bhoon.sugang_helper.identity.user.service;
 
+import bhoon.sugang_helper.identity.auth.service.SessionInvalidator;
 import bhoon.sugang_helper.identity.events.UserWithdrawnEvent;
 import org.springframework.context.ApplicationEventPublisher;
 import bhoon.sugang_helper.common.api.error.CustomException;
 import bhoon.sugang_helper.common.api.error.ErrorCode;
-import bhoon.sugang_helper.identity.auth.service.SessionInvalidator;
 import bhoon.sugang_helper.common.api.security.SensitiveDataRedactor;
 import bhoon.sugang_helper.common.api.security.SecurityUtil;
 import bhoon.sugang_helper.identity.api.notifications.NotificationRecipient;
@@ -24,6 +24,8 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @Slf4j
 @Service
@@ -84,11 +86,9 @@ public class UserService implements OnboardingNotificationRecipients {
 
         user.withdraw();
         userRepository.saveAndFlush(user);
-        sessionInvalidator.invalidateAll(userId, email);
-        emailVerificationService.clearVerificationState(userId, email, notificationEmail);
         eventPublisher.publishEvent(new UserWithdrawnEvent(userId));
         userDeviceRepository.deleteAllByUserId(userId);
-        logUserWithdrawn(userId);
+        scheduleWithdrawalAuthInvalidation(userId, email, notificationEmail);
     }
 
     @Transactional
@@ -158,6 +158,35 @@ public class UserService implements OnboardingNotificationRecipients {
                 .orElseThrow(() -> new CustomException(ErrorCode.USER_UNAUTHORIZED));
     }
 
+    private void scheduleWithdrawalAuthInvalidation(Long userId, String loginEmail, String notificationEmail) {
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                invalidateAfterWithdrawal(userId, loginEmail, notificationEmail);
+            }
+        });
+    }
+
+    private void invalidateAfterWithdrawal(Long userId, String loginEmail, String notificationEmail) {
+        log.atInfo().addKeyValue(EVENT_KEY, "user_withdrawn").addKeyValue(USER_ID_KEY, userId)
+                .log("[User] 회원 탈퇴 처리.");
+        runInvalidation(userId, "sessions", () -> sessionInvalidator.invalidateAll(userId, loginEmail));
+        runInvalidation(userId, "email_verification",
+                () -> emailVerificationService.clearUserVerificationState(userId, loginEmail, notificationEmail));
+    }
+
+    private void runInvalidation(Long userId, String step, Runnable invalidation) {
+        try {
+            invalidation.run();
+        } catch (RuntimeException exception) {
+            log.atWarn().addKeyValue(EVENT_KEY, "user_withdrawal_cleanup_failed")
+                    .addKeyValue(USER_ID_KEY, userId)
+                    .addKeyValue("step", step)
+                    .addKeyValue("exceptionType", exception.getClass().getSimpleName())
+                    .log("[User] 회원 탈퇴 후 인증 상태 정리 실패.");
+        }
+    }
+
     private void requireVerifiedNotificationEmail(User user, String requestedEmail) {
         if (requestedEmail != null && !requestedEmail.equals(user.getEmail())
                 && !emailVerificationService.isVerified(user.getId(), requestedEmail)) {
@@ -171,12 +200,6 @@ public class UserService implements OnboardingNotificationRecipients {
                 .addKeyValue("emailEnabled", emailEnabled)
                 .addKeyValue("webPushEnabled", webPushEnabled)
                 .log("[User] 알림 설정 변경.");
-    }
-
-    private void logUserWithdrawn(Long userId) {
-        log.atInfo().addKeyValue(EVENT_KEY, "user_withdrawn")
-                .addKeyValue(USER_ID_KEY, userId)
-                .log("[User] 회원 탈퇴 처리.");
     }
 
     private void logUserOnboardingCompleted(Long userId, String emailFingerprint) {
