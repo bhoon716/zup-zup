@@ -15,7 +15,7 @@ description: 줍줍(bhoon716/zup-zup)의 GitHub 풀 리퀘스트를 생성·수�
    - 이슈 최종 해결은 `Closes #123`, 일부만 해결하면 `Refs #123`을 사용한다. CI 통과는 GitHub에서 확인한 뒤 기록한다.
    - CLI로 PR을 만들거나 수정할 때는 완성한 본문을 `--body-file`로 전달한다.
 4. 유형(`type:feature`, `type:bug`, `type:refactor`, `type:docs`, `type:chore`, `type:security`)과 필요한 영역(`area:web`, `area:server`, `area:db`, `area:infra`, `area:ci`, `area:observability`) 라벨을 적용한다. 필요하면 이슈에 `priority:P0`~`priority:P3`를 부여한다.
-5. 사용자 요청 범위에서 브랜치를 push하고 기존 PR이 있으면 업데이트한다. 새 PR은 기본적으로 Draft로 열고 URL을 보고한다. GitHub Projects 보드는 사용하지 않는다.
+5. 사용자 요청 범위에서 브랜치를 push하고 기존 PR이 있으면 업데이트한다. 새 PR은 일반 PR로 열고 URL을 보고한다. GitHub Projects 보드는 사용하지 않는다.
 
 ## 검증과 병합
 
