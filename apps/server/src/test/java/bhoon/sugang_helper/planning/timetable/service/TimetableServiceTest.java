@@ -111,7 +111,7 @@ class TimetableServiceTest {
 
         mockUser();
         Timetable timetable = Timetable.builder().userId(1L).name("P1").build();
-        given(timetableRepository.findById(1L)).willReturn(Optional.of(timetable));
+        given(timetableRepository.findForUpdateByIdAndUserId(1L, testUser.id())).willReturn(Optional.of(timetable));
 
         given(courseCatalogQuery.existsByCourseKey("CK1")).willReturn(true);
         given(timetableEntryRepository.findByTimetableIdAndCourseKey(1L, "CK1")).willReturn(Optional.empty());
@@ -132,7 +132,7 @@ class TimetableServiceTest {
         TimetableEntry existingEntry = TimetableEntry.builder().timetable(timetable).courseKey("EXISTING").build();
         timetable.addEntry(existingEntry);
 
-        given(timetableRepository.findById(1L)).willReturn(Optional.of(timetable));
+        given(timetableRepository.findForUpdateByIdAndUserId(1L, testUser.id())).willReturn(Optional.of(timetable));
         given(courseCatalogQuery.existsByCourseKey("NEW")).willReturn(true);
         given(timetableEntryRepository.findByTimetableIdAndCourseKey(1L, "NEW")).willReturn(Optional.empty());
 
@@ -141,6 +141,27 @@ class TimetableServiceTest {
 
 
         assertThat(timetable.getEntries()).hasSize(2);
+    }
+
+    @Test
+    @DisplayName("다른 사용자의 시간표에 강좌를 추가할 수 없다")
+    void cannotAddCourseToAnotherUsersTimetable() {
+        mockUser();
+        given(timetableRepository.existsById(1L)).willReturn(true);
+
+        assertThatThrownBy(() -> timetableService.addCourse(1L, "CK1"))
+                .isInstanceOf(CustomException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.FORBIDDEN);
+    }
+
+    @Test
+    @DisplayName("존재하지 않는 시간표에 강좌를 추가할 수 없다")
+    void cannotAddCourseToMissingTimetable() {
+        mockUser();
+
+        assertThatThrownBy(() -> timetableService.addCourse(1L, "CK1"))
+                .isInstanceOf(CustomException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.NOT_FOUND);
     }
 
     @Test
