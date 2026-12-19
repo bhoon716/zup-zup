@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import Script from "next/script";
 import { initializeOnboardingAnalytics } from "./onboarding-events";
@@ -9,11 +9,13 @@ const CLARITY_PROJECT_ID_PATTERN = /^[a-z0-9]+$/i;
 const GA_MEASUREMENT_ID_PATTERN = /^G-[a-z0-9]+$/i;
 
 type DataLayerEntry = IArguments | unknown[];
+type ClarityCommand = ((...args: unknown[]) => void) & { q?: IArguments[] };
 
 declare global {
   interface Window {
     dataLayer: DataLayerEntry[];
     gtag?: (...args: unknown[]) => void;
+    clarity?: ClarityCommand;
   }
 }
 
@@ -43,7 +45,10 @@ function GooglePageViews({ measurementId }: { measurementId: string }) {
 
   useEffect(() => {
     window.dataLayer = window.dataLayer || [];
-    window.gtag = window.gtag || ((...args: unknown[]) => window.dataLayer.push(args));
+    window.gtag ??= function () {
+      // eslint-disable-next-line prefer-rest-params -- Google 태그는 공식 스니펫에서 arguments를 큐에 넣는다.
+      window.dataLayer.push(arguments);
+    };
     if (configuredId.current !== measurementId) {
       window.gtag("js", new Date());
       window.gtag("config", measurementId, {
@@ -68,6 +73,28 @@ function GooglePageViews({ measurementId }: { measurementId: string }) {
   return null;
 }
 
+function ClarityLoader({ projectId }: { projectId: string }) {
+  useLayoutEffect(() => {
+    if (window.clarity) return;
+
+    // 외부 스크립트 실행 전 호출도 공급사 대기열에 쌓는다.
+    const queue: ClarityCommand = function () {
+      // eslint-disable-next-line prefer-rest-params -- Clarity 스니펫과 동일한 명령 형태를 유지한다.
+      (queue.q ??= []).push(arguments);
+    };
+    window.clarity = queue;
+  }, []);
+
+  return (
+    <Script
+      id="microsoft-clarity"
+      data-testid="clarity-script"
+      strategy="afterInteractive"
+      src={`https://www.clarity.ms/tag/${encodeURIComponent(projectId)}`}
+    />
+  );
+}
+
 export function ThirdPartyAnalytics({
   environment,
   clarityProjectId,
@@ -82,14 +109,7 @@ export function ThirdPartyAnalytics({
 
   return (
     <>
-      {clarityId ? (
-        <Script
-          id="microsoft-clarity"
-          data-testid="clarity-script"
-          strategy="afterInteractive"
-          src={`https://www.clarity.ms/tag/${encodeURIComponent(clarityId)}`}
-        />
-      ) : null}
+      {clarityId ? <ClarityLoader projectId={clarityId} /> : null}
       {gaId ? (
         <>
           <Script

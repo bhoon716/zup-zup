@@ -1,3 +1,4 @@
+import { StrictMode } from "react";
 import { render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ThirdPartyAnalytics } from "./third-party-analytics";
@@ -22,6 +23,7 @@ describe("ThirdPartyAnalytics", () => {
     vi.spyOn(onboardingEvents, "initializeOnboardingAnalytics");
     window.history.replaceState({}, "", "/feedbacks?token=secret&message=private");
     delete window.gtag;
+    Reflect.deleteProperty(window, "clarity");
     window.dataLayer = [];
   });
   afterEach(() => vi.restoreAllMocks());
@@ -120,6 +122,9 @@ describe("ThirdPartyAnalytics", () => {
     const { rerender } = render(analytics);
     const commands = () => window.dataLayer.map((entry) => Array.from(entry));
 
+    expect(window.dataLayer.map((entry) => Object.prototype.toString.call(entry))).toEqual([
+      "[object Arguments]", "[object Arguments]", "[object Arguments]",
+    ]);
     expect(commands().map(([command]) => command)).toEqual(["js", "config", "event"]);
     expect(commands()[1]).toEqual([
       "config",
@@ -141,6 +146,23 @@ describe("ThirdPartyAnalytics", () => {
     expect(onboardingEvents.initializeOnboardingAnalytics).toHaveBeenCalledTimes(1);
   });
 
+  it("외부 스크립트 실행 전 Clarity 이벤트를 보관하고 StrictMode 재실행에서도 초기화는 한 번만 한다", () => {
+    render(
+      <StrictMode>
+        <ThirdPartyAnalytics environment="production" clarityProjectId="clarity123" gaMeasurementId="G-ABC123" />
+      </StrictMode>,
+    );
+
+    type ClarityQueue = ((...args: unknown[]) => void) & { q?: IArguments[] };
+    const clarity = Reflect.get(window, "clarity") as ClarityQueue | undefined;
+    expect(typeof clarity).toBe("function");
+    clarity?.("event", "client_error");
+    expect(clarity?.q?.map((entry) => Array.from(entry))).toEqual([["event", "client_error"]]);
+    expect(Object.prototype.toString.call(clarity?.q?.[0])).toBe("[object Arguments]");
+    expect(window.dataLayer.map((entry) => entry[0])).toEqual(["js", "config", "event"]);
+    expect(onboardingEvents.initializeOnboardingAnalytics).toHaveBeenCalledTimes(1);
+  });
+
   it("허용 형식 밖의 구분 문자가 포함된 분석 ID로 스크립트를 만들지 않는다", () => {
     render(
       <ThirdPartyAnalytics
@@ -152,5 +174,6 @@ describe("ThirdPartyAnalytics", () => {
 
     expect(document.querySelector("script")).toBeNull();
     expect(window.dataLayer).toHaveLength(0);
+    expect(Reflect.get(window, "clarity")).toBeUndefined();
   });
 });
