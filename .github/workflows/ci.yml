@@ -20,6 +20,7 @@ jobs:
       web: ${{ steps.filter.outputs.web }}
       server: ${{ steps.filter.outputs.server }}
       docker_image: ${{ steps.filter.outputs.docker_image }}
+      restore_contract: ${{ steps.filter.outputs.restore_contract }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -29,37 +30,7 @@ jobs:
         name: 변경 경로 분류
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          infra=false
-          web=false
-          server=false
-          docker_image=false
-          while IFS= read -r changed_file; do
-            [ -n "${changed_file}" ] || continue
-            case "${changed_file}" in
-              apps/web/*) web=true ;;
-              apps/server/*) server=true ;;
-              infra/*|docs/operations/*|docs/decisions/*) infra=true ;;
-              .github/workflows/ci.yml)
-                infra=true
-                web=true
-                server=true
-                docker_image=true
-                ;;
-              .github/workflows/*) infra=true ;;
-            esac
-            case "${changed_file}" in
-              apps/server/Dockerfile|apps/server/.dockerignore) docker_image=true ;;
-              apps/server/src/main/resources/logback-spring.xml|apps/server/src/main/java/*/logging/*) infra=true ;;
-            esac
-          done < <(git diff --name-only --diff-filter=ACDMRT "${BASE_SHA}" "${HEAD_SHA}")
-          {
-            echo "infra=${infra}"
-            echo "web=${web}"
-            echo "server=${server}"
-            echo "docker_image=${docker_image}"
-          } >>"${GITHUB_OUTPUT}"
+        run: bash infra/scripts/classify-pr-changes.sh "$BASE_SHA" "$(git rev-parse HEAD)"
 
   infra:
     name: Infra 검증
@@ -76,6 +47,7 @@ jobs:
           bash infra/scripts/test-observability-contract.sh
           bash infra/scripts/test-host-metrics-pipeline.sh
           python3 infra/scripts/test-json-log-pipeline.py
+          bash infra/scripts/test-pr-change-routing.sh
           bash infra/scripts/test-cd-workflow-contract.sh
           bash infra/scripts/test-deploy-quiescence.sh
           bash infra/scripts/test-app-env-preflight.sh
@@ -163,6 +135,14 @@ jobs:
           cache: gradle
           cache-dependency-path: apps/server/gradle/wrapper/gradle-wrapper.properties
 
+      - name: Flyway 변경 시 복구 계약 검증
+        if: needs.changes.outputs.restore_contract == 'true' && needs.changes.outputs.infra != 'true'
+        run: bash infra/scripts/test-verify-mac-restore.sh
+
+      - name: 릴리스 Flyway 파일 검증
+        if: needs.changes.outputs.restore_contract == 'true'
+        run: python3 infra/scripts/restore-schema-contract.py version apps/server/src/main/resources/db/migration
+
       - name: Fresh database migration
         run: |
           docker run --rm --network host \
@@ -173,6 +153,26 @@ jobs:
             -e FLYWAY_BASELINE_ON_MIGRATE=false \
             -e FLYWAY_CLEAN_DISABLED=true \
             "${FLYWAY_IMAGE}" migrate
+
+      - name: Flyway 스키마와 복구 계약 비교
+        if: needs.changes.outputs.restore_contract == 'true'
+        env:
+          MYSQL_CONTAINER_ID: ${{ job.services.mysql.id }}
+        run: |
+          contract="$(mktemp -d)"
+          trap 'rm -rf "$contract"' EXIT
+          python3 infra/scripts/restore-schema-contract.py tables > "$contract/expected"
+          docker exec -e MYSQL_PWD="$MYSQL_ROOT_PASSWORD" "$MYSQL_CONTAINER_ID" \
+            mysql -uroot --batch --skip-column-names "$MYSQL_DATABASE" \
+            -e "SELECT TABLE_NAME FROM information_schema.tables WHERE table_schema=DATABASE() AND TABLE_TYPE='BASE TABLE' ORDER BY BINARY TABLE_NAME;" \
+            > "$contract/actual"
+          diff -u "$contract/expected" "$contract/actual"
+          python3 infra/scripts/restore-schema-contract.py version apps/server/src/main/resources/db/migration > "$contract/expected-version"
+          docker exec -e MYSQL_PWD="$MYSQL_ROOT_PASSWORD" "$MYSQL_CONTAINER_ID" \
+            mysql -uroot --batch --skip-column-names "$MYSQL_DATABASE" \
+            -e "SELECT version FROM flyway_schema_history WHERE success = 1 AND version IS NOT NULL ORDER BY installed_rank DESC LIMIT 1;" \
+            > "$contract/actual-version"
+          diff -u "$contract/expected-version" "$contract/actual-version"
 
       - name: Test·PMD·migration regression·HTTP E2E·JAR
         working-directory: apps/server

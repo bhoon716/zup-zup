@@ -118,7 +118,22 @@ if [[ "$(basename "$DUMP_FILE")" == admin_audit_* ]]; then
   [[ "$AUDIT_ROWS" =~ ^[0-9]+$ ]] || { log_restore_event failed manifest '감사 로그 행 수가 올바르지 않습니다.' >&2; exit 1; }
 fi
 
-if [ -z "$AUDIT_ROWS" ]; then verify_full_bundle; fi
+if [ -z "$AUDIT_ROWS" ]; then
+  verify_full_bundle
+  if ! REQUIRED_TABLES="$(python3 "$SCRIPT_DIR/restore-schema-contract.py" tables 2>&1)" ||
+     ! grep -qx 'flyway_schema_history' <<< "$REQUIRED_TABLES" ||
+     grep -qvEx '[A-Za-z_][A-Za-z0-9_]*' <<< "$REQUIRED_TABLES" ||
+     ! LC_ALL=C sort -cu <<< "$REQUIRED_TABLES" 2>/dev/null; then
+    log_restore_event failed schema 'Flyway 테이블 계약을 읽지 못했습니다. 백업에 맞는 체크아웃을 확인하세요.' "$REQUIRED_TABLES" >&2
+    exit 1
+  fi
+  if ! EXPECTED_FLYWAY_VERSION="$(python3 "$SCRIPT_DIR/restore-schema-contract.py" version \
+      "${SCRIPT_DIR}/../../apps/server/src/main/resources/db/migration" 2>&1)" ||
+     ! [[ "$EXPECTED_FLYWAY_VERSION" =~ ^(0|[1-9][0-9]*)$ ]]; then
+    log_restore_event failed schema 'Flyway 버전 계약을 읽지 못했습니다. 정수 버전과 백업에 맞는 체크아웃을 확인하세요.' "$EXPECTED_FLYWAY_VERSION" >&2
+    exit 1
+  fi
+fi
 
 effective_docker_endpoint() {
   if [ -n "${DOCKER_CONTEXT:-}" ]; then
@@ -215,42 +230,21 @@ verify_audit() {
 }
 
 verify_full_database() {
-  local required table rows failed version expected_version
-  required=(BATCH_JOB_EXECUTION BATCH_JOB_EXECUTION_CONTEXT BATCH_JOB_EXECUTION_PARAMS
-    BATCH_JOB_EXECUTION_SEQ BATCH_JOB_INSTANCE BATCH_JOB_SEQ BATCH_STEP_EXECUTION
-    BATCH_STEP_EXECUTION_CONTEXT BATCH_STEP_EXECUTION_SEQ admin_action_logs announcements
-    course_emoji_reviews course_review_reactions course_reviews course_schedules
-    course_seat_histories courses crawler_run_failures crawler_settings crawler_status
-    custom_schedule_times custom_schedules dday_settings feedback_attachments feedback_replies
-    feedbacks flyway_schema_history inbox_channel_deliveries notification_histories schedules
-    seat_inbox_items seat_notification_deliveries seat_notification_outbox subscription_ends
-    subscriptions timetable_entries timetables user_devices users wishlists)
-  [ "$TABLES" = "$(printf '%s\n' "${required[@]}" | LC_ALL=C sort)" ] || {
+  local table rows failed version
+  [ "$TABLES" = "$REQUIRED_TABLES" ] || {
     log_restore_event failed schema '백업의 DB 테이블 목록이 현재 스키마와 일치하지 않습니다.' >&2; return 1;
   }
   failed="$(mysql_query 'SELECT count(*) FROM sugang_helper.flyway_schema_history WHERE success = 0;')"
   [ "$failed" = 0 ] || { log_restore_event failed schema '실패한 Flyway 마이그레이션 이력을 발견했습니다.' >&2; return 1; }
-  if ! expected_version="$(python3 - "${SCRIPT_DIR}/../../apps/server/src/main/resources/db/migration" 2>/dev/null <<'PY'
-import pathlib, re, sys
-versions = [int(match.group(1)) for p in pathlib.Path(sys.argv[1]).glob('V*__*.sql')
-            if (match := re.fullmatch(r'V(\d+)__.*\.sql', p.name))]
-if not versions:
-    raise SystemExit('No migration contract found; use this script from the matching repository checkout')
-print(max(versions))
-PY
-)"; then
-    log_restore_event failed schema '마이그레이션 파일이 없습니다. 백업 버전과 일치하는 체크아웃에서 실행하세요.' >&2
-    return 1
-  fi
   version="$(mysql_query 'SELECT version FROM sugang_helper.flyway_schema_history WHERE success = 1 AND version IS NOT NULL ORDER BY installed_rank DESC LIMIT 1;')"
-  [ "$version" = "$expected_version" ] || { log_restore_event failed schema 'Flyway 버전이 현재 체크아웃과 다릅니다. 일치하는 릴리스에서 실행하세요.' >&2; return 1; }
-  for table in "${required[@]}"; do
+  [ "$version" = "$EXPECTED_FLYWAY_VERSION" ] || { log_restore_event failed schema 'Flyway 버전이 현재 체크아웃과 다릅니다. 일치하는 릴리스에서 실행하세요.' >&2; return 1; }
+  while IFS= read -r table; do
     rows="$(mysql_query "SELECT count(*) FROM sugang_helper.\`${table}\`;")" || {
       log_restore_event failed counts '테이블을 읽지 못했습니다.' "$table" >&2; return 1;
     }
     [[ "$rows" =~ ^[0-9]+$ ]] || { log_restore_event failed counts '행 수가 올바르지 않습니다.' "$table" >&2; return 1; }
     log_table_count "$table" "$rows"
-  done
+  done <<< "$REQUIRED_TABLES"
   log_restore_event verified counts '행 수를 읽을 수 있음을 확인했습니다. 원본 스냅샷과의 일치 여부 및 앱 호환성은 별도 확인이 필요합니다.'
 }
 
