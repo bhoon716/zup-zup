@@ -1,0 +1,18 @@
+changelog:
+  categories:
+    - title: 호환성이 깨지는 변경
+      labels: [breaking-change]
+    - title: 보안
+      labels: ["type:security"]
+    - title: 새로운 기능
+      labels: ["type:feature"]
+    - title: 버그 수정
+      labels: ["type:bug"]
+    - title: 리팩터링
+      labels: ["type:refactor"]
+    - title: 의존성 업데이트
+      labels: [dependencies]
+    - title: 문서
+      labels: ["type:docs"]
+    - title: 기타 변경
+      labels: ['*']

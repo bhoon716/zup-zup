@@ -1,0 +1,43 @@
+name: 버그·장애 제보
+description: 기능 오류나 운영 장애를 제보합니다.
+labels: ["type:bug"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: 발생한 문제
+      description: 어떤 문제가 발생했고 사용자에게 어떤 영향이 있는지 작성해 주세요.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: 재현 절차
+      placeholder: |
+        1. 접속한 화면 또는 실행한 명령
+        2. 수행한 동작
+        3. 확인한 결과
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 기대 동작과 실제 동작
+    validations:
+      required: true
+  - type: dropdown
+    id: environment
+    attributes:
+      label: 발생 환경
+      options:
+        - 운영
+        - PR Preview
+        - 로컬
+        - 기타
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: 로그·스크린샷·발생 시각
+      description: 개인 정보, 토큰, 계정 정보는 제거한 뒤 첨부해 주세요.

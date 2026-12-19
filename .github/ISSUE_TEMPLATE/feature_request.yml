@@ -1,0 +1,29 @@
+name: 기능·개선 제안
+description: 새로운 기능이나 기존 기능의 개선을 제안합니다.
+labels: ["type:feature"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: 해결하려는 문제
+      description: 사용자 또는 운영에서 겪는 불편과 필요한 이유를 작성해 주세요.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 제안하는 변경
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: 완료 기준
+      placeholder: |
+        - [ ] 기대 동작
+        - [ ] 확인할 시나리오
+  - type: textarea
+    id: context
+    attributes:
+      label: 관련 정보
+      description: 대안, 관련 이슈, 화면이나 참고 자료가 있으면 첨부해 주세요.

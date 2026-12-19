@@ -1,0 +1,38 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /apps/web
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3
+    labels: ["type:chore", "area:web", dependencies]
+    commit-message:
+      prefix: build
+      include: scope
+  - package-ecosystem: gradle
+    directory: /apps/server
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3
+    labels: ["type:chore", "area:server", dependencies]
+    commit-message:
+      prefix: build
+      include: scope
+  - package-ecosystem: docker
+    directory: /apps/server
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 1
+    labels: ["type:chore", "area:infra", dependencies]
+    commit-message:
+      prefix: build
+      include: scope
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 2
+    labels: ["type:chore", "area:ci", dependencies]
+    commit-message:
+      prefix: ci
+      include: scope
