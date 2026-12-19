@@ -174,7 +174,7 @@ jobs:
             > "$contract/actual-version"
           diff -u "$contract/expected-version" "$contract/actual-version"
 
-      - name: Test·PMD·migration regression·HTTP E2E·JAR
+      - name: Test·PMD·migration regression·HTTP 통합 테스트·JAR
         working-directory: apps/server
         env:
           AWS_ACCESS_KEY_ID: ci-access-key
@@ -208,7 +208,7 @@ jobs:
           DISCORD_CLIENT_SECRET: ""
           DISCORD_REDIRECT_URI: http://localhost:8080/api/v1/users/discord/callback
         run: |
-          ./gradlew clean check migrationTest modulithE2e sessionTest bootJar -x checkstyleMain -x checkstyleTest -x checkstyleModulithE2e --no-daemon
+          ./gradlew clean check migrationTest modulithIntegrationTest sessionTest bootJar -x checkstyleMain -x checkstyleTest -x checkstyleModulithIntegrationTest --no-daemon
 
       - name: QEMU 설정
         if: needs.changes.outputs.docker_image == 'true'

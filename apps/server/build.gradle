@@ -187,28 +187,27 @@ tasks.register('modulithDocs', Test) {
 }
 
 sourceSets {
-    modulithE2e {
-        java.srcDir 'src/e2e/java'
+    modulithIntegrationTest {
         compileClasspath += sourceSets.main.output
         runtimeClasspath += sourceSets.main.output
     }
 }
 
 configurations {
-    modulithE2eImplementation.extendsFrom testImplementation
-    modulithE2eRuntimeOnly.extendsFrom testRuntimeOnly
-    modulithE2eCompileOnly.extendsFrom compileOnly
-    modulithE2eAnnotationProcessor.extendsFrom annotationProcessor
+    modulithIntegrationTestImplementation.extendsFrom testImplementation
+    modulithIntegrationTestRuntimeOnly.extendsFrom testRuntimeOnly
+    modulithIntegrationTestCompileOnly.extendsFrom compileOnly
+    modulithIntegrationTestAnnotationProcessor.extendsFrom annotationProcessor
 }
 
-tasks.register('modulithE2e', Test) {
+tasks.register('modulithIntegrationTest', Test) {
     group = 'verification'
-    description = 'Runs full-application HTTP event E2E with isolated H2 and Redis.'
-    testClassesDirs = sourceSets.modulithE2e.output.classesDirs
-    classpath = sourceSets.modulithE2e.runtimeClasspath
+    description = 'Runs full-application HTTP integration tests with isolated H2 and Redis.'
+    testClassesDirs = sourceSets.modulithIntegrationTest.output.classesDirs
+    classpath = sourceSets.modulithIntegrationTest.runtimeClasspath
     useJUnitPlatform {
         includeTags 'modulith-e2e'
     }
-    reports.html.outputLocation = layout.buildDirectory.dir('reports/tests/modulithE2e')
-    reports.junitXml.outputLocation = layout.buildDirectory.dir('test-results/modulithE2e')
+    reports.html.outputLocation = layout.buildDirectory.dir('reports/tests/modulithIntegrationTest')
+    reports.junitXml.outputLocation = layout.buildDirectory.dir('test-results/modulithIntegrationTest')
 }
