@@ -13,6 +13,12 @@
 
 # Agents runtime data
 /.agents/*
+!/.agents/skills/
+/.agents/skills/*
+!/.agents/skills/zup-zup-repo-management/
+!/.agents/skills/zup-zup-repo-management/**
+!/.agents/skills/korean-commit-messages/
+!/.agents/skills/korean-commit-messages/**
 !/.agents/scripts/
 !/.agents/scripts/**
 !/.agents/docs/
