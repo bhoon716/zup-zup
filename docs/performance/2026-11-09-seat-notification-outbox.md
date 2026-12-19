@@ -1,5 +1,7 @@
 # 빈자리 알림 발송 작업 생성 성능
 
+[2026-11-23 DB 일괄 저장 비교](#2026-11-23-db-일괄-저장-비교)
+
 - 측정일은 2026-11-09 (KST)이다.
 - 기준 코드는 `2d490ce02`다. 성능 테스트만 실제 MySQL을 사용하도록 교체한 뒤 기준을 측정한다.
 - 비교 대상은 `SeatNotificationOutboxProcessor.materializePendingOutboxes()`가 여석 이벤트 한 건의 발송 작업을 생성하고 커밋하는 과정이다.
@@ -84,3 +86,59 @@ SQL 횟수는 본 비교와 동일했다. 1,000명에서 실행 순서를 바꿔
 - [Notion 상세 기록](https://app.notion.com/p/413041facb658172b84fed4cbe2397a3)
 
 [MySQL Performance Schema 문장 요약](https://dev.mysql.com/doc/refman/8.4/en/performance-schema-summary-tables.html)
+
+## 2026-11-23 DB 일괄 저장 비교
+
+구독자 1,000명과 채널 3개에서 DB 일괄 저장은 발송 작업 생성부터 커밋까지의 중앙값을 조합별 조회 대비 **9.90초에서 0.52초로 94.7%** 줄였다. 현재 메모리 판별 방식의 중앙값은 1.88초였고, DB 일괄 저장은 여기서 **72.2%** 더 줄였다.
+
+| 발송 작업 생성 방식 | 중앙값 (ms) | 최소 (ms) | 최대 (ms) | 중복 확인 SELECT | 발송 INSERT | 전체 업무 SQL |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 구독자·채널 조합별 조회와 건별 저장 | 9,902.714 | 9,445.126 | 11,301.605 | 3,000 | 3,000 | 7,006 |
+| 기존 작업 일괄 조회와 Java 메모리 판별 | 1,875.000 | 1,719.518 | 2,170.640 | 1 | 3,000 | 4,007 |
+| `INSERT ... SELECT ... WHERE NOT EXISTS` | **522.047** | **499.821** | **530.506** | **0** | **1** | **1,007** |
+
+전체 업무 SQL은 이벤트당 `SELECT`, `INSERT`, `UPDATE`, `DELETE` 실행 수다. 커밋은 경과 시간에 포함한다. 일괄 저장은 중복 확인을 `INSERT` 안의 `NOT EXISTS`로 수행한다. 후보는 Java의 채널 정책으로 결정하고 `JSON_TABLE`로 펼친다. MySQL은 `(outbox_id, user_id, channel)`이 이미 존재하는 조합을 제외한다.
+
+### 측정 조건
+
+- `e9c618fc1`의 공통 처리 흐름에서 세 방식을 비교했다. 조합별 조회는 `2d490ce02`의 발송 대상별 `existsByOutboxIdAndUserIdAndChannel()`을 재현했다. 세 방식 모두 현재 구독·사용자·기기 조회와 알림함 저장을 실행한다. 11월 9일 측정과 비교할 때는 이번 실험에 포함된 알림함 저장 1,000회를 고려한다.
+- macOS arm64에서 Corretto 21.0.7, Spring JPA, Docker Desktop의 MySQL 8.4.13 및 Flyway 스키마를 사용했다. 트랜잭션 격리 수준은 `REPEATABLE READ`다. 단일 실행 흐름에서 한 트랜잭션마다 신규 이벤트 한 건을 처리했다.
+- 방식별로 두 번 예열했다. 각 시행에서 세 방식의 순서를 바꿔 가능한 순서 여섯 가지를 모두 실행했다. 방식별 표본은 여섯 건이며 중앙값은 정렬한 표본의 가운데 두 값의 평균이다.
+- 구독자 1,000명에게 이메일·웹 푸시·Discord를 활성화했다. 후보 생성과 JSON 직렬화도 측정 구간에 포함한다. 데이터 준비와 결과 검증은 측정 구간 밖에서 수행했다. 이 결과는 신규 이벤트의 작업 생성부터 DB 커밋까지의 단일 워커 측정이다.
+
+### 검증과 프로파일
+
+- MySQL Performance Schema로 SQL 횟수와 영향을 받은 행 수를 확인했다. 18개 표본 모두 이벤트당 `PENDING` 발송 작업 3,000건과 알림함 1,000건을 저장했고 커밋은 한 번이었다. 측정 구간의 업무 SQL 오류는 0건이었다.
+- 별도 재처리 검증에서 기존 `SENT` 행의 ID·상태·시도 횟수·멱등성 키, 알림함의 읽음·삭제 상태를 확인했다. 비활성 이메일 채널은 제외했고, 같은 이벤트를 다시 처리해도 작업 수가 늘지 않았다.
+- 시간 측정과 분리한 JFR 실행에서 조합별 조회의 Java 실행 샘플 220개 중 183개가 Hibernate 자동 flush 경로에 잡혔다. 메모리 방식과 DB 일괄 저장의 차이는 발송 `INSERT` 3,000회를 한 문장으로 합친 결과다. 일괄 저장의 업무 SQL 1,007회 중 1,000회는 알림함 `INSERT`였다.
+- DB 일괄 저장은 격리 worktree에서 검증한 프로토타입이다. 적용 시 outbox 잠금, 기존 `PENDING`·`PROCESSING` 작업을 반영하는 상태 갱신, 웹 푸시 기기 미등록 안내까지 검증해야 한다.
+
+### 시행별 표본
+
+| 시행 | 조합별 조회 (ms) | 메모리 판별 (ms) | DB 일괄 저장 (ms) |
+| --- | ---: | ---: | ---: |
+| 1 | 10,188.832 | 1,922.105 | 518.482 |
+| 2 | 9,834.276 | 1,934.807 | 499.821 |
+| 3 | 11,301.605 | 1,719.518 | 518.558 |
+| 4 | 9,641.248 | 2,170.640 | 525.536 |
+| 5 | 9,971.152 | 1,804.041 | 530.506 |
+| 6 | 9,445.126 | 1,827.895 | 528.559 |
+
+### 재현
+
+별도 worktree에서 `e9c618fc1`에 `benchmark.patch`를 적용한 후 다음 명령으로 실행한다.
+
+```sh
+OUTBOX_BENCH_TRIALS=6 OUTBOX_BENCH_SAMPLES=1 OUTBOX_BENCH_WARMUP=2 \
+	apps/server/gradlew -p apps/server --offline performanceTest \
+	--tests '*SeatNotificationOutboxProcessorBenchmarkTest' --rerun
+```
+
+JFR을 함께 수집하려면 `OUTBOX_BENCH_PROFILE_DIR`에 미리 만든 출력 디렉터리를 지정한다. 프로파일은 시간 표본을 수집한 뒤 기록한다.
+
+재현 패치, 원본 표본, SQL 집계, 프로파일 요약은 로컬 `.performance-results/outbox-join-2026-11-23/`에 보관했다.
+
+- 벤치마크 패치: `benchmark.patch`
+- 원본 표본 CSV: `event-samples.csv`
+- MySQL 문장 실행 횟수와 시간: `mysql-measurements.txt`
+- 집계와 JFR 실행 샘플: `summary.json`
