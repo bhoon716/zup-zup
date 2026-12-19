@@ -31,6 +31,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
@@ -95,15 +96,16 @@ public class TimetableService implements Timetables {
 
     public TimetableDetailResponse getTimetableDetail(Long timetableId) {
         Timetable timetable = timetableRepository.findWithEntriesById(timetableId)
-                .orElseThrow(() -> new CustomException(ErrorCode.NOT_FOUND, "존재하지 않는 시간표입니다."));
+                .orElseThrow(this::timetableNotFound);
         validateOwnership(timetable);
         return getTimetableDetail(timetable);
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public void addCourse(Long timetableId, String courseKey) {
-        Timetable timetable = getTimetable(timetableId);
-        validateOwnership(timetable);
+        UserIdentity user = currentUserQuery.requireCurrentUser();
+        Timetable timetable = timetableRepository.findForUpdateByIdAndUserId(timetableId, user.id())
+                .orElseThrow(() -> timetableAccessError(timetableId));
         validateCourseLimit(timetable.getEntries().size());
         validateCourseExists(courseKey);
         validateCourseNotDuplicated(timetableId, courseKey);
@@ -311,7 +313,18 @@ public class TimetableService implements Timetables {
 
     private Timetable getTimetable(Long timetableId) {
         return timetableRepository.findById(timetableId)
-                .orElseThrow(() -> new CustomException(ErrorCode.NOT_FOUND, "존재하지 않는 시간표입니다."));
+                .orElseThrow(this::timetableNotFound);
+    }
+
+    private CustomException timetableAccessError(Long timetableId) {
+        if (timetableRepository.existsById(timetableId)) {
+            return new CustomException(ErrorCode.FORBIDDEN);
+        }
+        return timetableNotFound();
+    }
+
+    private CustomException timetableNotFound() {
+        return new CustomException(ErrorCode.NOT_FOUND, "존재하지 않는 시간표입니다.");
     }
 
     private void validateOwnership(Timetable timetable) {
