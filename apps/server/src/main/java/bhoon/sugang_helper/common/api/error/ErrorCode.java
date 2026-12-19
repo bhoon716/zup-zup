@@ -27,6 +27,7 @@ public enum ErrorCode {
     CRAWLER_NO_DATA(HttpStatus.NOT_FOUND, "C003", "크롤링할 수 있는 데이터가 없습니다."),
     FAILED_TO_CRAWL_COURSES(HttpStatus.INTERNAL_SERVER_ERROR, "C004", "강의 크롤링 작업에 실패했습니다."),
     CRAWLER_SETTING_NOT_FOUND(HttpStatus.NOT_FOUND, "C005", "크롤링 설정(년도, 학기)을 찾을 수 없습니다."),
+    CRAWLER_ALREADY_RUNNING(HttpStatus.CONFLICT, "C006", "이미 강의 수집이 진행 중입니다. 완료된 후 다시 시도해 주세요."),
 
     EMAIL_SEND_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "N001", "이메일 발송 중 오류가 발생했습니다."),
     WEB_PUSH_SEND_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "N003", "Web Push 발송 중 오류가 발생했습니다."),

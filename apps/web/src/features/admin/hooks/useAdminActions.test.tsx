@@ -65,6 +65,42 @@ describe("useAdminActions hooks", () => {
     expect(toast.error).toHaveBeenCalledWith("크롤링 실패");
   });
 
+  it("기본 크롤링이 이미 진행 중이면 성공 토스트나 갱신 없이 사유를 표시한다", async () => {
+    const message = "이미 강의 수집이 진행 중입니다. 완료된 후 다시 시도해 주세요.";
+    vi.mocked(adminApi.crawlCourses).mockRejectedValue({
+      response: { status: 409, data: { code: "C006", message } },
+    });
+    const queryClient = createTestQueryClient();
+    const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries");
+    const { result } = renderHook(() => useCrawlCourses(), { wrapper: createQueryWrapper(queryClient) });
+
+    act(() => {
+      result.current.mutate();
+    });
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(message));
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(invalidateSpy).not.toHaveBeenCalled();
+  });
+
+  it("특정 학기 크롤링이 생략되면 성공 토스트나 갱신 없이 사유를 표시한다", async () => {
+    const message = "이미 강의 수집이 진행 중입니다. 완료된 후 다시 시도해 주세요.";
+    vi.mocked(adminApi.crawlCoursesByTarget).mockRejectedValue({
+      response: { status: 409, data: { code: "C006", message } },
+    });
+    const queryClient = createTestQueryClient();
+    const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries");
+    const { result } = renderHook(() => useCrawlCoursesByTarget(), { wrapper: createQueryWrapper(queryClient) });
+
+    act(() => {
+      result.current.mutate({ year: "2026", semester: "U211600010" });
+    });
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(message));
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(invalidateSpy).not.toHaveBeenCalled();
+  });
+
   it("테스트 알림 전송 성공 시 성공 토스트를 노출한다", async () => {
     const mockedSend = vi.mocked(adminApi.sendTestNotification);
     mockedSend.mockResolvedValue(undefined as never);

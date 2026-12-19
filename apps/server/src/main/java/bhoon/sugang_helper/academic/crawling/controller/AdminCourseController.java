@@ -7,6 +7,8 @@ import bhoon.sugang_helper.academic.crawling.dto.request.AdminCrawlTargetRequest
 import bhoon.sugang_helper.academic.crawling.dto.response.AdminCrawlTargetResponse;
 import bhoon.sugang_helper.academic.crawling.service.CourseCrawlerService;
 import bhoon.sugang_helper.academic.crawling.service.CourseCrawlerTargetService;
+import bhoon.sugang_helper.common.api.error.CustomException;
+import bhoon.sugang_helper.common.api.error.ErrorCode;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -33,7 +35,7 @@ public class AdminCourseController {
 
     @PostMapping("/crawl")
     public ResponseEntity<JsonNode> crawlCourses() {
-        courseCrawlerService.crawlAndSaveCourses();
+        requireCompleted(courseCrawlerService.crawlAndSaveCourses());
         return ResponseEntity.ok(TextNode.valueOf("강의 크롤링 작업을 실행했습니다."));
     }
 
@@ -42,9 +44,15 @@ public class AdminCourseController {
             @Valid @RequestBody AdminCrawlTargetRequest request) {
         CrawlTargetInfo target = crawlerTargetService.normalizeTarget(request.getYear(),
                 request.getSemester());
-        courseCrawlerService.crawlAndSaveCourses(target.year(), target.semester().getCode());
+        requireCompleted(courseCrawlerService.crawlAndSaveCourses(target.year(), target.semester().getCode()));
         String message = String.format("년도 %s, 학기 %s 크롤링 작업을 실행했습니다.", target.year(),
                 target.semester().getDescription());
         return ResponseEntity.ok(TextNode.valueOf(message));
+    }
+
+    private void requireCompleted(boolean completed) {
+        if (!completed) {
+            throw new CustomException(ErrorCode.CRAWLER_ALREADY_RUNNING);
+        }
     }
 }
