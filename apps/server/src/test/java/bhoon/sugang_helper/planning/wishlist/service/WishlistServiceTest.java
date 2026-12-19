@@ -54,7 +54,7 @@ class WishlistServiceTest {
         String courseKey = COURSE_KEY;
 
         given(userIdentityQuery.requireCurrentUser()).willReturn(new UserIdentity(1L, false));
-        given(courseCatalogQuery.existsByCourseKey(courseKey)).willReturn(false);
+        given(courseCatalogQuery.findWithoutSchedulesByCourseKey(courseKey)).willReturn(Optional.empty());
 
 
         assertThatThrownBy(() -> wishlistService.toggleWishlist(courseKey))
@@ -71,7 +71,8 @@ class WishlistServiceTest {
         Wishlist wishlist = Wishlist.builder().userId(1L).courseKey(courseKey).build();
 
         given(userIdentityQuery.requireCurrentUser()).willReturn(user);
-        given(courseCatalogQuery.existsByCourseKey(courseKey)).willReturn(true);
+        given(courseCatalogQuery.findWithoutSchedulesByCourseKey(courseKey))
+                .willReturn(Optional.of(summary(courseKey, "Course", 30, 10)));
         given(wishlistRepository.findByUserIdAndCourseKey(1L, courseKey)).willReturn(Optional.of(wishlist));
 
 
@@ -91,7 +92,8 @@ class WishlistServiceTest {
         UserIdentity user = new UserIdentity(1L, false);
 
         given(userIdentityQuery.requireCurrentUser()).willReturn(user);
-        given(courseCatalogQuery.existsByCourseKey(courseKey)).willReturn(true);
+        given(courseCatalogQuery.findWithoutSchedulesByCourseKey(courseKey))
+                .willReturn(Optional.of(summary(courseKey, "Course", 30, 10)));
         given(wishlistRepository.findByUserIdAndCourseKey(1L, courseKey)).willReturn(Optional.empty());
 
 
