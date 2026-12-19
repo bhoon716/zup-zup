@@ -5,9 +5,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CourseTable } from "./course-table";
 import type { Course } from "@/shared/types/api";
 
-const { mockSetLoginModalOpen, mockToggleWishlist, mockSubscribe, mockUnsubscribe, mockAddToTimetable } = vi.hoisted(() => ({
+const { mockSetLoginModalOpen, mockSetWishlist, mockWishlistQuery, pendingWishlist, mockSubscribe, mockUnsubscribe, mockAddToTimetable } = vi.hoisted(() => ({
   mockSetLoginModalOpen: vi.fn(),
-  mockToggleWishlist: vi.fn(),
+  mockSetWishlist: vi.fn(),
+  mockWishlistQuery: vi.fn(),
+  pendingWishlist: new Map<string, boolean>(),
   mockSubscribe: vi.fn(),
   mockUnsubscribe: vi.fn(),
   mockAddToTimetable: vi.fn(),
@@ -54,13 +56,12 @@ vi.mock("@/features/subscription/hooks/useSubscriptions", () => ({
 }));
 
 vi.mock("@/features/wishlist/hooks/useWishlist", () => ({
-  useToggleWishlist: () => ({
-    mutate: mockToggleWishlist,
+  useSetWishlist: () => ({
+    mutate: mockSetWishlist,
+    pendingWishlist,
   }),
 
-  useWishlist: () => ({
-    data: [],
-  }),
+  useWishlist: mockWishlistQuery,
 }));
 
 vi.mock("./course-detail-dialog", () => ({
@@ -95,6 +96,8 @@ const testCourse = {
 describe("CourseTable", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    pendingWishlist.clear();
+    mockWishlistQuery.mockReturnValue({ data: undefined });
 
     class MockIntersectionObserver {
       observe() {}
@@ -120,7 +123,7 @@ describe("CourseTable", () => {
         expect(element).toHaveAttribute("data-clarity-unmask", "true");
       }
     }
-    for (const element of [screen.getByText(testCourse.professor!), screen.getByText("공학관 101"), screen.getByRole("button", { name: `${testCourse.name} 관심 강의 추가` }), screen.getByRole("button", { name: `${testCourse.name} 빈자리 알림 받기` })]) {
+    for (const element of [screen.getByText(testCourse.professor!), screen.getByText("공학관 101"), screen.getByRole("button", { name: `${testCourse.name} ${testCourse.subjectCode}-${testCourse.classNumber} 좋아요` }), screen.getByRole("button", { name: `${testCourse.name} 빈자리 알림 받기` })]) {
       expect(element.closest("[data-clarity-unmask]")).toBeNull();
     }
   });
@@ -142,7 +145,7 @@ describe("CourseTable", () => {
     expect(screen.getByRole("heading", { name: "Theories of International Relations", level: 2 })).toBeInTheDocument();
     expect(screen.getByText("GECO178")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Theories of International Relations를 시간표에 추가하려면 로그인" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Theories of International Relations 관심 강의 추가" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Theories of International Relations 0000125258-01 좋아요" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Theories of International Relations 빈자리 알림 받기" })).toBeInTheDocument();
   });
 
@@ -210,11 +213,64 @@ describe("CourseTable", () => {
 
     await user.click(
       screen.getByRole("button", {
-        name: "Theories of International Relations 관심 강의 추가",
+        name: "Theories of International Relations 0000125258-01 좋아요",
       }),
     );
 
-    expect(mockToggleWishlist).toHaveBeenCalledWith("TEST-COURSE");
+    expect(mockSetWishlist).toHaveBeenCalledWith({ courseKey: "TEST-COURSE", wished: true });
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("좋아요가 설정된 강의는 명시적으로 해제한다", async () => {
+    const user = userEvent.setup();
+    render(
+      <CourseTable
+        courses={[testCourse]}
+        initialUser={{ id: 1 } as never}
+        initialWishlist={[{ courseKey: testCourse.courseKey } as never]}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: `${testCourse.name} ${testCourse.subjectCode}-${testCourse.classNumber} 좋아요` }));
+
+    expect(mockSetWishlist).toHaveBeenCalledWith({ courseKey: testCourse.courseKey, wished: false });
+  });
+
+  it("좋아요 요청이 대기 중인 강의는 추가 입력을 막는다", async () => {
+    pendingWishlist.set(testCourse.courseKey, true);
+    render(<CourseTable courses={[testCourse]} initialUser={{ id: 1 } as never} initialWishlist={[]} />);
+
+    const heart = screen.getByRole("button", { name: `${testCourse.name} ${testCourse.subjectCode}-${testCourse.classNumber} 좋아요` });
+    expect(heart).toBeDisabled();
+    expect(heart).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(heart);
+    expect(mockSetWishlist).not.toHaveBeenCalled();
+  });
+
+  it("좋아요 목록을 아직 모르는 로그인 사용자의 요청은 보내지 않는다", async () => {
+    render(<CourseTable courses={[testCourse]} initialUser={{ id: 1 } as never} />);
+
+    const heart = screen.getByRole("button", { name: `${testCourse.name} ${testCourse.subjectCode}-${testCourse.classNumber} 좋아요` });
+    expect(heart).toBeDisabled();
+    await userEvent.click(heart);
+    expect(mockSetWishlist).not.toHaveBeenCalled();
+  });
+
+  it("초기 좋아요 목록 조회에 실패하면 다시 조회할 수 있다", async () => {
+    const refetch = vi.fn();
+    mockWishlistQuery.mockReturnValue({ data: undefined, isLoadingError: true, refetch });
+    render(<CourseTable courses={[testCourse]} initialUser={{ id: 1 } as never} />);
+    expect(screen.getByRole("status")).toHaveTextContent("좋아요 목록을 불러오지 못했습니다.");
+    await userEvent.click(screen.getByRole("button", { name: "좋아요 목록 다시 불러오기" }));
+    expect(refetch).toHaveBeenCalledOnce();
+    expect(mockSetWishlist).not.toHaveBeenCalled();
+  });
+
+  it("로그아웃 상태에서 좋아요를 누르면 로그인 모달을 연다", async () => {
+    render(<CourseTable courses={[testCourse]} initialUser={null} />);
+
+    await userEvent.click(screen.getByRole("button", { name: `${testCourse.name} ${testCourse.subjectCode}-${testCourse.classNumber} 좋아요` }));
+    expect(mockSetLoginModalOpen).toHaveBeenCalledWith(true);
+    expect(mockSetWishlist).not.toHaveBeenCalled();
   });
 });

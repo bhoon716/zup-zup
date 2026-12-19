@@ -1,12 +1,17 @@
 import api from "@/shared/api/client";
-import type { WishlistResponse, WishlistToggleResponse } from '@/shared/types/api';
+import type { WishlistResponse } from "@/shared/types/api";
 
-export const getMyWishlist = async (): Promise<WishlistResponse[]> => {
-  const { data } = await api.get('/api/v1/wishlist');
+export const getMyWishlist = async (signal?: AbortSignal): Promise<WishlistResponse[]> => {
+  const { data } = await api.get<WishlistResponse[]>("/api/v1/wishlist", { signal });
   return data;
 };
 
-export const toggleWishlist = async (courseKey: string): Promise<WishlistToggleResponse> => {
-  const { data } = await api.post(`/api/v1/wishlist/${encodeURIComponent(courseKey)}`);
-  return data;
+export const setWishlist = async (courseKey: string, wished: boolean): Promise<WishlistResponse | null> => {
+  const path = `/api/v1/wishlist/${encodeURIComponent(courseKey)}`;
+  if (wished) {
+    const { data } = await api.put<WishlistResponse>(path);
+    return data;
+  }
+  await api.delete(path);
+  return null;
 };
