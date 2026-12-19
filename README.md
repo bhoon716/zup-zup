@@ -13,8 +13,7 @@
 
 <p align="center">
   <a href="https://zup-zup.com">운영 사이트</a> ·
-  <a href="./docs/performance">성능 측정</a> ·
-  <a href="./CONTRIBUTING.md">저장소 운영 가이드</a>
+  <a href="./docs/performance">성능 측정</a>
 </p>
 
 줍줍은 수강신청 과정에서 반복 새로고침, 늦은 대응, 흩어진 정보를 줄이기 위해 만든 서비스입니다.  
