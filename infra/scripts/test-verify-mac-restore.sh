@@ -33,7 +33,7 @@ if [[ "$*" == *information_schema.tables* ]]; then
   exit
 fi
 if [[ "$*" == *'WHERE success = 0'* ]]; then echo "${FAILED_MIGRATIONS:-0}"; exit; fi
-if [[ "$*" == *'ORDER BY installed_rank DESC'* ]]; then echo "${FLYWAY_VERSION:-38}"; exit; fi
+if [[ "$*" == *'ORDER BY installed_rank DESC'* ]]; then echo "${FLYWAY_VERSION:-$CURRENT_FLYWAY_VERSION}"; exit; fi
 if [[ "$*" == *'SELECT count(*)'* ]]; then
   if [[ "$*" == *"sugang_helper.${MISSING_TABLE:-never_match};"* ]]; then exit 1; fi
   if [[ "$*" == *"${FAILED_TABLE_QUERY:-never_match}"* ]]; then exit 1; fi
@@ -88,18 +88,18 @@ user_devices
 users
 wishlists
 TABLES
-# The fixture inventory stays in sync with CREATE/DROP table migrations, not a reduced toy schema.
-python3 - "$root/apps/server/src/main/resources/db/migration" "$FIXTURE_TABLES" <<'PYSCHEMA'
-import pathlib, re, sys
-names = {'flyway_schema_history'}
-for path in sorted(pathlib.Path(sys.argv[1]).glob('V*.sql'), key=lambda p: int(p.name.split('__')[0][1:])):
-    for operation, name in re.findall(r'(CREATE|DROP) TABLE (?:IF (?:NOT )?EXISTS )?`?([A-Za-z_][A-Za-z0-9_]*)', path.read_text(), re.I):
-        if operation.upper() == 'DROP':
-            names.discard(name)
-            continue
-        names.add(name)
-assert sorted(names) == pathlib.Path(sys.argv[2]).read_text().splitlines()
-PYSCHEMA
+CURRENT_FLYWAY_VERSION="$(python3 "$root/infra/scripts/restore-schema-contract.py" version \
+  "$root/apps/server/src/main/resources/db/migration")"
+export CURRENT_FLYWAY_VERSION
+OLDER_FLYWAY_VERSION="$((CURRENT_FLYWAY_VERSION - 1))"
+assert_not_grep() {
+  local result=0
+  grep "$@" || result=$?
+  if [ "$result" -ne 1 ]; then
+    printf 'Expected no matching line: %s (grep status %s)\n' "$*" "$result" >&2
+    exit 1
+  fi
+}
 make_dump() {
   mkdir -p "$(dirname "$1")"
   printf '%s\n' "${2:-CREATE TABLE fixture (id INT);}" | gzip > "$1"
@@ -108,24 +108,36 @@ make_dump() {
 run_restore() {
   : > "$DOCKER_CALLS"
   : > "$IMPORTED_SQL"
-  bash "$root/infra/scripts/verify-mac-restore.sh" "$@" > "$tmp/out" 2>&1
+  bash "${VERIFY_RESTORE_SCRIPT:-$root/infra/scripts/verify-mac-restore.sh}" "$@" > "$tmp/out" 2>&1
 }
 expect_failure() {
   if run_restore "$@"; then echo "Expected restore failure: $*" >&2; exit 1; fi
-  ! grep -q '"status": "success"'  "$tmp/out"
+  if grep -q '"status": "success"' "$tmp/out"; then
+    echo 'Restore reported success on failure' >&2; exit 1
+  fi
 }
 expect_cleanup() { grep -q '^rm -fv 0000000000000000000000000000000000000000000000000000000000000001$' "$DOCKER_CALLS"; }
 full="$tmp/full.sql.gz"
 make_dump "$full"
 # When/then: missing core tables must fail instead of silently becoming zero rows.
 MISSING_TABLE=users expect_failure "$full"
+grep -Fq '백업의 DB 테이블 목록이 현재 스키마와 일치하지 않습니다.' "$tmp/out"
 expect_cleanup
 # Complete current schema, including legitimately empty user/course tables, is readable.
 RESTORED_ROWS=0 run_restore "$full"
 grep -q '"status": "success"'  "$tmp/out"
 expect_cleanup
 for table in $(cat "$FIXTURE_TABLES"); do grep -Fq "SELECT count(*) FROM sugang_helper.\`$table\`;" "$DOCKER_CALLS"; done
-for failure in 'FAILED_TABLE_QUERY=feedbacks' 'FAILED_MIGRATIONS=1' 'FLYWAY_VERSION=37' 'MYSQL_VERSION=9.0.0' 'RESTORED_ROWS=not-a-number' 'IMPORT_FAIL=1' 'START_FAIL=1' 'READY_FAIL=1'; do
+FLYWAY_VERSION="$OLDER_FLYWAY_VERSION" expect_failure "$full"
+grep -Fq 'Flyway 버전이 현재 체크아웃과 다릅니다.' "$tmp/out"
+expect_cleanup
+FAILED_MIGRATIONS=1 expect_failure "$full"
+grep -Fq '실패한 Flyway 마이그레이션 이력을 발견했습니다.' "$tmp/out"
+expect_cleanup
+FAILED_TABLE_QUERY=feedbacks expect_failure "$full"
+grep -Fq '테이블을 읽지 못했습니다.' "$tmp/out"
+expect_cleanup
+for failure in 'MYSQL_VERSION=9.0.0' 'RESTORED_ROWS=not-a-number' 'IMPORT_FAIL=1' 'START_FAIL=1' 'READY_FAIL=1'; do
   export "$failure"
   expect_failure "$full"
   expect_cleanup
@@ -134,17 +146,67 @@ done
 # The permanent TCP server is awaited; temp socket-only initialization cannot pass.
 grep -q -- '--protocol=TCP -h127.0.0.1' "$DOCKER_CALLS"
 test "$(grep -c 'SELECT 1' "$DOCKER_CALLS")" = 2
-! grep -q 'exec -i' "$DOCKER_CALLS"
+assert_not_grep -q 'exec -i' "$DOCKER_CALLS"
+synthetic_root="$tmp/synthetic-checkout"
+synthetic_migrations="$synthetic_root/apps/server/src/main/resources/db/migration"
+mkdir -p "$synthetic_root/infra/scripts" "$synthetic_migrations/nested" "$synthetic_migrations/.ignored"
+cp "$root/infra/scripts/"{verify-mac-restore.sh,restore-schema-contract.py} "$synthetic_root/infra/scripts/"
+touch "$synthetic_migrations/"{V2__base.sql,V10__next.sql,README.md,.ignored/notes.md}
+VERIFY_RESTORE_SCRIPT="$synthetic_root/infra/scripts/verify-mac-restore.sh" FLYWAY_VERSION=10 run_restore "$full"
+grep -q '"status": "success"' "$tmp/out"
+expect_cleanup
+for path in nested/V11__nested.sql .ignored/V11__hidden.sql .V11__hidden.sql V11__mixed.SQL \
+    v11__lower.sql V11.1__multipart.sql V11_1__multipart.sql V011__leading_zero.sql \
+    R__repeatable.sql beforeMigrate.sql V10__next.sql.conf; do
+  touch "$synthetic_migrations/$path"
+  if python3 "$root/infra/scripts/restore-schema-contract.py" version "$synthetic_migrations" > "$tmp/contract-out" 2>&1; then
+    printf 'Expected release contract to reject: %s\n' "$path" >&2
+    exit 1
+  fi
+  grep -Fq "지원하지 않는 Flyway 파일: $path (" "$tmp/contract-out"
+  rm "$synthetic_migrations/$path"
+done
+synthetic_restore="$synthetic_root/infra/scripts/verify-mac-restore.sh"
+expect_schema_preflight_failure() {
+  local message="$1"
+  VERIFY_RESTORE_SCRIPT="$synthetic_restore" expect_failure "$full"
+  python3 - "$tmp/out" "$message" <<'PYLOG'
+import json, sys
+with open(sys.argv[1]) as log:
+    events = [json.loads(line) for line in log]
+assert events[-1]["status"] == "failed" and events[-1]["stage"] == "schema", events
+assert sys.argv[2] in events[-1]["message"] or sys.argv[2] in events[-1]["target"], events
+PYLOG
+  test ! -s "$DOCKER_CALLS"
+  test ! -s "$IMPORTED_SQL"
+}
+touch "$synthetic_migrations/nested/V11__nested.sql"
+expect_schema_preflight_failure '지원하지 않는 Flyway 파일: nested/V11__nested.sql'
+rm "$synthetic_migrations/nested/V11__nested.sql"
+mv "$synthetic_migrations" "$synthetic_migrations-real"
+ln -s migration-real "$synthetic_migrations"
+expect_schema_preflight_failure 'Flyway 마이그레이션 디렉터리는 심볼릭 링크일 수 없습니다'
+rm "$synthetic_migrations"
+mv "$synthetic_migrations-real" "$synthetic_migrations"
+synthetic_contract="$synthetic_root/infra/scripts/restore-schema-contract.py"
+printf 'pass\n' > "$synthetic_contract"
+expect_schema_preflight_failure 'Flyway 테이블 계약을 읽지 못했습니다.'
+printf 'def (\n' > "$synthetic_contract"
+expect_schema_preflight_failure 'SyntaxError'
+printf 'print("flyway_schema_history" if __import__("sys").argv[1] == "tables" else "not-a-version")\n' > "$synthetic_contract"
+expect_schema_preflight_failure 'Flyway 버전 계약을 읽지 못했습니다.'
+rm "$synthetic_contract"
+expect_schema_preflight_failure 'Flyway 테이블 계약을 읽지 못했습니다.'
 CREATE_FAIL=1 expect_failure "$full"
-! grep -q '^rm ' "$DOCKER_CALLS"
+assert_not_grep -q '^rm ' "$DOCKER_CALLS"
 CLEANUP_FAIL=1 expect_failure "$full"
 # No networking, host ports, host mounts, production volumes, implicit image pulls.
 run_restore "$full"
 grep '^create ' "$DOCKER_CALLS" | grep -q -- '--network none'
 grep '^create ' "$DOCKER_CALLS" | grep -q -- '--pull=never'
 grep '^create ' "$DOCKER_CALLS" | grep -q -- '--event-scheduler=OFF'
-! grep -Eq -- '(^| )(-p|--publish|--publish-all|-v|--volume|--mount)( |[=])' "$DOCKER_CALLS"
-! grep -q -- '-pdrill\|sugang-helper-mysql' "$DOCKER_CALLS"
+assert_not_grep -Eq -- '(^| )(-p|--publish|--publish-all|-v|--volume|--mount)( |[=])' "$DOCKER_CALLS"
+assert_not_grep -q -- '-pdrill\|sugang-helper-mysql' "$DOCKER_CALLS"
 RESTORE_MYSQL_IMAGE="mysql@sha256:$(printf '%064d' 1)" run_restore "$full"
 RESTORE_MYSQL_IMAGE=untrusted.example/mysql:8.4 expect_failure "$full"
 test ! -s "$DOCKER_CALLS"
@@ -152,11 +214,11 @@ test ! -s "$DOCKER_CALLS"
 DOCKER_CONTEXT='' DOCKER_HOST=tcp://remote.example:2376 expect_failure "$full"
 test ! -s "$DOCKER_CALLS"
 DOCKER_ENDPOINT_FIXTURE=ssh://remote.example DOCKER_HOST='' expect_failure "$full"
-! grep -q '^create ' "$DOCKER_CALLS"
+assert_not_grep -q '^create ' "$DOCKER_CALLS"
 # DOCKER_CONTEXT has precedence over DOCKER_HOST, matching Docker's documented CLI behavior.
 DOCKER_CONTEXT=remote DOCKER_HOST=unix:///fixture.sock DOCKER_ENDPOINT_FIXTURE=ssh://remote.example expect_failure "$full"
 grep -q '^context inspect remote ' "$DOCKER_CALLS"
-! grep -q '^create ' "$DOCKER_CALLS"
+assert_not_grep -q '^create ' "$DOCKER_CALLS"
 # Latest selection ignores hidden partials and missing checksums, regardless of subdirectory order.
 export LOCAL_BACKUP_DIR="$tmp/backups"
 make_dump "$LOCAL_BACKUP_DIR/mysql/z-old/sugang_helper_20260101.sql.gz" 'old'
@@ -213,6 +275,9 @@ make_dump "$audit"
 printf 'schema=admin-audit-core-v1\nrows=1\n' > "$audit.manifest"
 shasum -a 256 "$audit.manifest" > "$audit.manifest.sha256"
 export AUDIT_MODE=1
+VERIFY_RESTORE_SCRIPT="$synthetic_restore" run_restore "$audit"
+grep -q '"status": "success"' "$tmp/out"
+expect_cleanup
 run_restore "$audit"
 RESTORED_ROWS=0 expect_failure "$audit"
 AUDIT_COLUMNS=wrong expect_failure "$audit"
@@ -230,7 +295,10 @@ test ! -s "$DOCKER_CALLS"
 printf 'not-gzip' > "$full"
 shasum -a 256 "$full" > "$full.sha256"
 expect_failure "$full"
+grep -Fq 'gzip 백업 파일이 올바르지 않습니다.' "$tmp/out"
 test ! -s "$DOCKER_CALLS"
+make_dump "$full"
 RESTORE_WAIT_ATTEMPTS=0 expect_failure "$full"
+grep -Fq 'RESTORE_WAIT_ATTEMPTS는 1부터 600 사이여야 합니다.' "$tmp/out"
 test ! -s "$DOCKER_CALLS"
 echo 'Restore isolation, complete-backup selection, schema, data-read and failure contracts passed'
