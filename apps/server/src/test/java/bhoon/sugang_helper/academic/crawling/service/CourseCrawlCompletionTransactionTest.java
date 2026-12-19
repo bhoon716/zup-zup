@@ -47,6 +47,8 @@ class CourseCrawlCompletionTransactionTest {
 
     private static final String COURSE_KEY = "2026:U211600010:COMP101:01";
     private static final String COURSE_NAME = "컴퓨터프로그래밍";
+    private static final String YEAR = "2026";
+    private static final String FIRST_SEMESTER = "U211600010";
 
     @Autowired
     private PlatformTransactionManager transactionManager;
@@ -95,7 +97,7 @@ class CourseCrawlCompletionTransactionTest {
 
 
         new TransactionTemplate(transactionManager).executeWithoutResult(status ->
-                completionService.complete("2026", "U211600010", List.of(parsedCourseWithAvailableSeat())));
+                completionService.complete(YEAR, FIRST_SEMESTER, List.of(parsedCourseWithAvailableSeat())));
 
         Course updated = courseRepository.findByCourseKey(COURSE_KEY).orElseThrow();
 
@@ -124,7 +126,7 @@ class CourseCrawlCompletionTransactionTest {
 
 
         new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
-            completionService.complete("2026", "U211600010", List.of(parsedCourseWithAvailableSeat()));
+            completionService.complete(YEAR, FIRST_SEMESTER, List.of(parsedCourseWithAvailableSeat()));
             status.setRollbackOnly();
         });
 
@@ -141,12 +143,12 @@ class CourseCrawlCompletionTransactionTest {
     @DisplayName("다른 학기 성공과 같은 학기 롤백은 기록된 학기별 시각을 바꾸지 않는다")
     void preservesRecordedTermTimeWhenAnotherTermSucceedsOrTheSameTermRollsBack() {
         LocalDateTime firstTermTime = LocalDateTime.of(2000, 1, 1, 9, 0);
-        crawlerTermSuccessRepository.saveAndFlush(new CrawlerTermSuccess("2026", "U211600010", firstTermTime));
+        crawlerTermSuccessRepository.saveAndFlush(new CrawlerTermSuccess(YEAR, FIRST_SEMESTER, firstTermTime));
 
-        completionService.complete("2026", "U211600020",
+        completionService.complete(YEAR, "U211600020",
                 List.of(parsedCourse("second-term-course", 59, "U211600020")));
         new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
-            completionService.complete("2026", "U211600010", List.of(parsedCourseWithAvailableSeat()));
+            completionService.complete(YEAR, FIRST_SEMESTER, List.of(parsedCourseWithAvailableSeat()));
             status.setRollbackOnly();
         });
 
@@ -161,9 +163,9 @@ class CourseCrawlCompletionTransactionTest {
     @DisplayName("이미 기록된 학기의 재수집 성공은 기존 시각을 갱신한다")
     void updatesRecordedTermWhenTheSameTermSucceedsAgain() {
         LocalDateTime previous = LocalDateTime.of(2000, 1, 1, 9, 0);
-        crawlerTermSuccessRepository.saveAndFlush(new CrawlerTermSuccess("2026", "U211600010", previous));
+        crawlerTermSuccessRepository.saveAndFlush(new CrawlerTermSuccess(YEAR, FIRST_SEMESTER, previous));
 
-        completionService.complete("2026", "U211600010", List.of(parsedCourseWithAvailableSeat()));
+        completionService.complete(YEAR, FIRST_SEMESTER, List.of(parsedCourseWithAvailableSeat()));
 
         LocalDateTime committedTime = crawlerStatusRepository.findById(1L).orElseThrow().getLastSuccessAt();
         assertThat(committedTime).isAfter(previous);
@@ -174,10 +176,10 @@ class CourseCrawlCompletionTransactionTest {
     @Test
     @DisplayName("비어 있거나 다른 학기의 결과는 성공으로 기록하지 않는다")
     void rejectsEmptyAndMismatchedResultsBeforeSavingAnything() {
-        assertThatThrownBy(() -> completionService.complete("2026", "U211600010", List.of()))
+        assertThatThrownBy(() -> completionService.complete(YEAR, FIRST_SEMESTER, List.of()))
                 .isInstanceOf(CustomException.class)
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.CRAWLER_PARSING_ERROR);
-        assertThatThrownBy(() -> completionService.complete("2026", "U211600020",
+        assertThatThrownBy(() -> completionService.complete(YEAR, "U211600020",
                 List.of(parsedCourseWithAvailableSeat())))
                 .isInstanceOf(CustomException.class)
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.CRAWLER_PARSING_ERROR);
@@ -199,7 +201,7 @@ class CourseCrawlCompletionTransactionTest {
         doThrow(new IllegalStateException("outbox write failed")).when(outboxRepository).save(any());
 
 
-        assertThatThrownBy(() -> completionService.complete("2026", "U211600010", courses))
+        assertThatThrownBy(() -> completionService.complete(YEAR, FIRST_SEMESTER, courses))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessage("outbox write failed");
         assertThat(courseRepository.count()).isEqualTo(1);
@@ -231,8 +233,8 @@ class CourseCrawlCompletionTransactionTest {
                 .professor("김교수")
                 .capacity(60)
                 .current(60)
-                .academicYear("2026")
-                .semester("U211600010")
+                .academicYear(YEAR)
+                .semester(FIRST_SEMESTER)
                 .build();
     }
 
@@ -241,7 +243,7 @@ class CourseCrawlCompletionTransactionTest {
     }
 
     private ParsedCourse parsedCourse(String courseKey, int current) {
-        return parsedCourse(courseKey, current, "U211600010");
+        return parsedCourse(courseKey, current, FIRST_SEMESTER);
     }
 
     private ParsedCourse parsedCourse(String courseKey, int current, String semester) {
@@ -255,7 +257,7 @@ class CourseCrawlCompletionTransactionTest {
                 60,
                 current,
                 null,
-                "2026",
+                YEAR,
                 semester,
                 null,
                 null,
