@@ -12,6 +12,7 @@ from pathlib import Path
 from urllib.parse import urlencode
 
 ROOT = Path(__file__).resolve().parents[2]
+TRACE_QUERY = r'''{app="jbnu-sugang-helper",job="app"} |~ `corr=__TRACE_ID__|"correlationId"\s*:\s*"__TRACE_ID__`'''
 
 
 def docker(*args, check=True):
@@ -134,9 +135,7 @@ def wait_for_logs(prefix, probe_image, expression, minimum_events, deadline):
 
 
 def verify_pipeline(prefix, probe_image, trace_id, events):
-    dashboard = json.loads((ROOT / "infra/grafana/dashboards/loki-dashboard.json").read_text())
-    trace_query = next(p["targets"][0]["expr"] for p in dashboard["panels"] if p["id"] == 4)
-    trace_query = trace_query.replace("$job", "app").replace("${correlationId:regex}", re.escape(trace_id))
+    trace_query = TRACE_QUERY.replace("__TRACE_ID__", re.escape(trace_id))
     stream = '{app="jbnu-sugang-helper",job="app"}'
     field_query = stream + f' | json | __error__="" | event="pipeline_failure" | errorCode="G001" | environment="E2E" | correlationId="{trace_id}"'
     deadline = time.monotonic() + 45
@@ -152,11 +151,30 @@ def verify_pipeline(prefix, probe_image, trace_id, events):
     assert not excluded, "Logs from unrelated Compose projects must not be ingested"
     assert all("correlationId" not in result["stream"] for result in records), "Keep IDs out of ingestion labels"
     traced = [line for result in query_logs(prefix, probe_image, trace_query) for _, line in result["values"]]
-    assert len(traced) == 3, "Grafana trace query must find both JSON events and the legacy event"
+    assert len(traced) == 3, "Loki trace query must find both JSON events and the legacy event"
     print("JSON pipeline E2E passed: 2 JSON events, escaped stack, field search, legacy trace, no ID labels")
 
 
+def verify_trace_pattern():
+    trace_query = TRACE_QUERY
+    trace_selector, trace_pattern = trace_query.split(" |~ `", 1)
+    if trace_selector != '{app="jbnu-sugang-helper",job="app"}' or "__TRACE_ID__" not in trace_pattern:
+        raise SystemExit("Trace probe must scope to app logs and substitute a correlation ID")
+    trace_pattern = trace_pattern.removesuffix("`").replace("__TRACE_ID__", re.escape("request.123"))
+    for line in ('{"correlationId":"request.123"}', '{"correlationId": "request.123"}', "[corr=request.123] legacy"):
+        if not re.search(trace_pattern, line):
+            raise SystemExit("Trace search must match both JSON and legacy logs")
+    if re.search(trace_pattern, '{"correlationId":"requestX123"}'):
+        raise SystemExit("Trace search must treat punctuation in the ID literally")
+
+    empty_trace_pattern = trace_query.split(" |~ `", 1)[1].removesuffix("`").replace("__TRACE_ID__", "")
+    for line in ('{"correlationId":"request.123"}', "[corr=request.123] legacy"):
+        if not re.search(empty_trace_pattern, line):
+            raise SystemExit("Empty trace input must retain both JSON and legacy request logs")
+
+
 def main():
+    verify_trace_pattern()
     marker = uuid.uuid4().hex[:12]
     prefix = f"zup-json-e2e-{marker}"
     images = pinned_images()
