@@ -42,7 +42,7 @@ stub_idx, stub = server['name: Flyway 변경 시 복구 계약 검증']
 preflight_idx, preflight = server['name: 릴리스 Flyway 파일 검증']
 migrate_idx, migrate = server['name: Fresh database migration']
 compare_idx, compare = server['name: Flyway 스키마와 복구 계약 비교']
-test_idx, _ = server['name: Test·PMD·migration regression·HTTP E2E·JAR']
+test_idx, _ = server['name: Test·PMD·migration regression·HTTP 통합 테스트·JAR']
 if not stub_idx < preflight_idx < migrate_idx < compare_idx < test_idx:
     raise SystemExit('Restore contract checks must surround the fresh migration before other server tests')
 
