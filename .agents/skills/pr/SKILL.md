@@ -9,7 +9,11 @@ description: 줍줍(bhoon716/zup-zup)의 GitHub 풀 리퀘스트를 생성·수�
 
 1. 최신 `origin/main`과 작업 브랜치의 diff·커밋 범위를 확인한다. 새 작업은 `main`에서 시작한다. 기존 `dev`의 변경은 사용자 요청에 맞는 범위로 정리한다. Codex 작업 브랜치는 `codex/<type>/<작업명>` 형식을 사용하고 관련 이슈가 있으면 번호를 포함한다.
 2. 커밋과 PR 제목은 [commit](../commit/SKILL.md) 스킬의 한국어 Conventional Commits 형식을 따른다. PR 제목은 Squash Merge 후 `main`의 커밋 제목이 된다.
-3. [.github/pull_request_template.md](../../../.github/pull_request_template.md)를 기준으로 변경 목적, 관련 이슈, 주요 변경, 실제 검증 결과, DB·환경변수·배포·롤백 영향을 작성한다. 이슈 최종 해결 PR은 `Closes #123`, 중간 PR은 `Refs #123`을 사용한다. UI 변경은 필요한 경우 스크린샷을 첨부한다.
+3. PR을 만들거나 수정하기 전에 현재 로컬 브랜치의 [.github/pull_request_template.md](../../../.github/pull_request_template.md)를 읽고 이 양식으로 본문을 작성한다.
+   - 기본 항목은 **변경 요약**(왜 바꾸고 무엇이 달라지는지)과 **검증 결과**(실행한 검사·결과 또는 미실행 사유)다.
+   - 이슈, 리뷰 요청, 배포·롤백, 의존성, 화면 증빙은 해당할 때만 추가한다. 가이드 주석이나 빈 항목을 본문에 남기지 않는다.
+   - 이슈 최종 해결은 `Closes #123`, 일부만 해결하면 `Refs #123`을 사용한다. CI 통과는 GitHub에서 확인한 뒤 기록한다.
+   - CLI로 PR을 만들거나 수정할 때는 완성한 본문을 `--body-file`로 전달한다.
 4. 유형(`type:feature`, `type:bug`, `type:refactor`, `type:docs`, `type:chore`, `type:security`)과 필요한 영역(`area:web`, `area:server`, `area:db`, `area:infra`, `area:ci`, `area:observability`) 라벨을 적용한다. 필요하면 이슈에 `priority:P0`~`priority:P3`를 부여한다.
 5. 사용자 요청 범위에서 브랜치를 push하고 기존 PR이 있으면 업데이트한다. 새 PR은 기본적으로 Draft로 열고 URL을 보고한다. GitHub Projects 보드는 사용하지 않는다.
 
