@@ -148,7 +148,7 @@ class FlywayMigrationValidationTest {
     @Test
     @DisplayName("새 MySQL 스키마에 마이그레이션과 수집 기본 설정을 적용한다")
     void freshMySqlSchemaMigratesAndSeedsCrawlerSettings() {
-        // when & then
+
         try (MySQLContainer<?> mysql = new MySQLContainer<>(MYSQL_IMAGE)
                 .withDatabaseName(DATABASE_NAME)
                 .withUsername(DATABASE_USER)
@@ -255,7 +255,7 @@ class FlywayMigrationValidationTest {
     @Test
     @DisplayName("기존 스키마 이력을 검증한 뒤 새 마이그레이션을 적용한다")
     void existingSchemaHistoryValidatesBeforeApplyingNewMigrations() {
-        // when & then
+
         try (MySQLContainer<?> mysql = new MySQLContainer<>(MYSQL_IMAGE)
                 .withDatabaseName(DATABASE_NAME)
                 .withUsername(DATABASE_USER)

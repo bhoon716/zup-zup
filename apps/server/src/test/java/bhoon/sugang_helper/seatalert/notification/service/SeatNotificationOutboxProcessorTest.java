@@ -86,7 +86,7 @@ class SeatNotificationOutboxProcessorTest {
     @Test
     @DisplayName("채널 실패는 Outbox를 완료하지 않고 재시도한다")
     void failedChannelIsRetriedWithoutMarkingTheOutboxComplete() {
-        // given
+
         String secret = "device-token-should-not-appear";
         SeatNotificationDelivery delivery = processingDelivery();
         SeatNotificationDeliveryClaim claim = new SeatNotificationDeliveryClaim(1L, "claim-token");
@@ -99,7 +99,7 @@ class SeatNotificationOutboxProcessorTest {
         appender.start();
         logger.addAppender(appender);
 
-        // when & then
+
         try {
             processor.processDelivery(claim);
 
@@ -120,7 +120,7 @@ class SeatNotificationOutboxProcessorTest {
     @Test
     @DisplayName("최대 실패 횟수에 도달한 채널만 DLQ로 이동한다")
     void maximumFailuresMoveOnlyThatChannelToDlq() {
-        // given
+
         SeatNotificationDelivery delivery = processingDelivery();
         SeatNotificationDeliveryClaim claim = new SeatNotificationDeliveryClaim(1L, "claim-token");
         when(deliveryStateService.loadForDispatch(claim)).thenReturn(dispatch(delivery));
@@ -128,17 +128,17 @@ class SeatNotificationOutboxProcessorTest {
                 .thenReturn(new SeatNotificationDeliveryFailureResult(true, true, 3));
         stubFailure(delivery, new RuntimeException("mail unavailable"));
 
-        // when
+
         processor.processDelivery(claim);
 
-        // then
+
         verify(counter).increment();
     }
 
     @Test
     @DisplayName("제공자 영구 오류는 재시도 없이 발송을 DLQ로 이동한다")
     void permanentProviderFailureMovesDeliveryToDlqWithoutRetryBudget() {
-        // given
+
         SeatNotificationDelivery delivery = processingDelivery();
         SeatNotificationDeliveryClaim claim = new SeatNotificationDeliveryClaim(1L, "claim-token");
         when(deliveryStateService.loadForDispatch(claim)).thenReturn(dispatch(delivery));
@@ -147,10 +147,10 @@ class SeatNotificationOutboxProcessorTest {
         stubFailure(delivery, new NotificationProviderException(
                 ErrorCode.WEB_PUSH_INVALID_SUBSCRIPTION, false, "INVALID_RECIPIENT", 404, null));
 
-        // when
+
         processor.processDelivery(claim);
 
-        // then
+
         verify(deliveryStateService).settleAttempt(eq(claim), eq(1L), any(), anyString(), eq(1));
         verify(counter).increment();
     }
@@ -158,18 +158,18 @@ class SeatNotificationOutboxProcessorTest {
     @Test
     @DisplayName("발송 선점은 제한된 크기의 FIFO 페이지를 사용한다")
     void claimReadyDeliveriesUsesBoundedFifoPageSize() {
-        // given
+
         Mockito.doReturn(List.of()).when(deliveryRepository).findReadyForUpdate(
                 ArgumentMatchers.any(), ArgumentMatchers.any(),
                 ArgumentMatchers.any(),
                 ArgumentMatchers.any(Pageable.class));
 
-        // when
+
         new SeatNotificationDeliveryStateService(deliveryRepository, outboxRepository, meterRegistry,
                 null, null, null, null)
                 .claimReadyDeliveries(4);
 
-        // then
+
         ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
         verify(deliveryRepository).findReadyForUpdate(
                 ArgumentMatchers.any(), ArgumentMatchers.any(),

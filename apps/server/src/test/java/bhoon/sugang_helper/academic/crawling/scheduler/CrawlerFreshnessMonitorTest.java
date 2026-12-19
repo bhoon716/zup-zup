@@ -34,7 +34,7 @@ class CrawlerFreshnessMonitorTest {
     @Test
     @DisplayName("crawler_status의 마지막 성공 시각이 임계치를 넘으면 관리자 경고를 남긴다")
     void staleDataEmitsAdminAlert() {
-        // given
+
         SimpleMeterRegistry registry = new SimpleMeterRegistry();
         CrawlerFreshnessMonitor monitor = new CrawlerFreshnessMonitor(crawlerRunStateService, registry);
         ReflectionTestUtils.setField(monitor, STALE_THRESHOLD_FIELD, 15L);
@@ -45,7 +45,7 @@ class CrawlerFreshnessMonitorTest {
         logger.addAppender(appender);
         appender.start();
 
-        // when & then
+
         try {
             monitor.checkDataFreshness();
 
@@ -62,12 +62,12 @@ class CrawlerFreshnessMonitorTest {
     @Test
     @DisplayName("freshness gauge는 모니터 생성 시 한 번 등록된다")
     void freshnessGaugesAreRegisteredAtConstruction() {
-        // given
+
         SimpleMeterRegistry registry = new SimpleMeterRegistry();
 
         new CrawlerFreshnessMonitor(crawlerRunStateService, registry);
 
-        // when & then
+
         assertThat(registry.find(FRESHNESS_AGE_METRIC).gauges()).hasSize(1);
         assertThat(registry.find(STALE_METRIC).gauges()).hasSize(1);
     }
@@ -75,7 +75,7 @@ class CrawlerFreshnessMonitorTest {
     @Test
     @DisplayName("신선도 조회 실패는 이전 정상값 대신 알 수 없는 상태와 실패 지표를 남긴다")
     void freshnessReadFailureInvalidatesPreviousHealthyState() {
-        // given
+
         SimpleMeterRegistry registry = new SimpleMeterRegistry();
         CrawlerFreshnessMonitor monitor = new CrawlerFreshnessMonitor(crawlerRunStateService, registry);
         ReflectionTestUtils.setField(monitor, STALE_THRESHOLD_FIELD, 15L);
@@ -85,10 +85,10 @@ class CrawlerFreshnessMonitorTest {
         monitor.checkDataFreshness();
         double checkedAt = registry.get(LAST_SUCCESSFUL_CHECK_METRIC).gauge().value();
 
-        // when
+
         monitor.checkDataFreshness();
 
-        // then
+
         assertThat(registry.get(CHECK_HEALTH_METRIC).gauge().value()).isZero();
         assertThat(registry.get(STALE_METRIC).gauge().value()).isEqualTo(1);
         assertThat(registry.get(FRESHNESS_AGE_METRIC).gauge().value()).isEqualTo(-1);
@@ -99,17 +99,17 @@ class CrawlerFreshnessMonitorTest {
     @Test
     @DisplayName("마지막 수집 성공과 검사 성공 시각을 별도로 노출해 멈춘 검사도 감지한다")
     void exposesDataAndCheckTimestampsSeparately() {
-        // given
+
         SimpleMeterRegistry registry = new SimpleMeterRegistry();
         CrawlerFreshnessMonitor monitor = new CrawlerFreshnessMonitor(crawlerRunStateService, registry);
         ReflectionTestUtils.setField(monitor, STALE_THRESHOLD_FIELD, 15L);
         LocalDateTime successAt = LocalDateTime.now().minusMinutes(20);
         given(crawlerRunStateService.findLastSuccessAt()).willReturn(Optional.of(successAt));
 
-        // when
+
         monitor.checkDataFreshness();
 
-        // then
+
         double successTimestamp = registry.get("crawler.data.last.success.timestamp.seconds").gauge().value();
         assertThat(successTimestamp).isEqualTo(successAt.atZone(ZoneId.systemDefault()).toEpochSecond());
         assertThat(registry.get(LAST_SUCCESSFUL_CHECK_METRIC).gauge().value())

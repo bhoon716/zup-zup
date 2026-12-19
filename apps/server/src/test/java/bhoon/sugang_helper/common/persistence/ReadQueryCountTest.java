@@ -115,7 +115,7 @@ class ReadQueryCountTest {
     @Test
     @DisplayName("이모지 통계는 반응 수와 내 반응을 정렬 순서대로 반환한다")
     void emojiStats() {
-        // given
+
         saveCourse(COURSE_KEY);
         saveEmoji(USER_ID, "A");
         saveEmoji(8L, "A");
@@ -124,11 +124,11 @@ class ReadQueryCountTest {
         CourseEmojiReviewService service = new CourseEmojiReviewService(
                 emojiRepository, new CourseReviewCatalogService(courseRepository), currentUser());
 
-        // when
+
         Statistics statistics = startCounting();
         var results = service.getCourseEmojiStats(COURSE_KEY);
 
-        // then
+
         assertThat(results).extracting(CourseEmojiReviewResponse::emoji, CourseEmojiReviewResponse::count,
                 CourseEmojiReviewResponse::isMine)
                 .containsExactly(tuple("A", 2L, true), tuple("B", 1L, false), tuple("C", 1L, false));
@@ -138,7 +138,7 @@ class ReadQueryCountTest {
     @Test
     @DisplayName("강좌 묶음 조회는 모든 강좌의 시간표를 반환한다")
     void courseSchedules() {
-        // given
+
         List<String> keys = IntStream.range(0, 21).mapToObj(i -> "schedule-" + i).toList();
         for (String key : keys) {
             Course course = saveCourse(key);
@@ -146,11 +146,11 @@ class ReadQueryCountTest {
         }
         CourseCatalogQueryService service = new CourseCatalogQueryService(courseRepository);
 
-        // when
+
         Statistics statistics = startCounting();
         List<CourseSummary> results = service.findByCourseKeyIn(keys);
 
-        // then
+
         assertThat(results).hasSize(keys.size()).allSatisfy(course -> assertThat(course.schedules()).hasSize(1));
         assertQueryCount(statistics, "course-schedules", 1);
     }
@@ -158,18 +158,18 @@ class ReadQueryCountTest {
     @Test
     @DisplayName("시간표 목록은 비어 있는 시간표와 등록 강좌 수를 반환한다")
     void timetableCounts() {
-        // given
+
         Timetable filled = Timetable.builder().userId(USER_ID).name("수강 시간표").isPrimary(true).build();
         filled.addEntry(TimetableEntry.builder().courseKey(COURSE_KEY).build());
         entityManager.persist(filled);
         entityManager.persist(Timetable.builder().userId(USER_ID).name("빈 시간표").build());
         TimetableService service = new TimetableService(timetableRepository, null, null, null, currentUser());
 
-        // when
+
         Statistics statistics = startCounting();
         var results = service.getMyTimetables();
 
-        // then
+
         assertThat(results).extracting(TimetableResponse::getName, TimetableResponse::getCourseCount)
                 .containsExactlyInAnyOrder(tuple("수강 시간표", 1L), tuple("빈 시간표", 0L));
         assertQueryCount(statistics, "timetable-list", 1);
@@ -178,7 +178,7 @@ class ReadQueryCountTest {
     @Test
     @DisplayName("문의 목록은 활성 답변 여부와 페이지 총건수를 유지한다")
     void feedbackList() {
-        // given
+
         Feedback first = saveFeedback("답변 있음");
         Feedback second = saveFeedback("삭제된 답변만 있음");
         Feedback third = saveFeedback("답변 없음");
@@ -191,11 +191,11 @@ class ReadQueryCountTest {
         FeedbackService service = new FeedbackService(
                 feedbackRepository, null, currentUser(), null, null, null, null, null, null);
 
-        // when
+
         Statistics statistics = startCounting();
         var results = service.getMyFeedbacksForCurrentUser(PageRequest.of(0, 3, Sort.by("id")));
 
-        // then
+
         assertThat(results.getTotalElements()).isEqualTo(3);
         assertThat(results.getContent()).extracting(FeedbackResponse::id, FeedbackResponse::hasReplies)
                 .containsExactly(tuple(first.getId(), true), tuple(second.getId(), false), tuple(third.getId(), false));
@@ -205,18 +205,18 @@ class ReadQueryCountTest {
     @Test
     @DisplayName("첨부파일은 현재 문의의 작성자만 한 번의 조회로 확인하고 삭제 문의는 제외한다")
     void attachmentJoinsOnlyItsActiveFeedback() {
-        // given
+
         Feedback active = saveFeedback("공개 중인 문의");
         Feedback deleted = saveFeedback("삭제 문의");
         FeedbackAttachment activeAttachment = saveAttachment(active);
         FeedbackAttachment deletedAttachment = saveAttachment(deleted);
         deleted.delete();
 
-        // when
+
         Statistics statistics = startCounting();
         var attachment = attachmentRepository.findByIdAndFeedbackId(activeAttachment.getId(), active.getId());
 
-        // then
+
         assertThat(attachment).get().extracting(item -> item.getFeedback().getUserId()).isEqualTo(USER_ID);
         assertQueryCount(statistics, "feedback-attachment", 1);
         assertThat(attachmentRepository.findByIdAndFeedbackId(activeAttachment.getId(), deleted.getId())).isEmpty();
@@ -226,16 +226,16 @@ class ReadQueryCountTest {
     @Test
     @DisplayName("관리자 발송 실패 목록은 다른 대기 항목에 속한 강좌 정보를 페이지 순서대로 반환한다")
     void deliveryList() {
-        // given
+
         saveDeadLetter("older-course", LocalDateTime.of(2026, 11, 10, 9, 0));
         saveDeadLetter("newer-course", LocalDateTime.of(2026, 11, 10, 10, 0));
         AdminNotificationDeliveryService service = new AdminNotificationDeliveryService(deliveryRepository, null, null);
 
-        // when
+
         Statistics statistics = startCounting();
         var results = service.getDeadLetters(PageRequest.of(0, 2));
 
-        // then
+
         assertThat(results.getTotalElements()).isEqualTo(2);
         assertThat(results.getContent()).extracting(AdminNotificationDeliveryResponse::courseKey)
                 .containsExactly("newer-course", "older-course");
@@ -245,7 +245,7 @@ class ReadQueryCountTest {
     @Test
     @DisplayName("발송 작업 일괄 생성은 여러 이벤트의 기존 발송과 수신자가 없는 이벤트를 보존한다")
     void outboxBatch() {
-        // given
+
         User user = userRepository.save(User.builder().name("수신자").email("recipient@example.com")
                 .role(Role.USER).emailEnabled(true).build());
         subscriptionRepository.save(Subscription.builder().userId(user.getId()).courseKey(COURSE_KEY)
@@ -263,13 +263,13 @@ class ReadQueryCountTest {
                 new NotificationChannelPolicy(new NotificationProperties(true, false, false)), null, null, null, null);
         ReflectionTestUtils.setField(processor, "batchSize", 10);
 
-        // when
+
         Statistics statistics = startCounting();
         processor.materializePendingOutboxes();
         entityManager.flush();
         assertQueryCount(statistics, "outbox-batch", 12);
 
-        // then
+
         assertThat(outboxRepository.findAll()).extracting(SeatNotificationOutbox::getId, SeatNotificationOutbox::getStatus)
                 .containsExactlyInAnyOrder(tuple(first.getId(), SeatNotificationOutboxStatus.COMPLETED),
                         tuple(second.getId(), SeatNotificationOutboxStatus.PROCESSING),

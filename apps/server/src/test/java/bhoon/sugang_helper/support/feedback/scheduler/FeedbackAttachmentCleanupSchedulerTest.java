@@ -30,14 +30,14 @@ class FeedbackAttachmentCleanupSchedulerTest {
     @Test
     @DisplayName("첨부 정리는 저장된 모든 첨부 URL을 기준으로 사용한다")
     void cleanupUsesAllPersistedAttachmentUrlsAsTheReferenceSet() {
-        // given
+
         given(feedbackAttachmentRepository.findAll()).willReturn(List.of(
                 FeedbackAttachment.builder().fileUrl("/uploads/kept.png").originalName("kept.png").build()));
 
-        // when
+
         scheduler.removeOrphanedFiles();
 
-        // then
+
         verify(fileUploadService).deleteOrphanedFiles(Set.of("/uploads/kept.png"));
     }
 }

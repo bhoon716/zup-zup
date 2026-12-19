@@ -77,16 +77,16 @@ class TimetableServiceTest {
     @Test
     @DisplayName("시간표 생성 - 성공")
     void createTimetable_Success() {
-        // given
+
         mockUser();
         TimetableRequest request = new TimetableRequest("My Timetable", false);
         given(timetableRepository.countByUserId(1L)).willReturn(0L);
         given(timetableRepository.save(any(Timetable.class))).willAnswer(invocation -> invocation.getArgument(0));
 
-        // when
+
         var response = timetableService.createTimetable(request);
 
-        // then
+
         assertThat(response.getName()).isEqualTo("My Timetable");
         verify(timetableRepository, times(1)).save(any(Timetable.class));
     }
@@ -94,12 +94,12 @@ class TimetableServiceTest {
     @Test
     @DisplayName("시간표 생성 - 10개 초과 시 예외 발생")
     void createTimetable_LimitExceeded_ThrowsException() {
-        // given
+
         mockUser();
         TimetableRequest request = new TimetableRequest("My Timetable", false);
         given(timetableRepository.countByUserId(1L)).willReturn(10L);
 
-        // when & then
+
         assertThatThrownBy(() -> timetableService.createTimetable(request))
                 .isInstanceOf(CustomException.class)
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.MAX_TIMETABLE_LIMIT_EXCEEDED);
@@ -108,7 +108,7 @@ class TimetableServiceTest {
     @Test
     @DisplayName("강좌 추가 - 성공 (시간 겹침 없음)")
     void addCourse_Success() {
-        // given
+
         mockUser();
         Timetable timetable = Timetable.builder().userId(1L).name("P1").build();
         given(timetableRepository.findById(1L)).willReturn(Optional.of(timetable));
@@ -116,17 +116,17 @@ class TimetableServiceTest {
         given(courseCatalogQuery.existsByCourseKey("CK1")).willReturn(true);
         given(timetableEntryRepository.findByTimetableIdAndCourseKey(1L, "CK1")).willReturn(Optional.empty());
 
-        // when
+
         timetableService.addCourse(1L, "CK1");
 
-        // then
+
         assertThat(timetable.getEntries()).hasSize(1);
     }
 
     @Test
     @DisplayName("강좌 추가 - 성공 (시간 겹침 허용)")
     void addCourse_OverlapAllowed_Success() {
-        // given
+
         mockUser();
         Timetable timetable = Timetable.builder().userId(1L).name("P1").build();
         TimetableEntry existingEntry = TimetableEntry.builder().timetable(timetable).courseKey("EXISTING").build();
@@ -136,17 +136,17 @@ class TimetableServiceTest {
         given(courseCatalogQuery.existsByCourseKey("NEW")).willReturn(true);
         given(timetableEntryRepository.findByTimetableIdAndCourseKey(1L, "NEW")).willReturn(Optional.empty());
 
-        // when
+
         timetableService.addCourse(1L, "NEW");
 
-        // then
+
         assertThat(timetable.getEntries()).hasSize(2);
     }
 
     @Test
     @DisplayName("커스텀 일정 추가 - 강좌와 시간 겹침 허용")
     void addCustomSchedule_OverlapAllowed_Success() {
-        // given
+
         mockUser();
         Timetable timetable = Timetable.builder().userId(1L).name("P1").build();
         given(timetableRepository.findById(1L)).willReturn(Optional.of(timetable));
@@ -155,17 +155,17 @@ class TimetableServiceTest {
                 new CustomScheduleTimeRequest("월", LocalTime.of(9, 45), LocalTime.of(10, 45),
                         null)));
 
-        // when
+
         timetableService.addCustomSchedule(1L, request);
 
-        // then
+
         assertThat(timetable.getCustomSchedules()).hasSize(1);
     }
 
     @Test
     @DisplayName("대표 시간표 설정 - 이전 대표 시간표 해제 확인")
     void setPrimary_ResetsPreviousPrimary() {
-        // given
+
         mockUser();
         Timetable oldPrimary = Timetable.builder().userId(1L).name("Old").isPrimary(true).build();
         Timetable newPrimary = Timetable.builder().userId(1L).name("New").isPrimary(false).build();
@@ -173,10 +173,10 @@ class TimetableServiceTest {
         given(timetableRepository.findById(2L)).willReturn(Optional.of(newPrimary));
         given(timetableRepository.findByUserIdAndIsPrimaryTrue(1L)).willReturn(List.of(oldPrimary));
 
-        // when
+
         timetableService.setPrimary(2L);
 
-        // then
+
         assertThat(oldPrimary.isPrimary()).isFalse();
         assertThat(newPrimary.isPrimary()).isTrue();
     }
@@ -184,7 +184,7 @@ class TimetableServiceTest {
     @Test
     @DisplayName("시간표 삭제 - 대표 시간표 삭제 시 다른 시간표가 승계")
     void deleteTimetable_PrimarySuccession_Success() {
-        // given
+
         mockUser();
         Timetable primary = Timetable.builder().userId(1L).name("P1").isPrimary(true).build();
         ReflectionTestUtils.setField(primary, "id", 1L);
@@ -194,10 +194,10 @@ class TimetableServiceTest {
         given(timetableRepository.findById(1L)).willReturn(Optional.of(primary));
         given(timetableRepository.findByUserId(1L)).willReturn(List.of(primary, other));
 
-        // when
+
         timetableService.deleteTimetable(1L);
 
-        // then
+
         verify(timetableRepository, times(1)).delete(primary);
         assertThat(other.isPrimary()).isTrue();
     }
@@ -205,20 +205,20 @@ class TimetableServiceTest {
     @Test
     @DisplayName("신규 사용자 가입 시 기본 시간표 자동 생성")
     void handleUserRegisteredEvent_Success() {
-        // given
+
         UserRegisteredEvent event = new UserRegisteredEvent(1L, "new@example.com");
 
-        // when
+
         timetableService.handleUserRegisteredEvent(event);
 
-        // then
+
         verify(timetableRepository, times(1)).save(any(Timetable.class));
     }
 
     @Test
     @DisplayName("시간표 상세 조회 - 중복 courseKey는 기존 강의로 병합한다")
     void getTimetableDetail_DuplicateCourseKey_KeepsExistingCourse() {
-        // given
+
         mockUser();
         Timetable timetable = Timetable.builder().userId(1L).name("P1").build();
         TimetableEntry entry = TimetableEntry.builder().timetable(timetable).courseKey("CK1").build();
@@ -230,10 +230,10 @@ class TimetableServiceTest {
         given(courseCatalogQuery.findByCourseKeyIn(List.of("CK1")))
                 .willReturn(List.of(existingCourse, replacementCourse));
 
-        // when
+
         var response = timetableService.getTimetableDetail(1L);
 
-        // then
+
         assertThat(response.getCourses()).singleElement().satisfies(course ->
                 assertThat(course.getName()).isEqualTo("Existing Course"));
     }
@@ -241,7 +241,7 @@ class TimetableServiceTest {
     @Test
     @DisplayName("대표 시간표 snapshot은 강좌와 사용자 일정의 모든 표시 값을 보존한다")
     void primarySnapshotPreservesCoursesAndCustomSchedules() {
-        // given
+
         mockUser();
         Timetable primary = Timetable.builder().userId(1L).name("대표 시간표").isPrimary(true).build();
         ReflectionTestUtils.setField(primary, "id", 11L);
@@ -260,10 +260,10 @@ class TimetableServiceTest {
         given(customScheduleRepository.findWithTimesByTimetableId(11L)).willReturn(List.of(custom));
         given(courseCatalogQuery.findByCourseKeyIn(List.of("CK1"))).willReturn(List.of(course));
 
-        // when
+
         PrimaryTimetableSnapshot snapshot = timetableService.findPrimaryForCurrentUser().orElseThrow();
 
-        // then
+
         assertThat(snapshot).isEqualTo(new PrimaryTimetableSnapshot(11L, "대표 시간표", true,
                 List.of(new TimetableCourseSnapshot("CK1", "강의명", "교수명", "월 1교시", "3", "전공필수", "강의실",
                         List.of(new TimetableCourseScheduleSnapshot("MONDAY", "09:00", "10:00")))),
@@ -275,14 +275,14 @@ class TimetableServiceTest {
     @Test
     @DisplayName("대표 시간표가 없으면 snapshot도 비어 있다")
     void primarySnapshotIsEmptyWithoutAPrimaryTimetable() {
-        // given
+
         mockUser();
         given(timetableRepository.findWithEntriesByUserIdAndIsPrimaryTrue(1L)).willReturn(List.of());
 
-        // when
+
         Optional<PrimaryTimetableSnapshot> snapshot = timetableService.findPrimaryForCurrentUser();
 
-        // then
+
         assertThat(snapshot).isEmpty();
     }
 

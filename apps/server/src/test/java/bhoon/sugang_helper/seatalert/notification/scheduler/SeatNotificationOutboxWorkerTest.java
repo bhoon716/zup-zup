@@ -69,7 +69,7 @@ class SeatNotificationOutboxWorkerTest {
     @Test
     @DisplayName("작업 용량 이내만 선점하고 모든 선점 작업을 빠짐없이 처리한다")
     void claimsOnlyBoundedCapacityAndProcessesEveryClaimWithoutLoss() {
-        // given
+
         SeatNotificationDeliveryClaim first = claim(1L, NotificationChannel.EMAIL);
         SeatNotificationDeliveryClaim second = claim(2L, NotificationChannel.WEB);
         when(deliveryStateService.claimReadyDeliveries(1)).thenReturn(List.of(first), List.of(second));
@@ -80,10 +80,10 @@ class SeatNotificationOutboxWorkerTest {
             return null;
         }).when(processor).processDelivery(any());
 
-        // when
+
         worker.processPendingNotifications();
 
-        // then
+
         var ordered = inOrder(processor, deliveryStateService);
         ordered.verify(processor).materializePendingOutboxes();
         ordered.verify(deliveryStateService).claimReadyDeliveries(1);
@@ -99,7 +99,7 @@ class SeatNotificationOutboxWorkerTest {
     @Test
     @DisplayName("발송 하나의 실패로 다음 채널을 건너뛰거나 실행 지표가 남지 않는다")
     void oneDeliveryFailureDoesNotSkipTheNextChannelOrLeaveTheGaugeBusy() {
-        // given
+
         SeatNotificationDeliveryClaim first = claim(1L, NotificationChannel.EMAIL);
         SeatNotificationDeliveryClaim second = claim(2L, NotificationChannel.WEB);
         when(deliveryStateService.claimReadyDeliveries(1)).thenReturn(List.of(first), List.of(second));
@@ -110,10 +110,10 @@ class SeatNotificationOutboxWorkerTest {
         logger.addAppender(appender);
 
         try {
-            // when
+
             worker.processPendingNotifications();
 
-            // then
+
             assertThat(appender.list).anySatisfy(event -> {
                 assertThat(event.getFormattedMessage()).contains("발송 작업 처리 실패", "deliveryId=1",
                         "exceptionType=IllegalStateException");
@@ -135,7 +135,7 @@ class SeatNotificationOutboxWorkerTest {
     @Test
     @DisplayName("이전 발송 실행 중에는 겹치는 폴링을 생략한다")
     void skipsOverlappingPollWhileThePreviousDeliveryIsStillRunning() throws Exception {
-        // given
+
         CountDownLatch started = new CountDownLatch(1);
         CountDownLatch release = new CountDownLatch(1);
         SeatNotificationDeliveryClaim first = claim(1L, NotificationChannel.EMAIL);
@@ -148,13 +148,13 @@ class SeatNotificationOutboxWorkerTest {
         }).when(processor).processDelivery(first);
         ExecutorService caller = Executors.newSingleThreadExecutor();
         try {
-            // when
+
             Future<?> runningPoll = caller.submit(worker::processPendingNotifications);
             assertThat(started.await(5, TimeUnit.SECONDS)).isTrue();
 
             worker.processPendingNotifications();
 
-            // then
+
             verify(processor).materializePendingOutboxes();
             verify(deliveryStateService).claimReadyDeliveries(1);
             release.countDown();
@@ -169,7 +169,7 @@ class SeatNotificationOutboxWorkerTest {
     @Test
     @DisplayName("종료 시 현재 발송은 마치고 새 작업은 선점하지 않는다")
     void shutdownFinishesTheCurrentDeliveryWithoutClaimingAnotherOne() {
-        // given
+
         SeatNotificationDeliveryClaim first = claim(1L, NotificationChannel.EMAIL);
         when(deliveryStateService.claimReadyDeliveries(1)).thenReturn(List.of(first));
         doAnswer(invocation -> {
@@ -177,11 +177,11 @@ class SeatNotificationOutboxWorkerTest {
             return null;
         }).when(processor).processDelivery(first);
 
-        // when
+
         worker.processPendingNotifications();
         worker.processPendingNotifications();
 
-        // then
+
         verify(processor).materializePendingOutboxes();
         verify(deliveryStateService).claimReadyDeliveries(1);
         verify(processor).processDelivery(first);
@@ -191,31 +191,31 @@ class SeatNotificationOutboxWorkerTest {
     @Test
     @DisplayName("종료된 작업자는 선점이나 발송 작업 생성을 하지 않는다")
     void stoppedWorkerDoesNotClaimOrMaterialize() {
-        // given
+
         worker.shutdown();
 
-        // when
+
         worker.processPendingNotifications();
 
-        // then
+
         verifyNoInteractions(processor, deliveryStateService);
     }
 
     @Test
     @DisplayName("발송 작업 생성 실패가 이후 폴링을 계속 막지 않는다")
     void materializationFailureDoesNotPermanentlyBlockLaterPolls() {
-        // given
+
         doThrow(new IllegalStateException("database unavailable")).doNothing()
                 .when(processor).materializePendingOutboxes();
         when(deliveryStateService.claimReadyDeliveries(1)).thenReturn(List.of());
 
-        // when & then
+
         assertThatThrownBy(worker::processPendingNotifications).isInstanceOf(IllegalStateException.class);
 
-        // when
+
         worker.processPendingNotifications();
 
-        // then
+
         verify(processor, times(2)).materializePendingOutboxes();
         verify(deliveryStateService).claimReadyDeliveries(1);
     }
@@ -223,14 +223,14 @@ class SeatNotificationOutboxWorkerTest {
     @Test
     @DisplayName("인터럽트된 호출자는 추가 작업을 받지 않는다")
     void interruptedCallerDoesNotTakeMoreWork() {
-        // given
+
         Thread.currentThread().interrupt();
 
         try {
-            // when
+
             worker.processPendingNotifications();
 
-            // then
+
             verify(deliveryStateService, never()).claimReadyDeliveries(1);
             assertThat(Thread.currentThread().isInterrupted()).isTrue();
         } finally {

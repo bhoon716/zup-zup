@@ -12,10 +12,10 @@ class BoundedInputStreamTest {
     @Test
     @DisplayName("설정된 크기를 넘는 응답 스트림을 거부한다")
     void responseLargerThanTheConfiguredLimitIsRejected() {
-        // given
+
         BoundedInputStream input = new BoundedInputStream(new ByteArrayInputStream(new byte[11]), 10);
 
-        // when & then
+
         assertThatThrownBy(input::readAllBytes)
                 .isInstanceOf(IOException.class)
                 .hasMessageContaining("최대 크기");

@@ -1,4 +1,3 @@
-# OS / editor files
 **/.DS_Store
 **/.idea/
 **/.vscode/
@@ -12,7 +11,6 @@
 *.tmp
 *.bak
 
-# Environment files
 /.env
 /apps/web/.env
 /apps/web/.env.local
@@ -22,12 +20,10 @@
 /infra/.local/
 /.performance-results/
 
-# Local development launchers and runtime files
 /start.sh
 /stop.sh
 /.local/
 
-# Web app build output and dependencies
 /node_modules/
 /apps/web/node_modules/
 /infra/node_modules/
@@ -53,7 +49,6 @@
 /apps/web/yarn-error.log*
 /apps/web/.pnpm-debug.log*
 
-# Server build output, generated test assets, and local state
 /apps/server/.gradle/
 /apps/server/build/
 /apps/server/bin/
@@ -87,7 +82,6 @@
 /apps/server/scripts/k6/package.json
 /apps/server/scripts/k6/package-lock.json
 
-# Infrastructure runtime state
 /infra/nginx-proxy-manager/data/
 /infra/nginx-proxy-manager/letsencrypt/
 /infra/secrets/

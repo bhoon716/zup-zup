@@ -34,20 +34,20 @@ class MdcTaskDecoratorTest {
     @Test
     @DisplayName("제출 스레드의 문맥을 복사하고 작업자 재사용 전에 제거한다")
     void copiesSubmittingContextAndClearsItBeforeWorkerReuse() throws Exception {
-        // given
+
         MdcTaskDecorator decorator = new MdcTaskDecorator();
         AtomicReference<String> observedCorrelationId = new AtomicReference<>();
 
         MDC.put(CORRELATION_ID_KEY, REQUEST_CORRELATION_ID);
 
-        // when
+
         executor.submit(decorator.decorate(() -> {
             observedCorrelationId.set(MDC.get(CORRELATION_ID_KEY));
             MDC.put(WORKER_ONLY_KEY, "must-be-cleared");
         })).get();
         MDC.clear();
 
-        // then
+
         String leakedCorrelationId = executor.submit(() -> MDC.get(CORRELATION_ID_KEY)).get();
         String leakedWorkerValue = executor.submit(() -> MDC.get(WORKER_ONLY_KEY)).get();
 
@@ -59,12 +59,12 @@ class MdcTaskDecoratorTest {
     @Test
     @DisplayName("반환값을 수집하는 작업에도 제출 문맥을 전달하고 기존 작업자 문맥을 복원한다")
     void decoratedCallableReturnsValueAndRestoresContext() throws Exception {
-        // given
+
         var decorator = new MdcTaskDecorator();
         MDC.put(CORRELATION_ID_KEY, REQUEST_CORRELATION_ID);
         var task = decorator.decorateCallable(() -> MDC.get(CORRELATION_ID_KEY));
 
-        // when
+
         String submittedValue = executor.submit(() -> {
             MDC.put(CORRELATION_ID_KEY, "worker-context");
             try {
@@ -76,7 +76,7 @@ class MdcTaskDecoratorTest {
             }
         }).get();
 
-        // then
+
         assertThat(submittedValue).isEqualTo(REQUEST_CORRELATION_ID);
     }
 }

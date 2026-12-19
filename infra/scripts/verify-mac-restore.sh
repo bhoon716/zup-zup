@@ -29,7 +29,6 @@ RESTORE_MYSQL_IMAGE="${RESTORE_MYSQL_IMAGE:-mysql:8.4}"
 }
 
 if [ -z "$DUMP_FILE" ]; then
-  # cp -p preserves creation-time mtime during sync. Never select partial/staging paths.
   if ! DUMP_FILE="$(python3 - "${LOCAL_BACKUP_DIR}/mysql" 2>/dev/null <<'PY'
 import pathlib, sys
 root = pathlib.Path(sys.argv[1]).resolve()
@@ -178,8 +177,6 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-# Create and start separately: cleanup only targets an ID this invocation created.
-# No network egress, host ports, bind mounts or production volumes. No implicit pull.
 if ! CONTAINER_ID="$(docker create --name "$CONTAINER_NAME" --network none --pull=never \
   -e MYSQL_ROOT_PASSWORD="$TEST_PASSWORD" -e MYSQL_DATABASE=sugang_helper \
   "$RESTORE_MYSQL_IMAGE" --event-scheduler=OFF --local-infile=OFF \
@@ -207,7 +204,6 @@ done
 MYSQL_VERSION="$(mysql_query 'SELECT VERSION()')"
 [[ "$MYSQL_VERSION" == 8.4.* ]] || { log_restore_event failed readiness '복원에는 MySQL 8.4가 필요합니다.' >&2; exit 1; }
 
-# Never print import errors or rows: a MySQL error may contain private dump contents.
 if ! gzip -dc "$DUMP_FILE" | docker exec -i -e MYSQL_PWD="$TEST_PASSWORD" "$CONTAINER_ID" \
   mysql --protocol=TCP -h127.0.0.1 --connect-timeout=2 -uroot \
   --binary-mode=1 --local-infile=0 sugang_helper >/dev/null 2>&1; then

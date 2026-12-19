@@ -42,13 +42,13 @@ class HealthControllerTest {
     @Test
     @DisplayName("준비 상태가 정상이면 외부 상태 확인은 성공한다")
     void externalHealthReturnsOkWhenReadinessIsUp() {
-        // given
+
         given(healthEndpoint.healthForPath(READINESS_GROUP)).willReturn(Health.up().build());
 
-        // when
+
         ResponseEntity<HealthCheckResponse> response = healthController.checkHealth();
 
-        // then
+
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(response.getBody()).isNotNull();
         assertThat(response.getBody().status()).isEqualTo("UP");
@@ -62,13 +62,13 @@ class HealthControllerTest {
     void externalHealthReturnsServiceUnavailableWhenReadinessIsDown(
             String dependency,
             Health readinessHealth) {
-        // given
+
         given(healthEndpoint.healthForPath(READINESS_GROUP)).willReturn(readinessHealth);
 
-        // when
+
         ResponseEntity<HealthCheckResponse> response = healthController.checkHealth();
 
-        // then
+
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
         assertThat(response.getBody()).isNotNull();
         assertThat(response.getBody().status()).isEqualTo("DOWN");

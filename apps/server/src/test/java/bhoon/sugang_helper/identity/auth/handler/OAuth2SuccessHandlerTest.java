@@ -40,7 +40,7 @@ class OAuth2SuccessHandlerTest {
     @Test
     @DisplayName("외부 제공자 식별 정보로 서버 세션을 만든 뒤 이동한다")
     void providerIdentityStartsAServerSessionBeforeRedirect() throws Exception {
-        // given
+
         MockHttpServletRequest request = new MockHttpServletRequest();
         MockHttpServletResponse response = new MockHttpServletResponse();
         Authentication authentication = mock(Authentication.class);
@@ -48,10 +48,10 @@ class OAuth2SuccessHandlerTest {
                 Map.of("email", EMAIL, "sub", "google-subject"), "sub");
         given(authentication.getPrincipal()).willReturn(user);
 
-        // when
+
         successHandler.onAuthenticationSuccess(request, response, authentication);
 
-        // then
+
         verify(authService).login(request, response, 1L, EMAIL);
         assertThat(response.getRedirectedUrl()).isEqualTo("https://web.example.com");
         assertThat(response.getHeaders("Set-Cookie")).isEmpty();

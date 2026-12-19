@@ -12,7 +12,6 @@ ROLES = ("release", "docker_data")
 
 class SafeParser(argparse.ArgumentParser):
     def error(self, message):
-        # argparse 오류에 경로나 사용자 입력을 포함하지 않는다.
         self.exit(2, "저장 공간 점검 인자가 올바르지 않습니다. --help를 확인하세요.\n")
 
 

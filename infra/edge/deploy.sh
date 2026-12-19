@@ -11,7 +11,6 @@ docker inspect "$name" >/dev/null
 test -d "$state/data" && test -d "$state/letsencrypt"
 docker image inspect jc21/nginx-proxy-manager@sha256:2aa69b382a384b676c0d4f1d6f2eac40ecd478fcf7af1cfb3f9f1d3cd0c81e12 >/dev/null
 sudo install -m 600 /dev/null "$snapshot"
-# Stop before snapshot so the SQLite database and its journal are consistent.
 trap 'docker start "$name" >/dev/null; exit 1' ERR HUP INT TERM
 docker stop "$name"
 rollback() {
@@ -22,7 +21,6 @@ rollback() {
   echo 'Deployment failed; previous container restored.' >&2
   exit 1
 }
-# A failed snapshot must not leave the public proxy stopped.
 if ! sudo tar czf "$snapshot" -C "$state" data letsencrypt; then
   docker start "$name"
   exit 1

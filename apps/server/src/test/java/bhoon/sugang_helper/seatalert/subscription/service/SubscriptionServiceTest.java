@@ -67,7 +67,7 @@ class SubscriptionServiceTest {
     @Test
     @DisplayName("구독 신청 성공")
     void subscribe_success() {
-        // given
+
         SubscriptionRequest request = new SubscriptionRequest(COURSE_KEY);
 
         given(userIdentityQuery.requireCurrentUser()).willReturn(user);
@@ -86,10 +86,10 @@ class SubscriptionServiceTest {
         ReflectionTestUtils.setField(subscription, "id", 1L);
         given(subscriptionRepository.save(any(Subscription.class))).willReturn(subscription);
 
-        // when
+
         SubscriptionResponse response = subscriptionService.subscribe(request);
 
-        // then
+
         assertThat(response.getCourseKey()).isEqualTo(course.courseKey());
         assertThat(response.getCourseName()).isEqualTo(course.name());
     }
@@ -97,7 +97,7 @@ class SubscriptionServiceTest {
     @Test
     @DisplayName("구독 신청 실패 - 중복 구독")
     void subscribe_alreadyExists_throwsException() {
-        // given
+
         SubscriptionRequest request = new SubscriptionRequest(COURSE_KEY);
 
         given(userIdentityQuery.requireCurrentUser()).willReturn(user);
@@ -105,7 +105,7 @@ class SubscriptionServiceTest {
         given(subscriptionRepository.findByUserIdAndCourseKey(user.id(), course.courseKey()))
                 .willReturn(Optional.of(Subscription.builder().build()));
 
-        // when & then
+
         assertThatThrownBy(() -> subscriptionService.subscribe(request))
                 .isInstanceOfSatisfying(CustomException.class, exception ->
                         assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.SUBSCRIPTION_ALREADY_EXISTS));
@@ -114,7 +114,7 @@ class SubscriptionServiceTest {
     @Test
     @DisplayName("구독 신청 실패 - 최대 개수 초과")
     void subscribe_limitExceeded_throwsException() {
-        // given
+
         SubscriptionRequest request = new SubscriptionRequest(COURSE_KEY);
 
         given(userIdentityQuery.requireCurrentUser()).willReturn(user);
@@ -123,7 +123,7 @@ class SubscriptionServiceTest {
                 .willReturn(Optional.empty());
         given(subscriptionRepository.countByUserIdAndIsActiveTrue(user.id())).willReturn(3L);
 
-        // when & then
+
         assertThatThrownBy(() -> subscriptionService.subscribe(request))
                 .isInstanceOfSatisfying(CustomException.class, exception ->
                         assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.MAX_SUBSCRIPTION_LIMIT_EXCEEDED));
@@ -132,7 +132,7 @@ class SubscriptionServiceTest {
     @Test
     @DisplayName("내 구독 목록의 강의는 한 번의 bulk 조회로 결합한다")
     void getMySubscriptions_bulkFetchesCourses() {
-        // given
+
         Subscription first = Subscription.builder().userId(user.id()).courseKey(COURSE_KEY).isActive(true).build();
         Subscription second = Subscription.builder().userId(user.id()).courseKey(SECOND_COURSE_KEY).isActive(true).build();
         CourseName secondCourse = new CourseName(SECOND_COURSE_KEY, SECOND_COURSE_NAME, "Second Prof");
@@ -142,10 +142,10 @@ class SubscriptionServiceTest {
         given(courseCatalogQuery.findNamesByCourseKeyIn(List.of(COURSE_KEY, SECOND_COURSE_KEY)))
                 .willReturn(List.of(new CourseName(COURSE_KEY, COURSE_NAME, "Prof"), secondCourse));
 
-        // when
+
         List<SubscriptionResponse> responses = subscriptionService.getMySubscriptions();
 
-        // then
+
         assertThat(responses).extracting(SubscriptionResponse::getCourseName)
                 .containsExactly(COURSE_NAME, SECOND_COURSE_NAME);
         verify(courseCatalogQuery).findNamesByCourseKeyIn(List.of(COURSE_KEY, SECOND_COURSE_KEY));
@@ -155,7 +155,7 @@ class SubscriptionServiceTest {
     @Test
     @DisplayName("내 구독 목록의 중복 courseKey는 기존 강의로 병합한다")
     void getMySubscriptions_duplicateCourseKey_keepsExistingCourse() {
-        // given
+
         Subscription subscription = Subscription.builder().userId(user.id()).courseKey(COURSE_KEY).isActive(true).build();
         CourseName replacementCourse = new CourseName(COURSE_KEY, "Replacement Course", "Replacement Prof");
 
@@ -164,10 +164,10 @@ class SubscriptionServiceTest {
         given(courseCatalogQuery.findNamesByCourseKeyIn(List.of(COURSE_KEY)))
                 .willReturn(List.of(new CourseName(COURSE_KEY, COURSE_NAME, "Prof"), replacementCourse));
 
-        // when
+
         List<SubscriptionResponse> responses = subscriptionService.getMySubscriptions();
 
-        // then
+
         assertThat(responses).singleElement().satisfies(response ->
                 assertThat(response.getCourseName()).isEqualTo(COURSE_NAME));
     }

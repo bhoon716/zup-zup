@@ -18,7 +18,7 @@ class CourseResponseTest {
     @EnumSource(DisclosureStatus.class)
     @NullSource
     void searchResponseIncludesActualDisclosure(DisclosureStatus disclosure) {
-        // given
+
         Course course = Course.builder()
                 .courseKey("2026:1:CSE101:01")
                 .name("공개 여부 확인 강의")
@@ -29,10 +29,10 @@ class CourseResponseTest {
                 .disclosure(disclosure)
                 .build();
 
-        // when
+
         CourseResponse response = CourseResponse.from(course, "2026", "U211600010", null);
 
-        // then
+
         JsonNode json = new ObjectMapper().valueToTree(response);
 
         assertThat(json.get("courseKey").asText()).isEqualTo(course.getCourseKey());

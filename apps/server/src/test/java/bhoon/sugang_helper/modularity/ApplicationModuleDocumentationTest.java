@@ -13,10 +13,10 @@ class ApplicationModuleDocumentationTest {
     @Test
     @DisplayName("검증한 모듈 모델로 문서와 메타데이터를 생성한다")
     void documentsTheVerifiedModuleModel() {
-        // given
+
         ApplicationModules modules = ApplicationModules.of(SugangHelperApplication.class);
 
-        // when & then
+
         modules.verify();
 
         new Documenter(modules, Documenter.Options.defaults().withOutputFolder("build/spring-modulith"))

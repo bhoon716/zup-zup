@@ -49,7 +49,7 @@ class SeatNotificationBacklogMonitorTest {
     @Test
     @DisplayName("최초 DB 확인 전에는 빈 대기열을 정상으로 표시하지 않는다")
     void startsUnknownUntilTheDatabaseHasBeenRead() {
-        // when & then
+
         assertThat(registry.get(DEPTH).tag(CHANNEL_TAG, EMAIL_CHANNEL).gauge().value()).isEqualTo(-1);
         assertThat(registry.get(HEALTHY).gauge().value()).isZero();
         assertThat(registry.get(LAST_SUCCESS).gauge().value()).isZero();
@@ -58,7 +58,7 @@ class SeatNotificationBacklogMonitorTest {
     @Test
     @DisplayName("실제 DB 대기 건수와 가장 오래된 준비 시각을 채널별로 노출한다")
     void publishesReadyBacklogAndOldestTimestampByChannel() {
-        // given
+
         var backlog = mock(SeatNotificationDeliveryRepository.ReadyBacklog.class);
         LocalDateTime readyAt = LocalDateTime.now().minusMinutes(12);
         when(backlog.getChannel()).thenReturn(NotificationChannel.EMAIL);
@@ -68,10 +68,10 @@ class SeatNotificationBacklogMonitorTest {
                 eq(SeatNotificationDeliveryStatus.PROCESSING), any())).thenReturn(List.of(backlog));
         when(outboxRepository.countByStatus(SeatNotificationOutboxStatus.PENDING)).thenReturn(7L);
 
-        // when
+
         monitor.refresh();
 
-        // then
+
         assertThat(registry.get(DEPTH).tag(CHANNEL_TAG, EMAIL_CHANNEL).gauge().value()).isEqualTo(42);
         assertThat(registry.get(DEPTH).tag(CHANNEL_TAG, "WEB").gauge().value()).isZero();
         assertThat(registry.get("notification.outbox.oldest.ready.timestamp.seconds")
@@ -85,17 +85,17 @@ class SeatNotificationBacklogMonitorTest {
     @Test
     @DisplayName("DB 조회 실패는 이전 숫자를 무효화하고 마지막 성공 시각은 보존한다")
     void invalidatesOldValuesWhenEitherDatabaseReadFails() {
-        // given
+
         when(deliveryRepository.findReadyBacklog(any(), any(), any())).thenReturn(List.of());
         when(outboxRepository.countByStatus(SeatNotificationOutboxStatus.PENDING))
                 .thenReturn(0L).thenThrow(new IllegalStateException("password=private-secret"));
         monitor.refresh();
         double checkedAt = registry.get(LAST_SUCCESS).gauge().value();
 
-        // when
+
         monitor.refresh();
 
-        // then
+
         assertThat(registry.get(DEPTH).tag(CHANNEL_TAG, EMAIL_CHANNEL).gauge().value()).isEqualTo(-1);
         assertThat(registry.get("notification.outbox.materialization.pending").gauge().value()).isEqualTo(-1);
         assertThat(registry.get(HEALTHY).gauge().value()).isZero();

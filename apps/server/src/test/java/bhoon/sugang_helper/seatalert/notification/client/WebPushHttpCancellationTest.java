@@ -43,7 +43,7 @@ class WebPushHttpCancellationTest {
     @Test
     @DisplayName("웹 푸시 타임아웃이 발생하면 응답을 기다리던 HTTP 연결을 닫는다")
     void timeoutClosesTheWebPushConnectionBeforeTheServerResponds() throws Exception {
-        // given
+
         Security.addProvider(new BouncyCastleProvider());
         WebPushNotificationSender sender = new WebPushNotificationSender("", "", "",
                 new ObjectMapper(), mock(WebPushSubscriptionManagement.class));
@@ -58,7 +58,7 @@ class WebPushHttpCancellationTest {
             Future<Integer> nextByte = serverExecutor.submit(() -> readAfterRequestBody(server));
             NotificationTarget target = target(server.getLocalPort());
 
-            // when & then
+
             assertThatThrownBy(() -> resilience.execute(NotificationChannel.WEB,
                     () -> sender.send(target, "title", "body")))
                     .isInstanceOf(NotificationProviderException.class)

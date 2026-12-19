@@ -2,7 +2,6 @@ groups:
   - name: mac-backup
     rules:
       - alert: MacBackupNotReceived
-        # UTC 일요일 19:00(월요일 04:00 KST) 백업에 24시간의 도착 여유를 준다.
         expr: |
           (
             max(sugang_mac_backup_snapshot_timestamp_seconds{job="host-jobs"})

@@ -110,7 +110,7 @@ class CourseReviewServiceTest {
         @Test
         @DisplayName("리뷰 작성 성공")
         void createReview_Success() {
-            // given
+
             User user = createUser(USER_ID, Role.USER);
             mockCurrentUser(user);
             ReviewCreateRequest request = new ReviewCreateRequest(5);
@@ -129,10 +129,10 @@ class CourseReviewServiceTest {
             when(reviewRepository.saveAndFlush(any(CourseReview.class))).thenReturn(savedReview);
             mockCourseStats(4.1, 11L);
 
-            // when
+
             ReviewResponse response = reviewService.createReview(COURSE_KEY, request);
 
-            // then
+
             assertThat(response.rating()).isEqualTo(5);
             verify(courseReviewCatalog).updateReviewStats(List.of(COURSE_KEY), 4.1f, 11);
 
@@ -142,7 +142,7 @@ class CourseReviewServiceTest {
         @Test
         @DisplayName("리뷰 작성 성공 - 코멘트 없이 별점만 작성")
         void createReview_Success_WithoutContent() {
-            // given
+
             User user = createUser(USER_ID, Role.USER);
             mockCurrentUser(user);
             ReviewCreateRequest request = new ReviewCreateRequest(5);
@@ -161,10 +161,10 @@ class CourseReviewServiceTest {
             when(reviewRepository.saveAndFlush(any(CourseReview.class))).thenReturn(savedReview);
             mockCourseStats(4.1, 11L);
 
-            // when
+
             ReviewResponse response = reviewService.createReview(COURSE_KEY, request);
 
-            // then
+
             assertThat(response.rating()).isEqualTo(5);
             verify(reviewRepository).saveAndFlush(any());
         }
@@ -172,7 +172,7 @@ class CourseReviewServiceTest {
         @Test
         @DisplayName("교수 미지정 강의는 해당 강의에만 별점 리뷰를 연결한다")
         void createReview_UnassignedProfessor_UsesCourseKeyOnly() {
-            // given
+
             User user = createUser(USER_ID, Role.USER);
             mockCurrentUser(user);
             ReviewCreateRequest request = new ReviewCreateRequest(5);
@@ -182,10 +182,10 @@ class CourseReviewServiceTest {
             when(reviewRepository.saveAndFlush(any(CourseReview.class))).thenReturn(createReview(COURSE_KEY, user.getId()));
             when(reviewRepository.findStatsByCourseKeys(List.of(COURSE_KEY))).thenReturn(new CourseReviewStats(5.0, 1L));
 
-            // when
+
             reviewService.createReview(COURSE_KEY, request);
 
-            // then
+
             verify(reviewRepository).countByCourseKeysAndUserId(List.of(COURSE_KEY), user.getId());
             verify(courseReviewCatalog).updateReviewStats(List.of(COURSE_KEY), 5.0f, 1);
         }
@@ -193,7 +193,7 @@ class CourseReviewServiceTest {
         @Test
         @DisplayName("리뷰 작성 실패 - 없는 강의")
         void createReview_Fail_CourseNotFound() {
-            // given
+
             User user = createUser(USER_ID, Role.USER);
             mockCurrentUser(user);
 
@@ -202,7 +202,7 @@ class CourseReviewServiceTest {
 
             when(courseReviewCatalog.findByCourseKey(invalidCourseKey)).thenReturn(Optional.empty());
 
-            // when & then
+
             assertThatThrownBy(() -> reviewService.createReview(invalidCourseKey, request))
                     .isInstanceOf(CustomException.class)
                     .hasFieldOrPropertyWithValue("detail", "유효하지 않은 강의입니다.");
@@ -211,7 +211,7 @@ class CourseReviewServiceTest {
         @Test
         @DisplayName("리뷰 작성 실패 - 이미 작성함")
         void createReview_Fail_AlreadyReviewed() {
-            // given
+
             User user = createUser(USER_ID, Role.USER);
             mockCurrentUser(user);
             ReviewCreateRequest request = new ReviewCreateRequest(5);
@@ -219,7 +219,7 @@ class CourseReviewServiceTest {
             when(courseReviewCatalog.findByCourseKey(COURSE_KEY)).thenReturn(Optional.of(createCourse()));
             when(reviewRepository.countByCourseKeysAndUserId(List.of(COURSE_KEY), user.getId())).thenReturn(1L);
 
-            // when & then
+
             assertThatThrownBy(() -> reviewService.createReview(COURSE_KEY, request))
                     .isInstanceOf(CustomException.class)
                     .satisfies(e -> {
@@ -236,7 +236,7 @@ class CourseReviewServiceTest {
         @Test
         @DisplayName("리뷰 목록 조회 성공 (페이징)")
         void getReviews_Success() {
-            // given
+
             User user = createUser(USER_ID, Role.USER);
             mockCurrentUser(user);
 
@@ -248,10 +248,10 @@ class CourseReviewServiceTest {
             when(reviewRepository.findByCourseKeysWithMyReviewFirst(List.of(COURSE_KEY), user.getId(), pageRequest))
                     .thenReturn(page);
 
-            // when
+
             Page<ReviewResponse> responsePage = reviewService.getReviews(COURSE_KEY, pageRequest);
 
-            // then
+
             assertThat(responsePage.getContent()).hasSize(1);
             assertThat(responsePage.getContent().get(0).isMine()).isFalse();
         }
@@ -259,7 +259,7 @@ class CourseReviewServiceTest {
         @Test
         @DisplayName("교수 미지정 강의의 별점 리뷰는 해당 강의에서만 조회한다")
         void getReviews_UnassignedProfessor_UsesCourseKeyOnly() {
-            // given
+
             User user = createUser(USER_ID, Role.USER);
             mockCurrentUser(user);
 
@@ -270,10 +270,10 @@ class CourseReviewServiceTest {
             when(reviewRepository.findByCourseKeysWithMyReviewFirst(List.of(COURSE_KEY), user.getId(), pageRequest))
                     .thenReturn(page);
 
-            // when
+
             Page<ReviewResponse> responsePage = reviewService.getReviews(COURSE_KEY, pageRequest);
 
-            // then
+
             assertThat(responsePage.getContent()).hasSize(1);
             verify(reviewRepository).findByCourseKeysWithMyReviewFirst(List.of(COURSE_KEY), user.getId(), pageRequest);
         }
@@ -281,7 +281,7 @@ class CourseReviewServiceTest {
         @Test
         @DisplayName("외부교원N 강의의 별점 리뷰는 같은 교수 식별자 범위에서 조회한다")
         void getReviews_ExternalInstructor_UsesSharedProfessorScope() {
-            // given
+
             User user = createUser(USER_ID, Role.USER);
             mockCurrentUser(user);
 
@@ -295,10 +295,10 @@ class CourseReviewServiceTest {
             when(reviewRepository.findByCourseKeysWithMyReviewFirst(courseKeys, user.getId(), pageRequest))
                     .thenReturn(page);
 
-            // when
+
             Page<ReviewResponse> responsePage = reviewService.getReviews(COURSE_KEY, pageRequest);
 
-            // then
+
             assertThat(responsePage.getContent()).hasSize(1);
             verify(reviewRepository).findByCourseKeysWithMyReviewFirst(courseKeys, user.getId(), pageRequest);
         }
@@ -311,7 +311,7 @@ class CourseReviewServiceTest {
         @Test
         @DisplayName("리뷰 수정 성공")
         void updateReview_Success() {
-            // given
+
             User user = createUser(USER_ID, Role.USER);
             mockCurrentUser(user);
 
@@ -324,10 +324,10 @@ class CourseReviewServiceTest {
             when(courseReviewCatalog.findByCourseKey(COURSE_KEY)).thenReturn(Optional.of(course));
             mockCourseStats(4.2, 10L);
 
-            // when
+
             ReviewResponse response = reviewService.updateReview(REVIEW_ID, request);
 
-            // then
+
             assertThat(response.rating()).isEqualTo(2);
             assertThat(review.getRating()).isEqualTo(2);
             verify(courseReviewCatalog).updateReviewStats(List.of(COURSE_KEY), 4.2f, 10);
@@ -337,7 +337,7 @@ class CourseReviewServiceTest {
         @Test
         @DisplayName("리뷰 수정 실패 - 남의 글 수정")
         void updateReview_Fail_Unauthorized() {
-            // given
+
             User user = createUser(USER_ID, Role.USER);
             mockCurrentUser(user);
 
@@ -346,7 +346,7 @@ class CourseReviewServiceTest {
 
             when(reviewRepository.findById(REVIEW_ID)).thenReturn(Optional.of(review));
 
-            // when & then
+
             assertThatThrownBy(() -> reviewService.updateReview(REVIEW_ID, request))
                     .isInstanceOf(CustomException.class)
                     .hasMessageContaining("권한이 없습니다");

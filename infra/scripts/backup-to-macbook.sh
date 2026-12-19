@@ -55,7 +55,6 @@ prune_full_bundles() {
   for bundle in "${LOCAL_BACKUP_DIR}/mysql/export"/full_backup_*; do
     [ -d "$bundle" ] || continue
     validate_full_bundle "$bundle" || continue
-    # Keep a bundle intact until every artifact has passed the existing local retention.
     if [ -n "$(find "$bundle" -type f ! -mtime +"${RETENTION_DAYS}" -print -quit)" ]; then
       continue
     fi
@@ -127,7 +126,6 @@ while IFS= read -r -d '' artifact; do
   fi
 done < <(find "${STAGING_DIR}" -type f \( -name "*.sql.gz" -o -name "*.jsonl.gz" -o -name "*.tar.gz" -o -name "*.manifest" \) -print0)
 
-# Important snapshots are only useful when their coverage/schema metadata travels with them.
 while IFS= read -r -d '' artifact; do
   if [ ! -f "${artifact}.manifest" ] || [ ! -f "${artifact}.manifest.sha256" ]; then
     log_important_metadata_missing
@@ -175,7 +173,6 @@ promote_full_bundle() {
     rm -rf -- "$temporary_dir"
     return 1
   fi
-  # rename publishes all verified artifacts at once and never merges into an existing directory.
   if ! python3 - "$temporary_dir" "$target_dir" <<'PY'
 import os, sys
 os.rename(sys.argv[1], sys.argv[2])

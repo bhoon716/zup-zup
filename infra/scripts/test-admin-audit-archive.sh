@@ -29,7 +29,6 @@ gzip -t "$archive"
 grep -q '^rows=1$' "${archive}.manifest"
 grep -q '^schema=admin-audit-core-v1$' "${archive}.manifest"
 (cd "$(dirname "$archive")" && shasum -a 256 -c "$(basename "$archive").sha256")
-# Core metadata only: user content/legacy arbitrary metadata must never be selected.
 ! grep -q 'meta_data' "$DOCKER_CALLS"
 gzip -dc "$archive" | grep -q 'CREATE TABLE admin_action_logs_archive'
 if FAIL_EXPORT=1 bash "$root/infra/scripts/backup-admin-audit.sh" >/dev/null 2>&1; then

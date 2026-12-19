@@ -52,7 +52,7 @@ class AdminFeedbackReadRepositoryTest {
     @Test
     @DisplayName("관리자 읽기 모델은 삭제 피드백·답변을 포함하고 일반 JPA 조회는 계속 숨긴다.")
     void readsDeletedFeedbackAndRepliesOnlyThroughTheAdminProjection() {
-        // given
+
         User activeUser = userRepository.saveAndFlush(user("active@example.com", Role.USER));
         User withdrawnUser = userRepository.saveAndFlush(user("withdrawn@example.com", Role.USER));
         User admin = userRepository.saveAndFlush(user("admin@example.com", Role.ADMIN));
@@ -77,7 +77,7 @@ class AdminFeedbackReadRepositoryTest {
         feedbackReplyRepository.saveAndFlush(deletedReply);
         entityManager.clear();
 
-        // when
+
         var all = adminFeedbackReadRepository.findFeedbacks(
                 AdminFeedbackDeletionFilter.ALL, AdminFeedbackOrder.NEWEST, NO_SEARCH, PageRequest.of(0, 10));
         var activeOnly = adminFeedbackReadRepository.findFeedbacks(
@@ -86,7 +86,7 @@ class AdminFeedbackReadRepositoryTest {
                 AdminFeedbackDeletionFilter.DELETED, AdminFeedbackOrder.NEWEST, NO_SEARCH, PageRequest.of(0, 10));
         var detail = adminFeedbackReadRepository.findFeedbackDetail(deletedFeedback.getId()).orElseThrow();
 
-        // then
+
         assertThat(all.getContent()).extracting(AdminFeedbackSummary::id)
                 .containsExactlyInAnyOrder(activeFeedback.getId(), deletedFeedback.getId());
         assertThat(activeOnly.getContent()).extracting(AdminFeedbackSummary::id)
@@ -122,7 +122,7 @@ class AdminFeedbackReadRepositoryTest {
     @Test
     @DisplayName("관리자 문의 정렬은 페이지를 나누기 전에 적용하고 같은 시각에는 ID를 사용한다")
     void sortsBeforePagination() {
-        // given
+
         User author = userRepository.saveAndFlush(user("author@example.com", Role.USER));
         Feedback olderPending = feedbackRepository.saveAndFlush(feedback(author, "첫 번째 문의"));
         Feedback newerPending = feedbackRepository.saveAndFlush(feedback(author, "두 번째 문의"));
@@ -139,7 +139,7 @@ class AdminFeedbackReadRepositoryTest {
                 .setParameter("id", completed.getId())
                 .executeUpdate();
 
-        // when & then
+
         assertThat(adminFeedbackReadRepository.findFeedbacks(
                 AdminFeedbackDeletionFilter.ACTIVE, AdminFeedbackOrder.PENDING_FIRST, NO_SEARCH, PageRequest.of(0, 1)))
                 .extracting(AdminFeedbackSummary::id)
@@ -161,7 +161,7 @@ class AdminFeedbackReadRepositoryTest {
     @Test
     @DisplayName("검색 범위와 삭제 필터에 맞는 문의만 페이지와 전체 건수에 포함한다")
     void searchesAcrossTheListWithoutDuplicatingReplyMatches() {
-        // given
+
         User author = userRepository.saveAndFlush(user("author@example.com", Role.USER));
         User admin = userRepository.saveAndFlush(user("admin@example.com", Role.ADMIN));
         var titleMatch = feedbackRepository.saveAndFlush(feedback(author, "첨부 REF%_ 확인"));
@@ -183,7 +183,7 @@ class AdminFeedbackReadRepositoryTest {
         var active = AdminFeedbackDeletionFilter.ACTIVE;
         var firstPage = PageRequest.of(0, 10);
 
-        // when & then
+
         assertThat(adminFeedbackReadRepository.findFeedbacks(
                 active, oldest, new AdminFeedbackSearch(keyword, AdminFeedbackSearchType.TITLE), firstPage))
                 .extracting(AdminFeedbackSummary::id)

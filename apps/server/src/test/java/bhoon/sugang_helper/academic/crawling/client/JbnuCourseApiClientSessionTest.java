@@ -101,11 +101,11 @@ class JbnuCourseApiClientSessionTest {
     @Test
     @DisplayName("수집마다 세션을 한 번 열고 해당 수집의 분류별 요청에 같은 쿠키를 보낸다")
     void reusesSessionWithinEachCrawl() {
-        // when
+
         var first = fetcher.fetch(YEAR, SEMESTER);
         var second = fetcher.fetch(YEAR, SEMESTER);
 
-        // then
+
         assertThat(first).hasSize(2);
         assertThat(second).hasSize(2);
         assertThat(bootstrapRequests).hasValue(2);
@@ -119,15 +119,15 @@ class JbnuCourseApiClientSessionTest {
     @Test
     @DisplayName("첫 분류가 응답하기 전 후속 분류를 조회하고 실패한 조회만 새 세션으로 재시도한다")
     void retriesOnlyFailedDivisionWhileSiblingRequestIsStillRunning() {
-        // given
+
         failSecondRequest = true;
         holdFirstRequest = true;
         ReflectionTestUtils.setField(fetcher, "certDivisions", List.of("1", "2", "5"));
 
-        // when
+
         var courses = fetcher.fetch(YEAR, SEMESTER);
 
-        // then
+
         assertThat(bootstrapRequests).hasValue(2);
         assertThat(courseRequests).hasSize(4);
         assertThat(courseRequests.subList(0, 2)).extracting(CourseRequest::cookie)
@@ -149,10 +149,10 @@ class JbnuCourseApiClientSessionTest {
     @Test
     @DisplayName("실패한 요청의 재시도가 성공하면 이후 새 요청은 갱신된 세션을 사용한다")
     void reusesRefreshedSessionAfterRetryCompletes() throws Exception {
-        // given
+
         failSecondRequest = true;
 
-        // when
+
         try (var session = client.openSession()) {
             for (String division : List.of("1", "2", "5")) {
                 try (var response = session.fetchCourseDataStream(YEAR, SEMESTER, division)) {
@@ -161,7 +161,7 @@ class JbnuCourseApiClientSessionTest {
             }
         }
 
-        // then
+
         assertThat(bootstrapRequests).hasValue(2);
         assertThat(courseRequests).extracting(CourseRequest::cookie)
                 .containsExactly(FIRST_SESSION_COOKIE, FIRST_SESSION_COOKIE, SECOND_SESSION_COOKIE, SECOND_SESSION_COOKIE);
@@ -172,17 +172,17 @@ class JbnuCourseApiClientSessionTest {
     @Timeout(15)
     @DisplayName("학년별 조회에 공식 학년 코드를 포함하고 요청 시작 간격을 적용한다")
     void sendsGradeFiltersAndPacesPartitionedPosts() throws GeneralSecurityException {
-        // given
+
         ReflectionTestUtils.setField(fetcher, "certDivisions", List.of("1", "2", "5", "7", "3", "4"));
         ReflectionTestUtils.setField(fetcher, "partitionMajorByYear", true);
         List<Filter> filters = List.of(new Filter("5", ""), grade("002"), grade("003"), grade("004"),
                 new Filter("2", ""), grade("001"), grade("005"), grade("006"), grade("000"),
                 new Filter("7", ""), new Filter("3", ""), new Filter("4", ""));
 
-        // when
+
         var courses = fetcher.fetch(YEAR, SEMESTER);
 
-        // then
+
         assertThat(courses).hasSize(filters.size());
         assertThat(courseRequests).hasSize(filters.size());
         assertThat(bootstrapRequests).hasValue(1);
@@ -203,17 +203,17 @@ class JbnuCourseApiClientSessionTest {
     @Timeout(5)
     @DisplayName("첫 조회가 세션 초기화에서 실패하면 예외를 전달하고 후속 조회를 시작하지 않는다")
     void propagatesBootstrapFailureBeforeStartingSecondDivision() {
-        // given
+
         failBootstrap = true;
 
-        // when
+
         assertThatThrownBy(() -> fetcher.fetch(YEAR, SEMESTER))
                 .isInstanceOfSatisfying(CrawlerUpstreamException.class, failure -> {
                     assertThat(failure.stage()).isEqualTo(CrawlerFailureStage.JUMP_BOOTSTRAP);
                     assertThat(failure.getErrorCode()).isEqualTo(ErrorCode.CRAWLER_CONNECTION_ERROR);
                 });
 
-        // then
+
         assertThat(bootstrapRequests).hasValue(2);
         assertThat(courseRequests).isEmpty();
     }

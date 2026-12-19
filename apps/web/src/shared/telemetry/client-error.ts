@@ -58,7 +58,6 @@ function serverErrorMetadata(error: unknown): ClientErrorEvent {
   const metadata: ClientErrorEvent = {};
   const correlationId = readObjectProperty(body, "correlationId");
   const code = readObjectProperty(body, "code");
-  // 원문을 치환하거나 잘라서 다른 식별자로 만들지 않는다.
   if (typeof correlationId === "string" && correlationId.length > 0
       && correlationId.length <= MAX_LABEL_LENGTH && /^[a-zA-Z0-9]/.test(correlationId)
       && !/[^a-zA-Z0-9._-]/.test(correlationId)) {

@@ -62,7 +62,6 @@ def build_alert(test_id, phase, now):
 
 
 def send_alert(receiver, alert):
-    # 프록시·리다이렉트·재시도 없이 동일한 loopback 수신처에 한 번만 제출한다.
     validate_receiver(receiver)
     opener = build_opener(ProxyHandler({}), NoRedirect())
     request = Request(receiver + "/api/v2/alerts", data=json.dumps([alert]).encode("utf-8"),
@@ -89,7 +88,6 @@ def main(argv=None):
     try:
         status = send_alert(options.receiver, alert)
     except (HTTPError, URLError, OSError):
-        # 응답/예외 원문에는 URL·민감 본문이 있을 수 있다. 불명확한 전송은 재시도하지 않는다.
         emit_delivery_result(options.test_id, options.phase, "unconfirmed", "request_not_confirmed")
         return 1
     if status != 200:

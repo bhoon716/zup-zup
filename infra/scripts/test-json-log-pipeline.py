@@ -46,7 +46,6 @@ def write_fixtures(directory, marker, trace_id):
     config = (ROOT / "infra/alloy/config.alloy").read_text()
     anchor = '\ttargets = discovery.docker.containers.targets\n'
     assert config.count(anchor) == 1
-    # Limit discovery to the synthetic fixture; never ingest other local containers.
     config = config.replace(anchor, anchor + f'''
 \trule {{
 \t\tsource_labels = ["__meta_docker_container_label_zup_log_e2e"]
@@ -81,7 +80,6 @@ def start_pipeline(prefix, marker, directory, images):
            "-v", f"{directory}/fixture.log:/fixture.log:ro", images["observability-probe-tools"],
            "sh", "-c", "sleep 6; cat /fixture.log; sleep 90")
 
-    # 같은 테스트 표식이어도 다른 Compose 프로젝트의 로그는 수집하지 않아야 한다.
     docker("run", "-d", "--rm", "--name", prefix + "-excluded", "--network", prefix,
            "--label", "com.docker.compose.project=unrelated-project",
            "--label", "com.docker.compose.service=app", "--label", f"zup_log_e2e={marker}",

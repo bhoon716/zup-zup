@@ -12,7 +12,7 @@ class UserOAuthIdentityTest {
     @Test
     @DisplayName("탈퇴는 명시적 재가입을 위해 OAuth 식별자를 해제한다")
     void withdrawalReleasesOAuthIdentityForAnExplicitRejoin() {
-        // given
+
         User user = User.builder()
                 .id(1L)
                 .email("user@example.com")
@@ -24,7 +24,7 @@ class UserOAuthIdentityTest {
 
         user.withdraw();
 
-        // when & then
+
         assertThat(user.isDeleted()).isTrue();
         assertThat(user.hasOAuthIdentity()).isFalse();
         assertThat(user.getOauthIssuer()).isNull();

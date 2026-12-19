@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Validate offline with an already available, operator-verified official image.
 set -euo pipefail
 
 log_validation_failure() {
@@ -31,7 +30,6 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# This reserved .invalid fixture is never an actual Slack endpoint or credential.
 printf '%s\n' 'https://example.invalid/alert-validation-fixture' >"${temporary_dir}/webhook"
 chmod 0644 "${temporary_dir}/webhook"
 config="${infra_dir}/alertmanager/alertmanager.yml"
