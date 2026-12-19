@@ -15,6 +15,7 @@ import org.slf4j.MDC;
 class MdcTaskDecoratorTest {
 
     private static final String CORRELATION_ID_KEY = "correlationId";
+    private static final String REQUEST_CORRELATION_ID = "request-123";
     private static final String WORKER_ONLY_KEY = "workerOnly";
 
     private ExecutorService executor;
@@ -37,7 +38,7 @@ class MdcTaskDecoratorTest {
         MdcTaskDecorator decorator = new MdcTaskDecorator();
         AtomicReference<String> observedCorrelationId = new AtomicReference<>();
 
-        MDC.put(CORRELATION_ID_KEY, "request-123");
+        MDC.put(CORRELATION_ID_KEY, REQUEST_CORRELATION_ID);
 
         // when
         executor.submit(decorator.decorate(() -> {
@@ -50,8 +51,32 @@ class MdcTaskDecoratorTest {
         String leakedCorrelationId = executor.submit(() -> MDC.get(CORRELATION_ID_KEY)).get();
         String leakedWorkerValue = executor.submit(() -> MDC.get(WORKER_ONLY_KEY)).get();
 
-        assertThat(observedCorrelationId).hasValue("request-123");
+        assertThat(observedCorrelationId).hasValue(REQUEST_CORRELATION_ID);
         assertThat(leakedCorrelationId).isNull();
         assertThat(leakedWorkerValue).isNull();
+    }
+
+    @Test
+    @DisplayName("반환값을 수집하는 작업에도 제출 문맥을 전달하고 기존 작업자 문맥을 복원한다")
+    void decoratedCallableReturnsValueAndRestoresContext() throws Exception {
+        // given
+        var decorator = new MdcTaskDecorator();
+        MDC.put(CORRELATION_ID_KEY, REQUEST_CORRELATION_ID);
+        var task = decorator.decorateCallable(() -> MDC.get(CORRELATION_ID_KEY));
+
+        // when
+        String submittedValue = executor.submit(() -> {
+            MDC.put(CORRELATION_ID_KEY, "worker-context");
+            try {
+                String result = task.call();
+                assertThat(MDC.get(CORRELATION_ID_KEY)).isEqualTo("worker-context");
+                return result;
+            } finally {
+                MDC.clear();
+            }
+        }).get();
+
+        // then
+        assertThat(submittedValue).isEqualTo(REQUEST_CORRELATION_ID);
     }
 }

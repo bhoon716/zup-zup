@@ -13,6 +13,7 @@ import static org.mockito.Mockito.verify;
 import bhoon.sugang_helper.academic.course.dto.external.ParsedCourse;
 import bhoon.sugang_helper.academic.course.enums.SemesterType;
 import bhoon.sugang_helper.academic.crawling.client.CourseApiClient;
+import bhoon.sugang_helper.academic.crawling.client.CourseApiClient.Query;
 import bhoon.sugang_helper.academic.crawling.dto.result.CrawlTargetInfo;
 import bhoon.sugang_helper.academic.crawling.enums.CrawlerFailureStage;
 import bhoon.sugang_helper.common.api.error.CustomException;
@@ -153,6 +154,7 @@ class CourseCrawlerServiceTest {
         // when & then
         assertThatThrownBy(() -> courseCrawlerService.crawlAndSaveCourses(YEAR, SEMESTER))
                 .isSameAs(failure);
+        verify(courseCrawlCompletionService, never()).complete(any());
         verify(crawlerRunStateService).recordFailure(CrawlerFailureStage.FETCH_PARSE, failure);
     }
 
@@ -229,12 +231,16 @@ class CourseCrawlerServiceTest {
                 null, null, null, null, null, null, null, null, null, null, List.of());
         CourseCrawlFetcher validatingFetcher = new CourseCrawlFetcher(apiClient, courseParser);
         ReflectionTestUtils.setField(validatingFetcher, "certDivisions", List.of("1", "2", "5", "7", "3", "4"));
-        ReflectionTestUtils.setField(validatingFetcher, "interRequestDelayMs", 0L);
         CourseCrawlerService service = new CourseCrawlerService(
                 validatingFetcher, courseCrawlCompletionService, crawlerTargetService, crawlerRunStateService,
                 meterRegistry);
         given(apiClient.openSession()).willReturn(session);
-        given(session.fetchCourseDataStream(eq(YEAR), eq(SEMESTER), anyString())).willReturn(stream);
+        given(session.fetchCourseDataStream(eq(YEAR), eq(SEMESTER), any(Query.class), any(Runnable.class)))
+                .willAnswer(invocation -> {
+                    Runnable onRequestStart = invocation.getArgument(3);
+                    onRequestStart.run();
+                    return stream;
+                });
         given(courseParser.streamCourses(any(), eq(YEAR), eq(SEMESTER)))
                 .willReturn(List.of(missingName).iterator())
                 .willReturn(Collections.emptyIterator());
