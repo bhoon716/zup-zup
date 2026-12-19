@@ -113,7 +113,7 @@ public class EmailVerificationService {
         return VERIFIED_VALUE.equals(value);
     }
 
-    public void clearVerificationState(Long userId, String... emails) {
+    public void clearUserVerificationState(Long userId, String... emails) {
         redisService.deleteValues(SEND_COOLDOWN_PREFIX + USER_COOLDOWN_KEY_SUFFIX + userId);
         if (emails == null) {
             return;
@@ -126,7 +126,6 @@ public class EmailVerificationService {
             redisService.deleteValues(getCodeKey(userId, email));
             redisService.deleteValues(getVerifiedKey(userId, email));
             redisService.deleteValues(getAttemptKey(userId, email));
-            redisService.deleteValues(SEND_COOLDOWN_PREFIX + EMAIL_COOLDOWN_KEY_SUFFIX + email);
         }
     }
 

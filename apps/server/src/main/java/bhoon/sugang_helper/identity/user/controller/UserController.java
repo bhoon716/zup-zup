@@ -120,7 +120,7 @@ public class UserController {
     @DeleteMapping("/me")
     public ResponseEntity<Void> withdraw(HttpServletRequest request, HttpServletResponse response) {
         userService.withdraw();
-        authSessionLogout.logout(request, response);
+        authSessionLogout.logoutAfterWithdrawal(request, response);
         return ResponseEntity.ok(null);
     }
 

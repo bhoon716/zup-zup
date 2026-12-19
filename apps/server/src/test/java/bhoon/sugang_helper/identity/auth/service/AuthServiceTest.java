@@ -3,6 +3,8 @@ package bhoon.sugang_helper.identity.auth.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
 
 import bhoon.sugang_helper.common.api.error.CustomException;
 import bhoon.sugang_helper.common.api.error.ErrorCode;
@@ -98,6 +100,24 @@ class AuthServiceTest {
         assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
         assertThat(response.getHeaders("Set-Cookie")).singleElement()
                 .satisfies(cookie -> assertThat(cookie).contains("SESSION=", "Max-Age=0", "HttpOnly", "SameSite=Lax"));
+    }
+
+    @Test
+    @DisplayName("탈퇴 후 서버 세션 정리에 실패해도 클라이언트 쿠키를 만료시킨다")
+    void withdrawalExpiresCookieEvenWhenSessionCleanupFails() {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        MockHttpSession session = mock(MockHttpSession.class);
+        request.setSession(session);
+        doThrow(new DataAccessResourceFailureException("isolated redis failure"))
+                .when(session).invalidate();
+        SecurityContextHolder.getContext().setAuthentication(new SessionPrincipal(1L, EMAIL).authentication("ROLE_USER"));
+
+        authService.logoutAfterWithdrawal(request, response);
+
+        assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
+        assertThat(response.getHeaders("Set-Cookie")).singleElement()
+                .satisfies(cookie -> assertThat(cookie).contains("SESSION=", "Max-Age=0"));
     }
 
     @Test
