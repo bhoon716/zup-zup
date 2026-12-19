@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import Script from "next/script";
 import { initializeOnboardingAnalytics } from "./onboarding-events";
@@ -38,11 +38,26 @@ export function buildSanitizedPageView(pathname: string, origin: string, measure
 
 function GooglePageViews({ measurementId }: { measurementId: string }) {
   const pathname = usePathname();
+  const configuredId = useRef<string>(undefined);
+  const lastPageView = useRef<string>(undefined);
 
   useEffect(() => {
     window.dataLayer = window.dataLayer || [];
     window.gtag = window.gtag || ((...args: unknown[]) => window.dataLayer.push(args));
-    initializeOnboardingAnalytics(measurementId);
+    if (configuredId.current !== measurementId) {
+      window.gtag("js", new Date());
+      window.gtag("config", measurementId, {
+        allow_ad_personalization_signals: false,
+        allow_google_signals: false,
+        send_page_view: false,
+      });
+      initializeOnboardingAnalytics(measurementId);
+      configuredId.current = measurementId;
+      lastPageView.current = undefined;
+    }
+
+    if (lastPageView.current === pathname) return;
+    lastPageView.current = pathname;
     window.gtag(
       "event",
       "page_view",
@@ -72,9 +87,7 @@ export function ThirdPartyAnalytics({
           id="microsoft-clarity"
           data-testid="clarity-script"
           strategy="afterInteractive"
-          dangerouslySetInnerHTML={{
-            __html: `(function(c,l,a,r,i,t,y){c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);})(window,document,"clarity","script",${JSON.stringify(clarityId)});`,
-          }}
+          src={`https://www.clarity.ms/tag/${encodeURIComponent(clarityId)}`}
         />
       ) : null}
       {gaId ? (
@@ -83,18 +96,6 @@ export function ThirdPartyAnalytics({
             data-testid="ga-loader"
             src={`https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(gaId)}`}
             strategy="afterInteractive"
-          />
-          <Script
-            id="google-analytics"
-            data-testid="ga-bootstrap"
-            strategy="afterInteractive"
-            dangerouslySetInnerHTML={{
-              __html: `window.dataLayer=window.dataLayer||[];window.gtag=window.gtag||function(){window.dataLayer.push(arguments)};window.gtag("js",new Date());window.gtag("config",${JSON.stringify(gaId)},${JSON.stringify({
-                allow_ad_personalization_signals: false,
-                allow_google_signals: false,
-                send_page_view: false,
-              })});`,
-            }}
           />
           <GooglePageViews measurementId={gaId} />
         </>

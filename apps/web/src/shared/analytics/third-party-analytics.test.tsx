@@ -3,8 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ThirdPartyAnalytics } from "./third-party-analytics";
 import * as onboardingEvents from "./onboarding-events";
 
+const navigation = vi.hoisted(() => ({ pathname: "/feedbacks" }));
+
 vi.mock("next/navigation", () => ({
-  usePathname: () => "/feedbacks",
+  usePathname: () => navigation.pathname,
 }));
 
 vi.mock("next/script", () => ({
@@ -16,6 +18,7 @@ vi.mock("next/script", () => ({
 
 describe("ThirdPartyAnalytics", () => {
   beforeEach(() => {
+    navigation.pathname = "/feedbacks";
     vi.spyOn(onboardingEvents, "initializeOnboardingAnalytics");
     window.history.replaceState({}, "", "/feedbacks?token=secret&message=private");
     delete window.gtag;
@@ -34,7 +37,11 @@ describe("ThirdPartyAnalytics", () => {
 
     expect(screen.getAllByTestId("clarity-script")).toHaveLength(1);
     expect(screen.getAllByTestId("ga-loader")).toHaveLength(1);
-    expect(screen.getAllByTestId("ga-bootstrap")).toHaveLength(1);
+    expect(screen.getByTestId("clarity-script")).toHaveAttribute(
+      "src",
+      "https://www.clarity.ms/tag/clarity123",
+    );
+    expect(document.querySelector("script:not([src])")).toBeNull();
     expect(onboardingEvents.initializeOnboardingAnalytics).toHaveBeenCalledWith("G-ABC123");
     expect(screen.getByTestId("ga-loader")).toHaveAttribute(
       "src",
@@ -103,19 +110,47 @@ describe("ThirdPartyAnalytics", () => {
     expect(JSON.stringify(pageView)).not.toContain("private");
   });
 
-  it("GA4 bootstrap은 Google Signals와 광고 개인화를 비활성화한다", () => {
+  it("GA4는 개인정보 옵션을 적용한 뒤 페이지 조회를 전송하고 경로가 바뀔 때만 다시 전송한다", () => {
+    const analytics = (
+      <ThirdPartyAnalytics
+        environment="production"
+        gaMeasurementId="G-ABC123"
+      />
+    );
+    const { rerender } = render(analytics);
+    const commands = () => window.dataLayer.map((entry) => Array.from(entry));
+
+    expect(commands().map(([command]) => command)).toEqual(["js", "config", "event"]);
+    expect(commands()[1]).toEqual([
+      "config",
+      "G-ABC123",
+      {
+        allow_google_signals: false,
+        allow_ad_personalization_signals: false,
+        send_page_view: false,
+      },
+    ]);
+
+    rerender(<ThirdPartyAnalytics environment="production" gaMeasurementId="G-ABC123" />);
+    expect(commands()).toHaveLength(3);
+
+    navigation.pathname = "/courses";
+    rerender(<ThirdPartyAnalytics environment="production" gaMeasurementId="G-ABC123" />);
+    expect(commands().map(([command]) => command)).toEqual(["js", "config", "event", "event"]);
+    expect(commands()[3][2]).toMatchObject({ page_path: "/courses" });
+    expect(onboardingEvents.initializeOnboardingAnalytics).toHaveBeenCalledTimes(1);
+  });
+
+  it("허용 형식 밖의 구분 문자가 포함된 분석 ID로 스크립트를 만들지 않는다", () => {
     render(
       <ThirdPartyAnalytics
         environment="production"
-        clarityProjectId=""
-        gaMeasurementId="G-ABC123"
+        clarityProjectId="clarity123/other"
+        gaMeasurementId="G-ABC123&extra"
       />,
     );
 
-    const bootstrap = screen.getByTestId("ga-bootstrap").innerHTML;
-
-    expect(bootstrap).toContain('"allow_google_signals":false');
-    expect(bootstrap).toContain('"allow_ad_personalization_signals":false');
-    expect(bootstrap).toContain('"send_page_view":false');
+    expect(document.querySelector("script")).toBeNull();
+    expect(window.dataLayer).toHaveLength(0);
   });
 });
