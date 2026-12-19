@@ -107,14 +107,15 @@ class CrawlerRunStateServiceTest {
         given(crawlerStatusRepository.findById(CrawlerStatus.SINGLETON_ID)).willReturn(Optional.empty());
 
 
-        service.markSuccess();
+        LocalDateTime completedAt = LocalDateTime.of(2026, 12, 19, 10, 0);
+        service.markSuccess(completedAt);
 
 
         ArgumentCaptor<CrawlerStatus> captor = ArgumentCaptor.forClass(CrawlerStatus.class);
         verify(crawlerStatusRepository).save(captor.capture());
         assertThat(captor.getValue().getId()).isEqualTo(CrawlerStatus.SINGLETON_ID);
         assertThat(captor.getValue().getLatestStatus()).isEqualTo(CrawlerRunStatus.SUCCESS);
-        assertThat(captor.getValue().getLastSuccessAt()).isNotNull();
+        assertThat(captor.getValue().getLastSuccessAt()).isEqualTo(completedAt);
     }
 
     @Test

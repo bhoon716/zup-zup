@@ -303,6 +303,7 @@ class ModulithEventIntegrationTest {
         assertThat(state.path("history").asInt()).isEqualTo(1);
         assertThat(state.path("outbox").asInt()).isEqualTo(1);
         assertThat(state.path("success").asInt()).isEqualTo(1);
+        assertThat(state.path("termSuccess").asInt()).isEqualTo(1);
         assertThat(post("/crawl?mode=commit").statusCode()).isEqualTo(200);
         assertThat(state().path("outbox").asInt()).isEqualTo(1);
 
@@ -672,6 +673,7 @@ class ModulithEventIntegrationTest {
         assertThat(state.path("current").asInt()).isEqualTo(59);
         assertThat(state.path("history").asInt()).isEqualTo(1);
         assertThat(state.path("success").asInt()).isEqualTo(1);
+        assertThat(state.path("termSuccess").asInt()).isEqualTo(1);
         assertThat(state.path("outbox").asInt()).isEqualTo(1);
         assertThat(state.path("retryDeliveries").asInt()).isEqualTo(1);
     }
@@ -781,6 +783,7 @@ class ModulithEventIntegrationTest {
         assertThat(state.path("history").asInt()).isZero();
         assertThat(state.path("outbox").asInt()).isZero();
         assertThat(state.path("success").asInt()).isZero();
+        assertThat(state.path("termSuccess").asInt()).isZero();
     }
 
     private void assertWithdrawalRolledBack(JsonNode state, int activeSubscriptions) {
@@ -861,7 +864,7 @@ class ModulithEventIntegrationTest {
             }
             for (String table : List.of("inbox_channel_deliveries", "seat_inbox_items", "seat_notification_deliveries",
                     "admin_action_logs", "seat_notification_outbox",
-                    "course_seat_histories", "crawler_status",
+                    "course_seat_histories", "crawler_term_successes", "crawler_status",
                     "subscriptions", "wishlists", "user_devices", "feedback_replies", "feedbacks",
                     "announcements", "users", "courses")) {
                 jdbc.update("DELETE FROM " + table);
@@ -996,12 +999,12 @@ class ModulithEventIntegrationTest {
             parsed.add(parsed(COURSE_KEY));
             if ("rollback".equals(mode)) {
                 new TransactionTemplate(transactions).executeWithoutResult(status -> {
-                    completion.complete(parsed);
+                    completion.complete("2026", "U211600010", parsed);
                     throw new IllegalStateException("forced isolated caller rollback");
                 });
                 return;
             }
-            completion.complete(parsed);
+            completion.complete("2026", "U211600010", parsed);
         }
 
         @PostMapping("/withdraw")
@@ -1044,6 +1047,8 @@ class ModulithEventIntegrationTest {
                     Map.entry("current", count("SELECT current FROM courses WHERE course_key='modulith-e2e-course'")),
                     Map.entry("history", count("SELECT COUNT(*) FROM course_seat_histories")),
                     Map.entry("outbox", count("SELECT COUNT(*) FROM seat_notification_outbox")),
+                    Map.entry("termSuccess", count("SELECT COUNT(*) FROM crawler_term_successes"
+                            + " WHERE term_key = '2026:U211600010'")),
                     Map.entry("success", count("SELECT COUNT(*) FROM crawler_status WHERE last_success_at IS NOT NULL")),
                     Map.entry("withdrawn", count("SELECT COUNT(*) FROM users WHERE deleted_at IS NOT NULL")),
                     Map.entry("activeSubscriptions", count("SELECT COUNT(*) FROM subscriptions WHERE is_active=TRUE")),

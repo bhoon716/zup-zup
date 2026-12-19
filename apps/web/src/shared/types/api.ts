@@ -87,7 +87,7 @@ export interface Course {
   classroom?: string;
   disclosure?: string;
   disclosureReason?: string;
-  lastCrawledAt?: string;
+  lastCrawledAt?: string | null;
   isSubscribable?: boolean;
 
   totalSeats?: number;
