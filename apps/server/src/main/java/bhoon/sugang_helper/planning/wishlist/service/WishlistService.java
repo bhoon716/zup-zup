@@ -1,7 +1,7 @@
 package bhoon.sugang_helper.planning.wishlist.service;
 
-import bhoon.sugang_helper.academic.api.catalog.CourseSummary;
 import bhoon.sugang_helper.academic.api.catalog.CourseCatalog;
+import bhoon.sugang_helper.academic.api.catalog.CourseSummary;
 import bhoon.sugang_helper.common.api.error.CustomException;
 import bhoon.sugang_helper.common.api.error.ErrorCode;
 import bhoon.sugang_helper.identity.api.users.CurrentUserQuery;
@@ -10,6 +10,7 @@ import bhoon.sugang_helper.planning.wishlist.dto.response.WishlistResponse;
 import bhoon.sugang_helper.planning.wishlist.dto.response.WishlistToggleResponse;
 import bhoon.sugang_helper.planning.wishlist.entity.Wishlist;
 import bhoon.sugang_helper.planning.wishlist.repository.WishlistRepository;
+import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -35,9 +36,9 @@ public class WishlistService {
     private final CurrentUserQuery currentUserQuery;
 
     @Transactional
-    public WishlistToggleResponse toggleWishlist(String courseKey) {
+    public WishlistToggleResponse toggleWishlist(String requestedCourseKey) {
         UserIdentity user = currentUserQuery.requireCurrentUser();
-        validateCourseExists(courseKey);
+        String courseKey = requireCourse(requestedCourseKey).courseKey();
 
         Wishlist existingWishlist = wishlistRepository.findByUserIdAndCourseKey(user.id(), courseKey)
                 .orElse(null);
@@ -56,6 +57,23 @@ public class WishlistService {
         return WishlistToggleResponse.added();
     }
 
+    @Transactional
+    public WishlistResponse addWishlist(String courseKey) {
+        UserIdentity user = currentUserQuery.requireCurrentUser();
+        CourseSummary course = requireCourse(courseKey);
+        String canonicalKey = course.courseKey();
+        wishlistRepository.upsertCanonicalKey(user.id(), canonicalKey, LocalDateTime.now());
+        Wishlist wishlist = wishlistRepository.findByOwnerAndCourseKeyForUpdate(user.id(), canonicalKey)
+                .orElseThrow(() -> new IllegalStateException("저장된 좋아요를 조회할 수 없습니다."));
+        return WishlistResponse.from(wishlist, course);
+    }
+
+    @Transactional
+    public void removeWishlist(String courseKey) {
+        UserIdentity user = currentUserQuery.requireCurrentUser();
+        wishlistRepository.deleteByOwnerAndCourseKey(user.id(), courseKey);
+    }
+
     public List<WishlistResponse> getMyWishlist() {
         UserIdentity user = currentUserQuery.requireCurrentUser();
         List<Wishlist> wishlists = wishlistRepository.findByUserId(user.id());
@@ -70,12 +88,9 @@ public class WishlistService {
                 .collect(Collectors.toList());
     }
 
-    private void validateCourseExists(String courseKey) {
-        if (courseCatalogQuery.existsByCourseKey(courseKey)) {
-            return;
-        }
-
-        throw new CustomException(ErrorCode.NOT_FOUND, "존재하지 않는 강좌입니다.");
+    private CourseSummary requireCourse(String courseKey) {
+        return courseCatalogQuery.findWithoutSchedulesByCourseKey(courseKey)
+                .orElseThrow(() -> new CustomException(ErrorCode.NOT_FOUND, "존재하지 않는 강좌입니다."));
     }
 
     private Map<String, CourseSummary> findCoursesByWishlists(List<Wishlist> wishlists) {
