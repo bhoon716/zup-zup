@@ -17,7 +17,7 @@ import { useAuthStore } from "@/features/auth/store/useAuthStore";
 import { useUser } from "@/features/user/hooks/useUser";
 import { useAddCourseToTimetable, useTimetables } from "@/features/timetable/hooks/useTimetable";
 import { useSubscribe, useSubscriptions, useUnsubscribe } from "@/features/subscription/hooks/useSubscriptions";
-import { useToggleWishlist, useWishlist } from "@/features/wishlist/hooks/useWishlist";
+import { useSetWishlist, useWishlist } from "@/features/wishlist/hooks/useWishlist";
 import {
   Bell,
   CalendarPlus,
@@ -56,8 +56,8 @@ export function CourseTable({
   skipPersonalFetch,
 }: CourseTableProps) {
   const { data: subscriptions } = useSubscriptions(!initialSubscriptions && !skipPersonalFetch, initialUser);
-  const { data: wishlist } = useWishlist(!initialWishlist && !skipPersonalFetch, initialUser);
-  const { mutate: toggleWishlist } = useToggleWishlist();
+  const { data: wishlist, isLoadingError: wishlistLoadFailed, isFetching: wishlistFetching, refetch: refetchWishlist } = useWishlist(!skipPersonalFetch, initialUser, initialWishlist);
+  const { mutate: setWishlist, pendingWishlist } = useSetWishlist();
   const { mutate: subscribe, isPending: isSubscribing } = useSubscribe();
   const { mutate: unsubscribe, isPending: isUnsubscribing } = useUnsubscribe();
   const { data: user } = useUser({ enabled: initialUser === undefined && !skipPersonalFetch });
@@ -72,7 +72,7 @@ export function CourseTable({
 
   const resolvedUser = initialUser !== undefined ? initialUser : user;
   const resolvedSubscriptions = initialSubscriptions ?? subscriptions;
-  const resolvedWishlist = initialWishlist ?? wishlist;
+  const resolvedWishlist = wishlist ?? initialWishlist;
   const resolvedTimetables = initialTimetables ?? timetableList;
 
   const [selectedCourse, setSelectedCourse] = useState<Course | null>(null);
@@ -161,7 +161,8 @@ export function CourseTable({
     const course = normalizeCourse(rawCourse);
     const subscription = subscriptionMap.get(course.courseKey);
     const subscribed = !!subscription;
-    const wished = wishlistSet.has(course.courseKey);
+    const wishlistPending = pendingWishlist.has(course.courseKey);
+    const wished = pendingWishlist.get(course.courseKey) ?? wishlistSet.has(course.courseKey);
 
     return (
       <CourseResultCard
@@ -252,10 +253,13 @@ export function CourseTable({
                 setLoginModalOpen(true);
                 return;
               }
-              toggleWishlist(course.courseKey);
+              if (resolvedWishlist == null || wishlistPending) return;
+              setWishlist({ courseKey: course.courseKey, wished: !wished });
             }}
-            aria-label={wished ? `${course.name} 관심 강의 해제` : `${course.name} 관심 강의 추가`}
-            title={wished ? "관심 강의 해제" : "관심 강의 추가"}
+            disabled={!!resolvedUser && (resolvedWishlist == null || wishlistPending)}
+            aria-pressed={wished}
+            aria-label={`${course.name} ${course.subjectCode}-${course.classNumber} 좋아요`}
+            title={wished ? "좋아요 해제" : "좋아요 추가"}
           >
             <Heart
               className={cn(
@@ -305,6 +309,14 @@ export function CourseTable({
   return (
     <>
       <div className="space-y-2.5">
+        {resolvedUser && !skipPersonalFetch && resolvedWishlist == null && wishlistLoadFailed && (
+          <div role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
+            좋아요 목록을 불러오지 못했습니다.
+            <Button variant="outline" size="sm" disabled={wishlistFetching} onClick={() => void refetchWishlist()}>
+              좋아요 목록 다시 불러오기
+            </Button>
+          </div>
+        )}
         <div
           ref={listRef}
           className={isVirtual ? "relative [overflow-anchor:none]" : "grid grid-cols-1"}

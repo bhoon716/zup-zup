@@ -303,10 +303,6 @@ export interface WishlistResponse {
   createdAt: string;
 }
 
-export interface WishlistToggleResponse {
-  isWished: boolean;
-}
-
 export interface TimetableEntryResponse {
   courseKey: string;
   name: string;
