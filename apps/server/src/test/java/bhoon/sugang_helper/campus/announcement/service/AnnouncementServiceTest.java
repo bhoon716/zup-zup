@@ -77,6 +77,28 @@ class AnnouncementServiceTest {
     }
 
     @Test
+    @DisplayName("목록과 대시보드는 잘리지 않은 미리보기를, 상세는 원문을 반환한다")
+    void publicAnnouncementResponsesPreserveEmojiBoundaries() {
+        Long id = 1L;
+        String prefix = "가".repeat(119);
+        String content = prefix + "😀안내";
+        Announcement announcement = createAnnouncement("제목", content, false, true);
+        ReflectionTestUtils.setField(announcement, "id", id);
+        PageImpl<Announcement> page = new PageImpl<>(List.of(announcement));
+        given(announcementRepository.findByPublishedTrueAndDeletedAtIsNullOrderByPinnedDescCreatedAtDescIdDesc(any()))
+                .willReturn(page);
+        given(announcementRepository.findByIdAndPublishedTrueAndDeletedAtIsNull(id)).willReturn(Optional.of(announcement));
+
+        assertThat(announcementService.getPublicAnnouncements(null, null))
+                .extracting(AnnouncementListResponse::getPreviewContent)
+                .containsExactly(prefix + "...");
+        assertThat(announcementService.findDashboardAnnouncements(2))
+                .extracting(AnnouncementPreview::previewContent)
+                .containsExactly(prefix + "...");
+        assertThat(announcementService.getPublicAnnouncement(id).getContent()).isEqualTo(content);
+    }
+
+    @Test
     @DisplayName("공지사항 검색어 길이 제한")
     void getPublicAnnouncements_keywordTooLong() {
 
