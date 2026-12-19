@@ -39,10 +39,8 @@ class HostJobsTest(unittest.TestCase):
         return (self.state / (task + ".prom")).read_text()
 
     def test_storage_publishes_atomic_metrics_and_redacted_independent_fields(self):
-        # given / when
         self.assertEqual(self.run_job(), 0)
         events = [json.loads(line) for line in self.output.getvalue().splitlines()]
-        # then
         self.assertEqual(events[-1]["event"], "host_job_completed")
         self.assertEqual(events[-1]["task"], "storage")
         self.assertEqual(events[-1]["status"], "ok")
@@ -52,14 +50,11 @@ class HostJobsTest(unittest.TestCase):
         self.assertEqual(list(self.state.glob("*.tmp")), [])
 
     def test_failure_preserves_last_success_and_drops_unavailable_measurements(self):
-        # given
         self.assertEqual(self.run_job(), 0)
         previous = JOBS._read_last_success(self.state / "storage.prom", "storage")
-        # when
         with patch.object(JOBS.PROBE.os, "statvfs", side_effect=PermissionError(PRIVATE)), \
                 contextlib.redirect_stdout(self.output):
             result = JOBS.main(["storage", "--state-directory", str(self.state)])
-        # then
         self.assertEqual(result, 1)
         self.assertEqual(JOBS._read_last_success(self.state / "storage.prom", "storage"), previous)
         self.assertIn('sugang_host_job_success{task="storage"} 0', self.metrics())
@@ -115,12 +110,10 @@ class HostJobsTest(unittest.TestCase):
         self.assertNotIn("DB_ROOT_PASSWORD", environment)
 
     def test_already_running_does_not_overwrite_active_metrics(self):
-        # given
         self.assertEqual(self.run_job(), 0)
         before = self.metrics()
         with (self.state / "storage.lock").open("a") as lock:
             JOBS.fcntl.flock(lock.fileno(), JOBS.fcntl.LOCK_EX | JOBS.fcntl.LOCK_NB)
-            # when / then
             self.assertEqual(self.run_job(), 1)
         self.assertEqual(self.metrics(), before)
         self.assertIn('"reason": "already_running"', self.output.getvalue())
@@ -145,13 +138,10 @@ class HostJobsTest(unittest.TestCase):
         self.assertIn('"reason": "state_unavailable"', self.output.getvalue())
 
     def test_atomic_publish_keeps_previous_file_if_replace_fails(self):
-        # given
         self.assertEqual(self.run_job(), 0)
         before = self.metrics()
-        # when
         with patch.object(JOBS.os, "replace", side_effect=OSError(SECRET)):
             self.assertEqual(self.run_job(), 1)
-        # then
         self.assertEqual(self.metrics(), before)
         self.assertEqual(list(self.state.glob("*.tmp")), [])
 

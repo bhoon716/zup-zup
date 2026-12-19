@@ -11,7 +11,7 @@ import { reportClientError } from "@/shared/telemetry/client-error";
 
 import { usePathname, useRouter } from "next/navigation";
 import { TooltipProvider } from "@/shared/ui/tooltip";
-import { isCancel } from "axios";
+import { isAxiosError, isCancel } from "axios";
 
 const createQueryClient = () =>
   new QueryClient({
@@ -19,7 +19,13 @@ const createQueryClient = () =>
       onError: (error) => reportClientError(error, { source: "react-query", operation: "query" }),
     }),
     mutationCache: new MutationCache({
-      onError: (error) => reportClientError(error, { source: "react-query", operation: "mutation" }),
+      onError: (error) => {
+        if (isAxiosError<{ code?: string }>(error)
+            && error.response?.status === 409 && error.response.data?.code === "C006") {
+          return;
+        }
+        reportClientError(error, { source: "react-query", operation: "mutation" });
+      },
     }),
     defaultOptions: {
       queries: {

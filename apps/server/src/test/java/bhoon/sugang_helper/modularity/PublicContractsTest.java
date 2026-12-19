@@ -16,12 +16,12 @@ class PublicContractsTest {
     @Test
     @DisplayName("공개 계약은 업무 구현 타입이나 엔티티를 노출하지 않는다")
     void publicContractsDoNotExposeBusinessImplementationTypes() {
-        // given
+
         JavaClasses application = new ClassFileImporter()
                 .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
                 .importPackages("bhoon.sugang_helper");
 
-        // when & then
+
         assertThat(application.stream().filter(type -> type.getPackageName().contains(".api."))).isNotEmpty();
         assertThat(application.stream().filter(type -> !type.getName().endsWith(".package-info"))
                 .filter(type -> type.isAnnotatedWith(NamedInterface.class))).isEmpty();

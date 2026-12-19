@@ -14,17 +14,17 @@ class OAuth2FailureHandlerTest {
     @Test
     @DisplayName("인증 실패는 예외 상세를 노출하지 않고 이동한다")
     void authenticationFailureRedirectsWithoutExposingExceptionDetails() throws Exception {
-        // given
+
         OAuth2FailureHandler failureHandler = new OAuth2FailureHandler();
         ReflectionTestUtils.setField(
                 failureHandler, "redirectUri", "https://www.zup-zup.com/login?error=unauthorized");
         MockHttpServletResponse response = new MockHttpServletResponse();
 
-        // when
+
         failureHandler.onAuthenticationFailure(
                 new MockHttpServletRequest(), response, new BadCredentialsException("sensitive provider detail"));
 
-        // then
+
         assertThat(response.getRedirectedUrl())
                 .isEqualTo("https://www.zup-zup.com/login?error=unauthorized")
                 .doesNotContain("sensitive provider detail");

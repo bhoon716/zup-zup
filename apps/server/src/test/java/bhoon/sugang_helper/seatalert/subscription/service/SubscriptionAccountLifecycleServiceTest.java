@@ -26,7 +26,7 @@ class SubscriptionAccountLifecycleServiceTest {
     @Test
     @DisplayName("탈퇴 사용자의 기존 구독을 비활성화한다")
     void cancelAllForUserDeactivatesExistingSubscriptions() {
-        // given
+
         Subscription subscription = Subscription.builder()
                 .userId(7L)
                 .courseKey("CS101")
@@ -34,10 +34,10 @@ class SubscriptionAccountLifecycleServiceTest {
                 .build();
         when(subscriptionRepository.findByUserId(7L)).thenReturn(List.of(subscription));
 
-        // when
+
         lifecycleService.onUserWithdrawn(new UserWithdrawnEvent(7L));
 
-        // then
+
         assertThat(subscription.isActive()).isFalse();
     }
 }

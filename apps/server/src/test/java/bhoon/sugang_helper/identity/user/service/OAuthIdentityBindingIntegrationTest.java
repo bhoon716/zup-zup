@@ -33,7 +33,7 @@ class OAuthIdentityBindingIntegrationTest {
     @Test
     @DisplayName("다른 외부 식별자가 재사용한 이메일로 저장된 관리자 계정을 상속할 수 없다")
     void reassignedEmailWithAnotherSubjectCannotInheritPersistedAdminAccount() {
-        // given
+
         User admin = userRepository.saveAndFlush(User.builder()
                 .email(EMAIL)
                 .name("관리자")
@@ -42,7 +42,7 @@ class OAuthIdentityBindingIntegrationTest {
                 .oauthSubject(ORIGINAL_SUBJECT)
                 .build());
 
-        // when & then
+
         assertThatThrownBy(() -> userOAuthAccountService.findOrCreate(
                 ISSUER, "reassigned-email-subject", EMAIL, "다른 사용자"))
                 .isInstanceOf(OAuthAccountProvisioningException.class)

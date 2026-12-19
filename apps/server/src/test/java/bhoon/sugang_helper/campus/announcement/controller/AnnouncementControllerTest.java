@@ -43,7 +43,7 @@ class AnnouncementControllerTest {
     @Test
     @DisplayName("고정 여부를 포함한 공지 페이지와 고정 페이지 크기를 반환한다")
     void returnsPagedAnnouncementsWithoutChangingPinnedOrderingContract() throws Exception {
-        // given
+
         Announcement announcement = new Announcement("고정 공지", "미리보기", true, true);
         ReflectionTestUtils.setField(announcement, "id", 1L);
         ReflectionTestUtils.setField(announcement, "createdAt", LocalDateTime.of(2026, 7, 13, 10, 0));
@@ -52,7 +52,7 @@ class AnnouncementControllerTest {
                 eq("검색"), eq(AnnouncementSearchType.TITLE_CONTENT), eq(PageRequest.of(1, 10))))
                 .thenReturn(new PageImpl<>(List.of(response), PageRequest.of(1, 10), 21));
 
-        // when & then
+
         mockMvc.perform(get("/api/v1/announcements")
                         .param("keyword", "검색")
                         .param("page", "1")

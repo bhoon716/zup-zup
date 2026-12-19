@@ -182,7 +182,6 @@ assert_bundle_retention_keeps_bundles_complete_across_repeated_sync() {
   run_backup "${fixture_dir}" "${local_dir}" "${output_file}"
   test ! -e "${local_dir}/mysql/${bundle}"
   run_backup "${fixture_dir}" "${local_dir}" "${output_file}"
-  # A bundle crossing the age boundary must stay complete until every file expires.
   touch "${fixture_dir}/${bundle}/backup.manifest.sha256"
   run_backup "${fixture_dir}" "${local_dir}" "${output_file}"
   test -f "${local_dir}/mysql/${bundle}/${dump}"

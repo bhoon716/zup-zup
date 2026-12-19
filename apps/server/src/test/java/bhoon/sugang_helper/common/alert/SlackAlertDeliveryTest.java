@@ -36,7 +36,7 @@ class SlackAlertDeliveryTest {
     @Test
     @DisplayName("실제 실행기는 호출자를 막지 않고 큐를 제한하며 호출 당시 추적 ID를 보존한다")
     void boundsAsyncQueueAndCapturesCallerContext() throws InterruptedException {
-        // given
+
         CountDownLatch started = new CountDownLatch(1);
         CountDownLatch release = new CountDownLatch(1);
         AtomicReference<String> firstMessage = new AtomicReference<>();
@@ -53,7 +53,7 @@ class SlackAlertDeliveryTest {
         };
         SlackAlertService service = new SlackAlertService(PROPERTIES, client, registry);
         try {
-            // when
+
             MDC.put("correlationId", "request-before-queue");
             service.alert(CATEGORY, ERROR_CODE, failureAt(0));
             assertThat(started.await(2, TimeUnit.SECONDS)).isTrue();
@@ -62,7 +62,7 @@ class SlackAlertDeliveryTest {
                 service.alert(CATEGORY, ERROR_CODE, failureAt(site));
             }
 
-            // then
+
             assertThat(deliveryThread.get()).isNotSameAs(Thread.currentThread());
             assertThat(firstMessage.get()).contains("요청=request-before-queue")
                     .doesNotContain("request-after-queue");
@@ -75,7 +75,7 @@ class SlackAlertDeliveryTest {
         }
         assertThat(count(SUCCESS)).isEqualTo(65);
 
-        // when & then
+
         service.alert(CATEGORY, ERROR_CODE, failureAt(100));
         assertThat(count(REJECTED)).isEqualTo(2);
     }
@@ -83,7 +83,7 @@ class SlackAlertDeliveryTest {
     @Test
     @DisplayName("큐 거부는 재알림 슬롯을 소비하지 않아 다음 발생이 재접수된다")
     void rejectedSubmissionReleasesCooldownReservation() {
-        // given
+
         ExecutorService executor = mock(ExecutorService.class);
         SlackWebhookClient client = mock(SlackWebhookClient.class);
         doThrow(new RejectedExecutionException()).doAnswer(invocation -> {
@@ -93,11 +93,11 @@ class SlackAlertDeliveryTest {
         SlackAlertService service = new SlackAlertService(PROPERTIES, client, registry, () -> 0, executor);
         RuntimeException failure = failureAt(10);
 
-        // when
+
         service.alert(CATEGORY, ERROR_CODE, failure);
         service.alert(CATEGORY, ERROR_CODE, failure);
 
-        // then
+
         verify(client).send(anyString());
         assertThat(count(REJECTED)).isEqualTo(1);
         assertThat(count(SUCCESS)).isEqualTo(1);
@@ -107,7 +107,7 @@ class SlackAlertDeliveryTest {
     @Test
     @DisplayName("종료 대기 한도를 넘으면 대기 작업을 거부로 계수하고 강제 종료한다")
     void countsAbandonedQueuedWorkOnBoundedShutdown() throws InterruptedException {
-        // given
+
         ExecutorService executor = mock(ExecutorService.class);
         List<Runnable> queued = new ArrayList<>();
         doAnswer(invocation -> {
@@ -121,10 +121,10 @@ class SlackAlertDeliveryTest {
         service.alert(CATEGORY, ERROR_CODE, failureAt(10));
         service.alert(CATEGORY, ERROR_CODE, failureAt(20));
 
-        // when
+
         service.close();
 
-        // then
+
         verify(executor).shutdown();
         verify(executor).awaitTermination(5, TimeUnit.SECONDS);
         verify(executor).shutdownNow();
@@ -135,18 +135,18 @@ class SlackAlertDeliveryTest {
     @Test
     @DisplayName("종료 대기 중 인터럽트가 오면 인터럽트를 보존하고 남은 작업을 취소한다")
     void preservesShutdownInterruption() throws InterruptedException {
-        // given
+
         ExecutorService executor = mock(ExecutorService.class);
         when(executor.awaitTermination(5, TimeUnit.SECONDS)).thenThrow(new InterruptedException());
         when(executor.shutdownNow()).thenReturn(List.of());
         SlackAlertService service = new SlackAlertService(PROPERTIES, mock(SlackWebhookClient.class),
                 registry, () -> 0, executor);
 
-        // when
+
         try {
             service.close();
 
-            // then
+
             assertThat(Thread.currentThread().isInterrupted()).isTrue();
             verify(executor).shutdownNow();
         } finally {

@@ -27,7 +27,7 @@ class FeedbackAccountLifecycleServiceTest {
     @Test
     @DisplayName("탈퇴 사용자의 기존 피드백을 논리 삭제한다")
     void deleteAllForUserSoftDeletesExistingFeedback() {
-        // given
+
         Feedback feedback = Feedback.builder()
                 .userId(7L)
                 .type(FeedbackType.BUG)
@@ -36,10 +36,10 @@ class FeedbackAccountLifecycleServiceTest {
                 .build();
         when(feedbackRepository.findAllByUserId(7L)).thenReturn(List.of(feedback));
 
-        // when
+
         lifecycleService.onUserWithdrawn(new UserWithdrawnEvent(7L));
 
-        // then
+
         assertThat(feedback.getDeletedAt()).isNotNull();
     }
 }

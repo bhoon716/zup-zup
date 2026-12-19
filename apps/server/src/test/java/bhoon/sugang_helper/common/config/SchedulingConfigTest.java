@@ -32,7 +32,7 @@ class SchedulingConfigTest {
     @DisplayName("가상 스레드가 활성화돼도 오래 걸리는 예약 작업은 겹치지 않는다")
     @ValueSource(booleans = {false, true})
     void dueTasksDoNotOverlapWhileALongTaskRunsEvenWhenVirtualThreadsAreEnabled(boolean virtualThreads) {
-        // when & then
+
         contextRunner.withPropertyValues("spring.threads.virtual.enabled=" + virtualThreads).run(context -> {
 
             assertThat(context.getBeansOfType(TaskScheduler.class)).hasSize(3);
@@ -60,19 +60,19 @@ class SchedulingConfigTest {
     @Test
     @DisplayName("컨텍스트 종료는 대기 작업을 취소하고 스케줄러를 종료한다")
     void closingTheContextCancelsPendingTasksAndTerminatesTheScheduler() throws InterruptedException {
-        // given
+
         AtomicReference<ScheduledThreadPoolExecutor> executor = new AtomicReference<>();
         AtomicReference<ScheduledFuture<?>> pending = new AtomicReference<>();
         AtomicInteger executions = new AtomicInteger();
 
-        // when
+
         contextRunner.withPropertyValues("spring.threads.virtual.enabled=true").run(context -> {
             ThreadPoolTaskScheduler scheduler = context.getBean("taskScheduler", ThreadPoolTaskScheduler.class);
             executor.set(scheduler.getScheduledThreadPoolExecutor());
             pending.set(scheduler.schedule(executions::incrementAndGet, Instant.now().plusSeconds(3_600)));
         });
 
-        // then
+
         assertThat(executor.get().isShutdown()).isTrue();
         assertThat(executor.get().awaitTermination(2, TimeUnit.SECONDS)).isTrue();
         assertThat(pending.get().isCancelled()).isTrue();
@@ -82,7 +82,7 @@ class SchedulingConfigTest {
     @Test
     @DisplayName("수집 작업이 막혀도 감시와 알림 예약 작업은 독립 실행한다")
     void monitoringAndNotificationsRunWhileTheDefaultSchedulerIsBlocked() {
-        // when & then
+
         contextRunner.run(context -> {
             ThreadPoolTaskScheduler scheduler = context.getBean("taskScheduler", ThreadPoolTaskScheduler.class);
             ThreadPoolTaskScheduler monitoring = context.getBean("monitoringTaskScheduler", ThreadPoolTaskScheduler.class);

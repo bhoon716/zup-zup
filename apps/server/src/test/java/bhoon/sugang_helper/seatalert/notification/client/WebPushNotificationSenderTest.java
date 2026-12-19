@@ -64,7 +64,7 @@ class WebPushNotificationSenderTest {
     @Test
     @DisplayName("WEB 채널 지원 여부 확인")
     void supports_web_channel() {
-        // when & then
+
         assertThat(webPushNotificationSender.supports(NotificationChannel.WEB)).isTrue();
         assertThat(webPushNotificationSender.supports(NotificationChannel.EMAIL)).isFalse();
     }
@@ -73,11 +73,11 @@ class WebPushNotificationSenderTest {
     @DisplayName("Web Push 성공 로그에 endpoint 원문을 남기지 않는다")
     @SuppressWarnings("deprecation")
     void send_doesNotLogEndpoint() throws Exception {
-        // given
+
         String endpoint = "https://fcm.googleapis.com/fcm/send/endpoint-should-not-appear";
         PushService pushService = Mockito.mock(PushService.class);
 
-        // when
+
         HttpResponse response = Mockito.mock(HttpResponse.class);
         StatusLine statusLine = Mockito.mock(StatusLine.class);
         when(pushService.sendAsync(any(Notification.class), eq(Encoding.AESGCM)))
@@ -93,7 +93,7 @@ class WebPushNotificationSenderTest {
         appender.start();
         logger.addAppender(appender);
 
-        // then
+
         try {
             webPushNotificationSender.send(NotificationTarget.ofWeb(endpoint, generateP256dh(), generateAuth()),
                     "제목", "내용");
@@ -115,7 +115,7 @@ class WebPushNotificationSenderTest {
     @DisplayName("웹 푸시 발송은 받은 알림 경로를 포함하며 만료 구독 삭제를 정산에 맡긴다")
     @SuppressWarnings("deprecation")
     void durablePushRoutesToInboxAndLeavesExpiredDeviceForSettlement() throws Exception {
-        // given
+
         String endpoint = "https://fcm.googleapis.com/fcm/send/expired";
         NotificationTarget target = NotificationTarget.ofWeb(endpoint, generateP256dh(), generateAuth());
         PushService pushService = Mockito.mock(PushService.class);
@@ -128,7 +128,7 @@ class WebPushNotificationSenderTest {
         webPushNotificationSender.init();
         ReflectionTestUtils.setField(webPushNotificationSender, "pushService", pushService);
 
-        // when & then
+
         assertThatThrownBy(() -> webPushNotificationSender.sendDelivery(target, "제목", "내용", "key", "/notifications"))
                 .isInstanceOf(NotificationProviderException.class)
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.WEB_PUSH_INVALID_SUBSCRIPTION);
@@ -143,7 +143,7 @@ class WebPushNotificationSenderTest {
     @DisplayName("Chromium 테스트 푸시 발송 요청을 원래 주소와 VAPID 대상으로 만든다")
     @SuppressWarnings("deprecation")
     void createsChromiumStagingPushRequest() throws Exception {
-        // given
+
         String endpoint = "https://jmt17.google.com/fcm/send/client_id:fixture-token_1";
         UserDeviceService subscriptions = new UserDeviceService(null, null, new WebPushEndpointValidator());
         WebPushNotificationSender sender = new WebPushNotificationSender("", "", "", new ObjectMapper(), subscriptions);
@@ -155,11 +155,11 @@ class WebPushNotificationSenderTest {
                 .thenReturn(CompletableFuture.completedFuture(response));
         ReflectionTestUtils.setField(sender, "pushService", pushService);
 
-        // when
+
         sender.sendDelivery(NotificationTarget.ofWeb(endpoint, generateP256dh(), generateAuth()),
                 "제목", "내용", "key", "/notifications");
 
-        // then
+
         ArgumentCaptor<Notification> notification = ArgumentCaptor.forClass(Notification.class);
         verify(pushService).sendAsync(notification.capture(), eq(Encoding.AESGCM));
         KeyPairGenerator keyPairGenerator = KeyPairGenerator.getInstance("EC", "BC");

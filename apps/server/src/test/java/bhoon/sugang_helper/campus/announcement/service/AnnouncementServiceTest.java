@@ -37,15 +37,15 @@ class AnnouncementServiceTest {
     @Test
     @DisplayName("공개된 공지사항 목록 조회 성공")
     void getPublicAnnouncements_success() {
-        // given
+
         Announcement announcement = createAnnouncement("제목", "내용", true, true);
         given(announcementRepository.findByPublishedTrueAndDeletedAtIsNullOrderByPinnedDescCreatedAtDescIdDesc(any()))
                 .willReturn(new PageImpl<>(List.of(announcement)));
 
-        // when
+
         List<AnnouncementListResponse> result = announcementService.getPublicAnnouncements(null, null);
 
-        // then
+
         assertThat(result).hasSize(1);
         assertThat(result.get(0).getTitle()).isEqualTo("제목");
     }
@@ -53,7 +53,7 @@ class AnnouncementServiceTest {
     @Test
     @DisplayName("대시보드 공지는 공개 목록 순서와 미리보기 형식 및 조회 지표를 유지한다")
     void dashboardAnnouncementsPreservePreviewsAndMetric() {
-        // given
+
         String longContent = "가".repeat(121);
         Announcement pinned = createAnnouncement("고정 공지", "**강조**\r\n" + longContent, true, true);
         Announcement recent = createAnnouncement("최근 공지", "[신청 안내](https://example.org)", false, true);
@@ -64,10 +64,10 @@ class AnnouncementServiceTest {
         SimpleMeterRegistry meterRegistry = new SimpleMeterRegistry();
         AnnouncementService service = new AnnouncementService(announcementRepository, meterRegistry, null);
 
-        // when
+
         List<AnnouncementPreview> previews = service.findDashboardAnnouncements(2);
 
-        // then
+
         assertThat(previews).containsExactly(
                 new AnnouncementPreview(null, pinned.getTitle(), "강조 " + "가".repeat(117) + "...", true, null),
                 new AnnouncementPreview(null, recent.getTitle(), "신청 안내", false, null));
@@ -77,12 +77,34 @@ class AnnouncementServiceTest {
     }
 
     @Test
+    @DisplayName("목록과 대시보드는 잘리지 않은 미리보기를, 상세는 원문을 반환한다")
+    void publicAnnouncementResponsesPreserveEmojiBoundaries() {
+        Long id = 1L;
+        String prefix = "가".repeat(119);
+        String content = prefix + "😀안내";
+        Announcement announcement = createAnnouncement("제목", content, false, true);
+        ReflectionTestUtils.setField(announcement, "id", id);
+        PageImpl<Announcement> page = new PageImpl<>(List.of(announcement));
+        given(announcementRepository.findByPublishedTrueAndDeletedAtIsNullOrderByPinnedDescCreatedAtDescIdDesc(any()))
+                .willReturn(page);
+        given(announcementRepository.findByIdAndPublishedTrueAndDeletedAtIsNull(id)).willReturn(Optional.of(announcement));
+
+        assertThat(announcementService.getPublicAnnouncements(null, null))
+                .extracting(AnnouncementListResponse::getPreviewContent)
+                .containsExactly(prefix + "...");
+        assertThat(announcementService.findDashboardAnnouncements(2))
+                .extracting(AnnouncementPreview::previewContent)
+                .containsExactly(prefix + "...");
+        assertThat(announcementService.getPublicAnnouncement(id).getContent()).isEqualTo(content);
+    }
+
+    @Test
     @DisplayName("공지사항 검색어 길이 제한")
     void getPublicAnnouncements_keywordTooLong() {
-        // given
+
         String keyword = "a".repeat(101);
 
-        // when & then
+
         assertThatThrownBy(() -> announcementService.getPublicAnnouncements(keyword, null, PageRequest.of(0, 20)))
                 .isInstanceOf(CustomException.class)
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.INVALID_INPUT);
@@ -91,27 +113,27 @@ class AnnouncementServiceTest {
     @Test
     @DisplayName("공지사항 상세 조회 성공")
     void getPublicAnnouncement_success() {
-        // given
+
         Long id = 1L;
         Announcement announcement = createAnnouncement("제목", "내용", false, true);
         ReflectionTestUtils.setField(announcement, "id", id);
         given(announcementRepository.findByIdAndPublishedTrueAndDeletedAtIsNull(id)).willReturn(Optional.of(announcement));
 
-        // when
+
         AnnouncementDetailResponse result = announcementService.getPublicAnnouncement(id);
 
-        // then
+
         assertThat(result.getTitle()).isEqualTo("제목");
     }
 
     @Test
     @DisplayName("공지사항 상세 조회 실패 - 존재하지 않거나 비공개")
     void getPublicAnnouncement_notFound() {
-        // given
+
         Long id = 1L;
         given(announcementRepository.findByIdAndPublishedTrueAndDeletedAtIsNull(id)).willReturn(Optional.empty());
 
-        // when & then
+
         assertThatThrownBy(() -> announcementService.getPublicAnnouncement(id))
                 .isInstanceOf(CustomException.class)
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.NOT_FOUND);

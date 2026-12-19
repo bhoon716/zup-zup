@@ -13,16 +13,16 @@ class CrawlerFailureSummaryTest {
     @Test
     @DisplayName("상위 서버 실패 요약에는 안전한 단계·상태·재시도 여부를 보존한다")
     void upstreamFailureSummaryPreservesSafeStageStatusAndRetryability() {
-        // given
+
         CrawlerUpstreamException failure = new CrawlerUpstreamException(
                 CrawlerFailureStage.COURSE_API, 503, true,
                 new RestClientResponseException("https://jump.example.test/secret", 503,
                         "Service Unavailable", null, new byte[0], null));
 
-        // when
+
         CrawlerFailureSummary summary = CrawlerFailureSummary.from(CrawlerFailureStage.FETCH_PARSE, failure);
 
-        // then
+
         assertThat(summary.stage()).isEqualTo(CrawlerFailureStage.COURSE_API);
         assertThat(summary.failureType()).isEqualTo("RestClientResponseException");
         assertThat(summary.failureMessage())
@@ -39,15 +39,15 @@ class CrawlerFailureSummaryTest {
     @Test
     @DisplayName("응답 상태 오류는 본문 없이 HTTP 상태만 유지한다")
     void responseStatusFailureRetainsHttpStatusWithoutResponseBody() {
-        // given
+
         CrawlerUpstreamException failure = new CrawlerUpstreamException(
                 CrawlerFailureStage.COURSE_API, 429, true,
                 new RuntimeException("response body must not be stored"));
 
-        // when
+
         CrawlerFailureSummary summary = CrawlerFailureSummary.from(CrawlerFailureStage.FETCH_PARSE, failure);
 
-        // then
+
         assertThat(summary.stage()).isEqualTo(CrawlerFailureStage.COURSE_API);
         assertThat(summary.upstreamStatus()).isEqualTo(429);
         assertThat(summary.failureMessage())

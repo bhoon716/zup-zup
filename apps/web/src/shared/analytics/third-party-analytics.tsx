@@ -46,7 +46,7 @@ function GooglePageViews({ measurementId }: { measurementId: string }) {
   useEffect(() => {
     window.dataLayer = window.dataLayer || [];
     window.gtag ??= function () {
-      // eslint-disable-next-line prefer-rest-params -- Google 태그는 공식 스니펫에서 arguments를 큐에 넣는다.
+      // eslint-disable-next-line prefer-rest-params
       window.dataLayer.push(arguments);
     };
     if (configuredId.current !== measurementId) {
@@ -77,9 +77,8 @@ function ClarityLoader({ projectId }: { projectId: string }) {
   useLayoutEffect(() => {
     if (window.clarity) return;
 
-    // 외부 스크립트 실행 전 호출도 공급사 대기열에 쌓는다.
     const queue: ClarityCommand = function () {
-      // eslint-disable-next-line prefer-rest-params -- Clarity 스니펫과 동일한 명령 형태를 유지한다.
+      // eslint-disable-next-line prefer-rest-params
       (queue.q ??= []).push(arguments);
     };
     window.clarity = queue;

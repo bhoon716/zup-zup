@@ -67,7 +67,7 @@ class SeatNotificationOutboxRecoveryTest {
     @Test
     @DisplayName("저장된 Outbox는 작업자가 재시작한 뒤에도 발송한다")
     void persistedOutboxIsDeliveredAfterAWorkerRestart() {
-        // given
+
         SeatNotificationOutbox outbox = outboxRepository.saveAndFlush(SeatNotificationOutbox.builder()
                 .courseKey("course-key")
                 .courseName("Course")
@@ -88,7 +88,7 @@ class SeatNotificationOutboxRecoveryTest {
         List<SeatNotificationDeliveryClaim> deliveryClaims = deliveryStateService.claimReadyDeliveries();
         deliveryClaims.forEach(processor::processDelivery);
 
-        // when & then
+
         assertThat(deliveryClaims).hasSize(3)
                 .extracting(SeatNotificationDeliveryClaim::channel)
                 .containsExactlyInAnyOrder(NotificationChannel.EMAIL, NotificationChannel.WEB, NotificationChannel.DISCORD);

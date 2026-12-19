@@ -39,7 +39,7 @@ class SchedulePersistenceTest {
     @Test
     @DisplayName("공개 조회는 삭제된 일정을 제외하고 디데이 선택과 무관하게 일반 일정을 보여 준다")
     void publicQueriesExcludeDeletedRowsAndDdaySelectionDoesNotHideGeneralSchedules() {
-        // given
+
         Long selected = save(TODAY, TODAY, null, true);
         Long unselected = save(TODAY.plusDays(1), TODAY.plusDays(2), null, false);
         Long endedToday = save(TODAY, TODAY, LocalTime.of(9, 0), true);
@@ -48,7 +48,7 @@ class SchedulePersistenceTest {
         service.deleteSchedule(deleted);
         flushAndClear();
 
-        // when & then
+
         assertThat(service.getUpcomingSchedules()).extracting(ScheduleResponse::getId)
                 .containsExactlyInAnyOrder(selected, endedToday, unselected);
         assertThat(service.getDdaySchedules()).extracting(ScheduleResponse::getId).containsExactly(selected);
@@ -68,13 +68,13 @@ class SchedulePersistenceTest {
     @Test
     @DisplayName("선택 여부와 기간 수정은 같은 저장된 일정에 반영한다")
     void editingSelectionAndPeriodUpdatesTheSamePersistedSchedule() {
-        // given
+
         Long id = service.createSchedule(new ScheduleRequest(TITLE, TODAY, TODAY, null, null, true)).getId();
         flushAndClear();
         service.updateSchedule(id, new ScheduleRequest(TITLE, TODAY, TODAY, null, null, false));
         flushAndClear();
 
-        // when & then
+
         assertThat(service.getDdaySchedules()).isEmpty();
         assertThat(service.getUpcomingSchedules()).hasSize(1);
 

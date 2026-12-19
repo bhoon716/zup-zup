@@ -103,32 +103,33 @@ class CrawlerRunStateServiceTest {
     @Test
     @DisplayName("성공 시 singleton crawler_status의 마지막 성공 시각을 갱신한다")
     void markSuccess_UpdatesSingletonStatus() {
-        // given
+
         given(crawlerStatusRepository.findById(CrawlerStatus.SINGLETON_ID)).willReturn(Optional.empty());
 
-        // when
-        service.markSuccess();
 
-        // then
+        LocalDateTime completedAt = LocalDateTime.of(2026, 12, 19, 10, 0);
+        service.markSuccess(completedAt);
+
+
         ArgumentCaptor<CrawlerStatus> captor = ArgumentCaptor.forClass(CrawlerStatus.class);
         verify(crawlerStatusRepository).save(captor.capture());
         assertThat(captor.getValue().getId()).isEqualTo(CrawlerStatus.SINGLETON_ID);
         assertThat(captor.getValue().getLatestStatus()).isEqualTo(CrawlerRunStatus.SUCCESS);
-        assertThat(captor.getValue().getLastSuccessAt()).isNotNull();
+        assertThat(captor.getValue().getLastSuccessAt()).isEqualTo(completedAt);
     }
 
     @Test
     @DisplayName("실패 시 상태와 실행별 영구 실패 행에 비민감 요약을 함께 기록한다")
     void recordFailure_SavesStatusAndFailureRow() {
-        // given
+
         given(crawlerStatusRepository.findById(CrawlerStatus.SINGLETON_ID)).willReturn(Optional.empty());
         CustomException exception = new CustomException(
                 ErrorCode.CRAWLER_CONNECTION_ERROR, "외부 응답 원문 secret=do-not-store");
 
-        // when
+
         service.recordFailure(CrawlerFailureStage.FETCH_PARSE, exception);
 
-        // then
+
         ArgumentCaptor<CrawlerStatus> statusCaptor = ArgumentCaptor.forClass(CrawlerStatus.class);
         ArgumentCaptor<CrawlerRunFailure> failureCaptor = ArgumentCaptor.forClass(CrawlerRunFailure.class);
         verify(crawlerStatusRepository).save(statusCaptor.capture());
@@ -143,12 +144,12 @@ class CrawlerRunStateServiceTest {
     @Test
     @DisplayName("실패 상태 조회가 실패해도 원래 수집 오류의 Slack 알림을 시도한다")
     void recordFailure_AlertsWhenStatusReadFails() {
-        // given
+
         RuntimeException original = new IllegalStateException(ORIGINAL_MESSAGE);
         given(crawlerStatusRepository.findById(CrawlerStatus.SINGLETON_ID))
                 .willThrow(new IllegalStateException(DATABASE_FAILURE));
 
-        // when & then
+
         assertThatCode(() -> service.recordFailure(CrawlerFailureStage.PERSIST, original))
                 .doesNotThrowAnyException();
         verify(slackAlertService).alert(SlackAlertCategory.DB_PERSIST, UNEXPECTED_CODE, original);
@@ -157,13 +158,13 @@ class CrawlerRunStateServiceTest {
     @Test
     @DisplayName("영구 실패 행 저장이 실패해도 원래 수집 오류의 Slack 알림을 시도한다")
     void recordFailure_AlertsWhenFailureSaveFails() {
-        // given
+
         RuntimeException original = new IllegalStateException(ORIGINAL_MESSAGE);
         given(crawlerStatusRepository.findById(CrawlerStatus.SINGLETON_ID)).willReturn(Optional.empty());
         given(crawlerRunFailureRepository.save(any(CrawlerRunFailure.class)))
                 .willThrow(new IllegalStateException(DATABASE_FAILURE));
 
-        // when & then
+
         assertThatCode(() -> service.recordFailure(CrawlerFailureStage.PERSIST, original))
                 .doesNotThrowAnyException();
         verify(slackAlertService).alert(SlackAlertCategory.DB_PERSIST, UNEXPECTED_CODE, original);
@@ -172,12 +173,12 @@ class CrawlerRunStateServiceTest {
     @Test
     @DisplayName("실패 기록 트랜잭션을 시작하지 못해도 Slack 알림을 시도한다")
     void recordFailure_AlertsWhenTransactionBeginFails() {
-        // given
+
         RuntimeException original = new IllegalStateException(ORIGINAL_MESSAGE);
         given(transactionManager.getTransaction(any(TransactionDefinition.class)))
                 .willThrow(new CannotCreateTransactionException(DATABASE_FAILURE));
 
-        // when & then
+
         assertThatCode(() -> service.recordFailure(CrawlerFailureStage.PERSIST, original))
                 .doesNotThrowAnyException();
         verifyNoInteractions(crawlerStatusRepository, crawlerRunFailureRepository);
@@ -187,13 +188,13 @@ class CrawlerRunStateServiceTest {
     @Test
     @DisplayName("실패 기록 트랜잭션 커밋이 실패해도 Slack 알림을 시도한다")
     void recordFailure_AlertsWhenCommitFails() {
-        // given
+
         RuntimeException original = new IllegalStateException(ORIGINAL_MESSAGE);
         given(crawlerStatusRepository.findById(CrawlerStatus.SINGLETON_ID)).willReturn(Optional.empty());
         doThrow(new TransactionSystemException(DATABASE_FAILURE))
                 .when(transactionManager).commit(transactionStatus);
 
-        // when & then
+
         assertThatCode(() -> service.recordFailure(CrawlerFailureStage.PERSIST, original))
                 .doesNotThrowAnyException();
         verify(transactionManager).commit(transactionStatus);
@@ -203,13 +204,13 @@ class CrawlerRunStateServiceTest {
     @Test
     @DisplayName("Slack 알림 실패는 이미 커밋한 영구 실패 기록이나 원래 오류를 변경하지 않는다")
     void recordFailure_PersistsBeforeIsolatedAlertFailure() {
-        // given
+
         RuntimeException original = new IllegalStateException(ORIGINAL_MESSAGE);
         given(crawlerStatusRepository.findById(CrawlerStatus.SINGLETON_ID)).willReturn(Optional.empty());
         doThrow(new IllegalStateException("webhook unavailable")).when(slackAlertService)
                 .alert(SlackAlertCategory.DB_PERSIST, UNEXPECTED_CODE, original);
 
-        // when & then
+
         assertThatCode(() -> service.recordFailure(CrawlerFailureStage.PERSIST, original))
                 .doesNotThrowAnyException();
         var order = inOrder(crawlerRunFailureRepository, transactionManager, slackAlertService);
@@ -222,13 +223,13 @@ class CrawlerRunStateServiceTest {
     @Test
     @DisplayName("실패 상태 저장이 실패해도 Slack 알림을 시도하고 기록 트랜잭션을 롤백한다")
     void recordFailure_AlertsWhenStatusSaveFails() {
-        // given
+
         RuntimeException original = new IllegalStateException(ORIGINAL_MESSAGE);
         given(crawlerStatusRepository.findById(CrawlerStatus.SINGLETON_ID)).willReturn(Optional.empty());
         given(crawlerStatusRepository.save(any(CrawlerStatus.class)))
                 .willThrow(new IllegalStateException(DATABASE_FAILURE));
 
-        // when & then
+
         assertThatCode(() -> service.recordFailure(CrawlerFailureStage.PERSIST, original))
                 .doesNotThrowAnyException();
         verify(transactionManager).rollback(transactionStatus);
@@ -239,7 +240,7 @@ class CrawlerRunStateServiceTest {
     @Test
     @DisplayName("DB와 알림이 모두 실패해도 예외 원문 없이 각각 기록하고 호출자에게 전파하지 않는다")
     void recordFailure_IsolatesBothFailuresWithoutLoggingSecrets() throws Exception {
-        // given
+
         RuntimeException original = new IllegalStateException("original-password=hidden");
         given(crawlerStatusRepository.findById(CrawlerStatus.SINGLETON_ID))
                 .willThrow(new IllegalStateException("database-password=hidden"));
@@ -250,11 +251,11 @@ class CrawlerRunStateServiceTest {
         appender.start();
         logger.addAppender(appender);
         try {
-            // when
+
             assertThatCode(() -> service.recordFailure(CrawlerFailureStage.PERSIST, original))
                     .doesNotThrowAnyException();
 
-            // then
+
             assertThat(appender.list).hasSize(2).allSatisfy(event -> {
                 assertThat(event.getFormattedMessage()).contains("stage=PERSIST", ILLEGAL_STATE_TYPE)
                         .doesNotContain("hidden", "password", "token");
@@ -305,11 +306,11 @@ class CrawlerRunStateServiceTest {
     @Test
     @DisplayName("예상하지 못한 예외 메시지 원문도 실패 DB 기록에 저장하지 않는다")
     void unexpectedFailure_DoesNotPersistRawMessage() {
-        // given
+
         CrawlerFailureSummary summary = CrawlerFailureSummary.from(
                 CrawlerFailureStage.PERSIST, new IllegalStateException("password=secret"));
 
-        // when & then
+
         assertThat(summary.failureType()).isEqualTo(ILLEGAL_STATE_TYPE);
         assertThat(summary.failureMessage()).isEqualTo("강의 수집 중 예상하지 못한 오류가 발생했습니다.");
     }
@@ -317,12 +318,12 @@ class CrawlerRunStateServiceTest {
     @Test
     @DisplayName("실패 기록은 rollback된 크롤러 트랜잭션과 분리된 새 트랜잭션에서 저장한다")
     void recordFailure_RequiresNewTransaction() throws NoSuchMethodException {
-        // given
+
         Transactional transactional = CrawlerFailurePersistenceService.class
                 .getMethod("recordFailure", LocalDateTime.class, CrawlerFailureSummary.class)
                 .getAnnotation(Transactional.class);
 
-        // when & then
+
         assertThat(transactional).isNotNull();
         assertThat(transactional.propagation()).isEqualTo(Propagation.REQUIRES_NEW);
         assertThat(CrawlerRunStateService.class

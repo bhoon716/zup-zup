@@ -13,7 +13,7 @@ class SeatNotificationDeliveryTest {
     @Test
     @DisplayName("재전송은 원래 멱등 키를 유지하고 재시도 횟수를 초기화한다")
     void replayKeepsTheOriginalDeliveryIdempotencyKeyAndResetsTheRetryBudget() {
-        // when
+
         SeatNotificationDelivery delivery = SeatNotificationDelivery.builder()
                 .outbox(SeatNotificationOutbox.builder()
                         .courseKey("course-key")
@@ -31,7 +31,7 @@ class SeatNotificationDeliveryTest {
         delivery.markFailure("N001", 1, now, now.plusSeconds(1));
         delivery.replay(now.plusMinutes(2));
 
-        // then
+
         assertThat(originalKey).isNotBlank();
         assertThat(delivery.getIdempotencyKey()).isEqualTo(originalKey);
         assertThat(delivery.getStatus()).isEqualTo(SeatNotificationDeliveryStatus.PENDING);

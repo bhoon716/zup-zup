@@ -89,7 +89,6 @@ def _publish_metrics(target, task, success, running, started, completed, last_su
             handle.write("\n".join(lines) + "\n")
             handle.flush()
             os.fsync(handle.fileno())
-            # Numeric, fixed-cardinality telemetry only; never credentials or paths.
             os.fchmod(handle.fileno(), 0o644)
         os.replace(temporary, target)
     finally:
@@ -107,7 +106,6 @@ def _check_storage(options):
 
 
 def _child_environment(options):
-    # Do not forward unrelated runtime secrets or Docker remote-host overrides.
     return {"PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
             "LANG": "C.UTF-8", "RELEASE_ROOT": options.release_path}
 
@@ -119,8 +117,6 @@ class _ExportIdentityUnavailable(Exception):
 def _export_identity():
     if os.geteuid() != 0:
         return {}
-    # The production SSH/deploy contract uses the existing ubuntu account.
-    # Never silently create root-private archives that its rsync cannot read.
     name = os.environ.get("HOST_EXPORT_USER")
     if name != "ubuntu":
         raise _ExportIdentityUnavailable()
@@ -165,7 +161,6 @@ def _execute_job(options, events):
         if not password:
             return "credential_missing"
         environment["DB_ROOT_PASSWORD"] = password
-        # Exporter owns validation of this explicit no-uploads option.
         if "BACKUP_INCLUDE_UPLOADS" in os.environ:
             environment["BACKUP_INCLUDE_UPLOADS"] = os.environ["BACKUP_INCLUDE_UPLOADS"]
         if "UPLOADS_VOL_PATH" in os.environ:

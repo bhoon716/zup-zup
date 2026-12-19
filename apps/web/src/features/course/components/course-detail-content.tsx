@@ -237,7 +237,7 @@ function CourseSeatStatus({ course }: { course: NormalizedCourse }) {
             {course.lastCrawledAt && (
               <p className="-mt-3 flex items-center justify-center gap-1 text-xs font-medium text-gray-500 dark:text-gray-400">
                 <Clock3 className="size-3 shrink-0" aria-hidden="true" />
-                {formatRelativeTime(course.lastCrawledAt)} 업데이트
+                학기 수집 기준: {formatRelativeTime(course.lastCrawledAt)}
               </p>
             )}
           </>

@@ -49,7 +49,7 @@ class GlobalExceptionHandlerInputTest {
             "/input/query", "/input/constrained?count=0"})
     @DisplayName("경로와 쿼리 입력 오류는 추적 가능한 400이며 서버 장애 알림을 보내지 않는다")
     void invalidRequestParametersReturnBadRequestWithoutAlert(String path) throws Exception {
-        // when & then
+
         mvc.perform(get(path))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(ErrorCode.INVALID_INPUT.getCode()))
@@ -61,7 +61,7 @@ class GlobalExceptionHandlerInputTest {
     @Test
     @DisplayName("필수 멀티파트 누락은 서버 장애 알림 없이 400을 반환한다")
     void missingPartReturnsBadRequestWithoutAlert() throws Exception {
-        // when & then
+
         mvc.perform(multipart("/input/part"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(ErrorCode.INVALID_INPUT.getCode()));
@@ -72,7 +72,7 @@ class GlobalExceptionHandlerInputTest {
     @ValueSource(strings = {"/input/bug", "/input/invalid-return"})
     @DisplayName("구현 오류와 반환값 검증 실패는 500과 서버 장애 알림을 유지한다")
     void actualServerFailuresStillAlert(String path) throws Exception {
-        // when & then
+
         mvc.perform(get(path))
                 .andExpect(status().isInternalServerError())
                 .andExpect(jsonPath("$.code").value(ErrorCode.INTERNAL_ERROR.getCode()));

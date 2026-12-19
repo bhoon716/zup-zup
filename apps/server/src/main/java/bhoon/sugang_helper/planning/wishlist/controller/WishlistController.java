@@ -6,9 +6,11 @@ import bhoon.sugang_helper.planning.wishlist.service.WishlistService;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -23,6 +25,17 @@ public class WishlistController {
     public ResponseEntity<WishlistToggleResponse> toggleWishlist(@PathVariable String courseKey) {
         WishlistToggleResponse response = wishlistService.toggleWishlist(courseKey);
         return ResponseEntity.ok(response);
+    }
+
+    @PutMapping("/{courseKey}")
+    public ResponseEntity<WishlistResponse> addWishlist(@PathVariable String courseKey) {
+        return ResponseEntity.ok(wishlistService.addWishlist(courseKey));
+    }
+
+    @DeleteMapping("/{courseKey}")
+    public ResponseEntity<Void> removeWishlist(@PathVariable String courseKey) {
+        wishlistService.removeWishlist(courseKey);
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping

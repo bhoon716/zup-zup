@@ -18,11 +18,11 @@ public class CrawlManualTriggerTest {
     @Test
     @DisplayName("수동 강의 수집을 실행한다")
     void triggerCrawl() {
-        // given
+
         System.out.println("Starting manual crawl trigger...");
         courseCrawlerService.crawlAndSaveCourses();
 
-        // when
+
         System.out.println("Manual crawl trigger completed.");
     }
 }

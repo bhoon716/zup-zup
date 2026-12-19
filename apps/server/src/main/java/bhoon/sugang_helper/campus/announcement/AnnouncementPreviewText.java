@@ -19,7 +19,11 @@ public final class AnnouncementPreviewText {
         if (plainText.length() <= PREVIEW_LENGTH) {
             return plainText;
         }
-        return plainText.substring(0, PREVIEW_LENGTH) + "...";
+        int end = PREVIEW_LENGTH;
+        if (Character.isSurrogatePair(plainText.charAt(end - 1), plainText.charAt(end))) {
+            end--;
+        }
+        return plainText.substring(0, end) + "...";
     }
 
     private static String stripMarkdownSyntax(String value) {

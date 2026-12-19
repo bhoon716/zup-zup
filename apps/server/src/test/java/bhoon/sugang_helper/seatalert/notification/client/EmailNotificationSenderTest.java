@@ -49,17 +49,17 @@ class EmailNotificationSenderTest {
     @Test
     @DisplayName("이메일 발송 성공")
     void send_success() {
-        // given
+
         String to = "recipient@example.com";
         String title = "제목";
         String content = "내용";
         given(mailSender.createMimeMessage()).willReturn(mock(MimeMessage.class));
         given(templateService.loadTemplate(eq("notification"), anyMap())).willReturn("<html>HTML Content</html>");
 
-        // when
+
         emailNotificationSender.send(NotificationTarget.of(to), title, content);
 
-        // then
+
         verify(mailSender, times(1)).send(any(MimeMessage.class));
         verify(templateService, times(1)).loadTemplate(eq("notification"), anyMap());
     }
@@ -67,7 +67,7 @@ class EmailNotificationSenderTest {
     @Test
     @DisplayName("이메일 채널 지원 여부 확인")
     void supports_email_channel() {
-        // when & then
+
         assertThat(emailNotificationSender.supports(NotificationChannel.EMAIL)).isTrue();
         assertThat(emailNotificationSender.supports(NotificationChannel.WEB)).isFalse();
     }
@@ -75,7 +75,7 @@ class EmailNotificationSenderTest {
     @Test
     @DisplayName("이메일 발송 실패 로그와 예외에 수신자 원문을 남기지 않는다")
     void send_failureDoesNotLogOrExposeRecipient() {
-        // given
+
         String recipient = "recipient@example.com";
         given(mailSender.createMimeMessage()).willReturn(mock(MimeMessage.class));
         given(templateService.loadTemplate(eq("notification"), anyMap())).willReturn("<html>HTML Content</html>");
@@ -88,7 +88,7 @@ class EmailNotificationSenderTest {
         appender.start();
         logger.addAppender(appender);
 
-        // when & then
+
         try {
             assertThatThrownBy(() -> emailNotificationSender.send(NotificationTarget.of(recipient), "제목", "내용"))
                     .hasMessageNotContaining(recipient);

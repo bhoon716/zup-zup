@@ -48,16 +48,16 @@ class AnnouncementPersistenceTest {
     @Test
     @DisplayName("기본 공개 공지는 알림을 보내지 않고 이후 알림을 선택해도 발송하지 않는다")
     void publicCreationWithoutOptInCannotSendLater() throws JsonProcessingException {
-        // given
+
         AnnouncementDetailResponse created = service.createAnnouncement(request(BASE_FIELDS));
         flushAndClear();
 
-        // when
+
         AnnouncementDetailResponse edited = service.updateAnnouncement(created.getId(),
                 request(BASE_FIELDS + ", \"notify\": true"));
         flushAndClear();
 
-        // then
+
         assertThat(created.getFirstPublishedAt()).isNotNull();
         assertThat(edited.getFirstPublishedAt()).isEqualTo(service.getPublicAnnouncement(created.getId())
                 .getFirstPublishedAt());
@@ -67,14 +67,14 @@ class AnnouncementPersistenceTest {
     @Test
     @DisplayName("공지 알림은 처음 공개할 때 한 번 발행하며 비공개·삭제·복구는 접근 가능 여부만 바꾼다")
     void announcementPublishesOnceAcrossVisibilityChanges() throws JsonProcessingException {
-        // given
+
         AnnouncementRequest privateRequest = request(BASE_FIELDS + ", \"published\": false, \"notify\": true");
         AnnouncementRequest publicRequest = request(BASE_FIELDS + ", \"published\": true, \"notify\": true");
         AnnouncementDetailResponse draft = service.createAnnouncement(privateRequest);
         Long id = draft.getId();
         flushAndClear();
 
-        // when
+
         AnnouncementDetailResponse published = service.updateAnnouncement(id, publicRequest);
         flushAndClear();
         service.updateAnnouncement(id, privateRequest);
@@ -84,7 +84,7 @@ class AnnouncementPersistenceTest {
         service.deleteAnnouncement(id);
         flushAndClear();
 
-        // then
+
         assertThat(draft.getFirstPublishedAt()).isNull();
         assertThat(published.getFirstPublishedAt()).isNotNull();
         assertThat(service.getAdminAnnouncements()).singleElement().satisfies(deleted -> {

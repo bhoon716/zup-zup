@@ -14,13 +14,13 @@ class AdminNotificationDeliveryResponseTest {
     @Test
     @DisplayName("알려진 알림 오류 코드는 읽기 쉬운 메시지로 변환한다")
     void mapsKnownNotificationErrorCodeToItsHumanReadableMessage() {
-        // given
+
         SeatNotificationDelivery delivery = deliveryWithFailure("N012");
 
-        // when
+
         AdminNotificationDeliveryResponse response = AdminNotificationDeliveryResponse.from(delivery);
 
-        // then
+
         assertThat(response.lastError()).isEqualTo("N012");
         assertThat(response.lastErrorReason()).isEqualTo("유효하지 않은 Web Push 구독 정보입니다. (재구독 필요)");
     }
@@ -28,13 +28,13 @@ class AdminNotificationDeliveryResponseTest {
     @Test
     @DisplayName("정의된 일반 오류 코드도 읽기 쉬운 메시지로 변환한다")
     void mapsDefinedNonNotificationErrorCodeToItsHumanReadableMessage() {
-        // given
+
         SeatNotificationDelivery delivery = deliveryWithFailure("G002");
 
-        // when
+
         AdminNotificationDeliveryResponse response = AdminNotificationDeliveryResponse.from(delivery);
 
-        // then
+
         assertThat(response.lastError()).isEqualTo("G002");
         assertThat(response.lastErrorReason()).isEqualTo("잘못된 입력값입니다.");
     }
@@ -42,13 +42,13 @@ class AdminNotificationDeliveryResponseTest {
     @Test
     @DisplayName("정의되지 않은 알림 오류 코드에는 안전한 기본 메시지를 사용한다")
     void usesSafeFallbackForAnUndefinedNotificationErrorCode() {
-        // given
+
         SeatNotificationDelivery delivery = deliveryWithFailure("N999");
 
-        // when
+
         AdminNotificationDeliveryResponse response = AdminNotificationDeliveryResponse.from(delivery);
 
-        // then
+
         assertThat(response.lastError()).isEqualTo("N999");
         assertThat(response.lastErrorReason()).isEqualTo("기타 수신 실패");
     }
@@ -56,7 +56,7 @@ class AdminNotificationDeliveryResponseTest {
     @Test
     @DisplayName("발송 실패가 없으면 실패 사유를 비워 둔다")
     void leavesFailureReasonEmptyWhenDeliveryHasNoFailure() {
-        // when
+
         AdminNotificationDeliveryResponse response = AdminNotificationDeliveryResponse.from(
                 SeatNotificationDelivery.builder()
                         .outbox(outbox())
@@ -64,7 +64,7 @@ class AdminNotificationDeliveryResponseTest {
                         .channel(NotificationChannel.EMAIL)
                         .build());
 
-        // then
+
         assertThat(response.lastErrorReason()).isNull();
     }
 

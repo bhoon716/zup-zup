@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Important audit facts only, never reply bodies, arbitrary JSON or diagnostic logs.
 set -euo pipefail
 umask 077
 : "${DB_ROOT_PASSWORD:?DB_ROOT_PASSWORD must be supplied by the existing backup environment}"
@@ -25,6 +24,5 @@ printf 'schema=admin-audit-core-v1\ncreated_at_utc=%s\nrows=%s\nsource_table=adm
   "$(date -u +'%Y-%m-%dT%H:%M:%SZ')" "$rows" > "${staging}/${file}.manifest"
 (cd "$staging" && shasum -a 256 "$file" > "${file}.sha256"
   shasum -a 256 "${file}.manifest" > "${file}.manifest.sha256")
-# Publish the complete set at once; failed exports remain invisible to sync.
 mv "$staging" "${archive_root}/${name}"
 log_archive_completed "$rows"

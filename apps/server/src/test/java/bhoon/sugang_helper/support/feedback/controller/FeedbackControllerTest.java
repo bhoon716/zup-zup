@@ -45,12 +45,12 @@ class FeedbackControllerTest {
     @Test
     @DisplayName("내 문의의 두 번째 페이지는 최신순으로 10건씩 조회한다")
     void myFeedbacksUseFixedPageSizeAndStableDefaultOrder() throws Exception {
-        // given
+
         PageRequest expectedPage = PageRequest.of(1, 10, Sort.by(Sort.Direction.DESC, "createdAt", "id"));
         when(feedbackService.getMyFeedbacksForCurrentUser(expectedPage))
                 .thenReturn(new PageImpl<>(List.of(), expectedPage, 23));
 
-        // when & then
+
         mockMvc.perform(get("/api/v1/feedbacks/me").param("page", "1").param("size", "30"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.number").value(1))
@@ -62,12 +62,12 @@ class FeedbackControllerTest {
     @Test
     @DisplayName("잘못된 피드백 JSON은 잘못된 요청으로 응답한다")
     void malformedFeedbackJsonReturnsBadRequest() throws Exception {
-        // given
+
         MockMultipartFile feedback = new MockMultipartFile(
                 "feedback", "feedback.json", MediaType.APPLICATION_JSON_VALUE,
                 "{\"type\":\"BUG\"".getBytes(StandardCharsets.UTF_8));
 
-        // when & then
+
         mockMvc.perform(multipart("/api/v1/feedbacks").file(feedback))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("G002"));

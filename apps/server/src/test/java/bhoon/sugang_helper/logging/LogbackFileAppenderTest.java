@@ -31,7 +31,7 @@ class LogbackFileAppenderTest {
     @Test
     @DisplayName("콘솔과 파일에 추적 필드와 안전한 예외를 한 행 JSON으로 기록한다")
     void writesSearchableJsonLinesToConsoleAndConfiguredFile() throws Exception {
-        // given
+
         Path logFile = tempDir.resolve("application.log");
         ByteArrayOutputStream console = new ByteArrayOutputStream();
         PrintStream originalOut = System.out;
@@ -55,14 +55,14 @@ class LogbackFileAppenderTest {
             configurator.doConfigure(resource);
             Logger logger = context.getLogger("json-output-test");
 
-            // when
+
             logger.atError().addKeyValue("event", "json_output_test").addKeyValue("errorCode", "G001")
                     .addKeyValue("exceptionType", failure.getClass().getSimpleName())
                     .setCause(SensitiveDataRedactor.safeStackTrace(failure)).log(message);
             logger.info("다음 이벤트");
             context.stop();
 
-            // then
+
             List<String> lines = Files.readAllLines(logFile, StandardCharsets.UTF_8);
             assertThat(lines).hasSize(2);
             assertThat(console.toString(StandardCharsets.UTF_8).lines().toList()).isEqualTo(lines);

@@ -7,11 +7,9 @@ Requires=docker.service
 Type=oneshot
 User=root
 Group=root
-# Reuse the existing runtime credential source. Do not copy credentials to a new file.
 EnvironmentFile=/home/ubuntu/jbnu-sugang-helper/.env
 Environment=RELEASE_ROOT=/home/ubuntu/jbnu-sugang-helper
 Environment=DOCKER_DATA_PATH=/var/lib/docker
-# Keep archive ownership aligned with the existing off-host rsync account.
 Environment=HOST_EXPORT_USER=ubuntu
 EnvironmentFile=-/etc/sugang-helper/host-jobs.env
 ExecStart=/usr/bin/python3 ${RELEASE_ROOT}/scripts/run-host-job.py backup

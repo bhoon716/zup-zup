@@ -277,7 +277,7 @@ export default function AdminFeedbackPage() {
           </DialogHeader>
           {attachmentPreview && (
             <div className="space-y-4">
-              {/* eslint-disable-next-line @next/next/no-img-element -- authenticated Blob URLs are not available to Next Image. */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={attachmentPreview.objectUrl}
                 alt={`첨부파일 ${attachmentPreview.label} 미리보기`}

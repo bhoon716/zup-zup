@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# CI-only integration contract. Uses synthetic numbers, no host or Docker socket mount.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 tmp="$(mktemp -d)"
@@ -29,7 +28,6 @@ sugang_host_job_last_success_timestamp_seconds{task="storage"} 123
 sugang_host_storage_healthy{role="release"} 1
 sugang_host_storage_healthy{role="docker_data"} 1
 EOF
-# host port is ephemeral and localhost-only; no production services are touched.
 docker run --detach --name "$name" \
   --read-only --cap-drop ALL --security-opt no-new-privileges \
   --tmpfs /tmp --user "0:0" \

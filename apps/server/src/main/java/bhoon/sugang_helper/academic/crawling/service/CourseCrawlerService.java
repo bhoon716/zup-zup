@@ -70,7 +70,7 @@ public class CourseCrawlerService {
 
         incrementCounter(METRIC_STATUS_STARTED);
         try {
-            executeCrawl(year, semester);
+            executeCrawl(year.trim(), semester.trim());
             incrementCounter(METRIC_STATUS_SUCCEEDED);
             return true;
         } catch (RuntimeException exception) {
@@ -138,7 +138,7 @@ public class CourseCrawlerService {
             List<ParsedCourse> parsedCourses = courseCrawlFetcher.fetch(year, semester);
             logFetchCompleted(runId, year, semester, stage, parsedCourses.size(), startedAt);
             stage = CrawlerFailureStage.PERSIST;
-            courseCrawlCompletionService.complete(parsedCourses);
+            courseCrawlCompletionService.complete(year, semester, parsedCourses);
             logCrawlSucceeded(runId, year, semester, stage, parsedCourses.size(), startedAt);
         } catch (RuntimeException exception) {
             CrawlerFailureSummary summary = CrawlerFailureSummary.from(stage, exception);

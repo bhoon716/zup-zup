@@ -89,6 +89,27 @@ describe("Providers", () => {
     getAppQueryClient().clear();
   });
 
+  it.each([
+    [409, "C006", false],
+    [409, "G001", true],
+    [500, "C006", true],
+  ])("수집 충돌 409/C006만 변경 요청 오류 보고에서 제외한다 (%s/%s)", async (status, code, shouldReport) => {
+    const queryClient = getAppQueryClient();
+    const error = { isAxiosError: true, response: { status, data: { code } } };
+    const mutation = queryClient.getMutationCache().build(queryClient, {
+      mutationFn: () => Promise.reject(error),
+    });
+
+    await expect(mutation.execute(undefined)).rejects.toBe(error);
+
+    if (shouldReport) {
+      expect(mockReportClientError).toHaveBeenCalledOnce();
+      expect(mockReportClientError).toHaveBeenCalledWith(error, { source: "react-query", operation: "mutation" });
+    } else {
+      expect(mockReportClientError).not.toHaveBeenCalled();
+    }
+  });
+
   it("앱 시작 시 auth 실패 핸들러를 등록한다", async () => {
     mockedUsePathname.mockReturnValue("/search");
 

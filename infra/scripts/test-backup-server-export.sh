@@ -34,11 +34,9 @@ assert_no_bundle() {
   test "$(find "$RELEASE_ROOT/backups/export" -type f 2>/dev/null | wc -l | tr -d ' ')" = 0
   test "$(find "$RELEASE_ROOT/backups/export" -name '.pending.*' | wc -l | tr -d ' ')" = 0
 }
-# Given/when/then: failed export must not expose a partial final file.
 export RELEASE_ROOT="$tmp/failure"
 if DUMP_FAIL=1 run_export; then echo 'dump failure must fail exporter' >&2; exit 1; fi
 assert_no_bundle
-# A complete bundle is published once all required files and checksums are available.
 export RELEASE_ROOT="$tmp/success"
 run_export
 python3 - "$tmp/out" <<'PYLOG'
@@ -52,7 +50,6 @@ test -n "$manifest"
 grep -qx 'schema=full-backup-v1' "$manifest"
 grep -qx 'uploads=included' "$manifest"
 bundle="$(dirname "$manifest")"
-# The exporter follows the runner's effective identity; private outputs stay usable by that owner.
 python3 - "$RELEASE_ROOT/backups/export" "$RELEASE_ROOT/backups/audit" <<'PYOWNER'
 import os, pathlib, stat, sys
 for directory in sys.argv[1:]:
@@ -70,23 +67,19 @@ tar -tzf "$bundle/"*.tar.gz | grep -q fixture.txt
 grep 'mysqldump' "$DOCKER_CALLS" | grep -q -- '-e MYSQL_PWD='
 ! grep 'mysqldump' "$DOCKER_CALLS" | grep -q -- '-pfixture'
 ! grep -q fixture-only-password "$tmp/out"
-# Default reads only the app mount via Docker, not root-only host Docker storage.
 grep -q 'exec sugang-helper-app tar -czf - -C /app/data/uploads .' "$DOCKER_CALLS"
 export RELEASE_ROOT="$tmp/app-uploads-failure"
 if UPLOADS_FAIL=1 run_export; then echo 'unreadable or stopped app must fail full backup' >&2; exit 1; fi
 assert_no_bundle
-# Explicit host source remains available to operators with a readable authorized path.
 export RELEASE_ROOT="$tmp/explicit-host-source"
 UPLOADS_VOL_PATH="$tmp/uploads" run_export
 test -n "$(find "$RELEASE_ROOT/backups/export" -name backup.manifest)"
-# Missing required uploads and audit failures must not publish a DB-only success.
 export RELEASE_ROOT="$tmp/no-uploads"
 if UPLOADS_VOL_PATH="$tmp/absent" run_export; then echo 'missing uploads must fail' >&2; exit 1; fi
 assert_no_bundle
 export RELEASE_ROOT="$tmp/audit-failure"
 if AUDIT_FAIL=1 run_export; then echo 'audit failure must fail' >&2; exit 1; fi
 assert_no_bundle
-# An explicit DB-only request is recorded; default full mode never silently degrades.
 export RELEASE_ROOT="$tmp/db-only"
 BACKUP_INCLUDE_UPLOADS=0 UPLOADS_VOL_PATH="$tmp/absent" run_export
 manifest="$(find "$RELEASE_ROOT/backups/export" -name backup.manifest)"

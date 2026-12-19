@@ -55,7 +55,7 @@ class SubscriptionServiceQueryCountTest {
     @Test
     @DisplayName("내 구독 조회의 쿼리 수는 구독 개수와 무관하게 일정하다")
     void mySubscriptionsUsesAConstantNumberOfQueriesRegardlessOfSubscriptionCount() {
-        // given
+
         User user = userRepository.save(User.builder()
                 .name("Tester")
                 .email("test@example.com")
@@ -78,7 +78,7 @@ class SubscriptionServiceQueryCountTest {
                 subscriptionEndRepository);
         ReflectionTestUtils.setField(service, "maxLimit", 3);
 
-        // when & then
+
         try (var securityUtil = mockStatic(SecurityUtil.class)) {
             securityUtil.when(SecurityUtil::getCurrentUserEmail).thenReturn("test@example.com");
 

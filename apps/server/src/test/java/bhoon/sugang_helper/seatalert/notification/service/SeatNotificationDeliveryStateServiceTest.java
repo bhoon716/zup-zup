@@ -54,7 +54,7 @@ class SeatNotificationDeliveryStateServiceTest {
     @Test
     @DisplayName("오래된 작업자는 다시 선점된 발송을 성공으로 정산할 수 없다")
     void staleWorkerCannotMarkAReclaimedDeliveryAsSent() {
-        // given
+
         SeatNotificationOutbox outbox = outboxRepository.saveAndFlush(SeatNotificationOutbox.builder()
                 .courseKey("course-key")
                 .courseName("Course")
@@ -72,11 +72,11 @@ class SeatNotificationDeliveryStateServiceTest {
         String secondClaimToken = delivery.claim(now.plusMinutes(1));
         delivery = deliveryRepository.saveAndFlush(delivery);
 
-        // when
+
         boolean settled = deliveryStateService.settleAttempt(new SeatNotificationDeliveryClaim(
                 delivery.getId(), firstClaimToken), 1L, SeatDeliveryAttempt.skipped(false), null, 1).settled();
 
-        // then
+
         assertThat(settled).isFalse();
         assertThat(deliveryRepository.findById(delivery.getId())).get()
                 .satisfies(current -> {
@@ -88,7 +88,7 @@ class SeatNotificationDeliveryStateServiceTest {
     @Test
     @DisplayName("마지막 발송들이 동시에 끝나도 Outbox를 완료로 정산한다")
     void concurrentLastDeliveriesReconcileOutboxToCompleted() throws Exception {
-        // given
+
         SeatNotificationOutbox outbox = outboxRepository.saveAndFlush(SeatNotificationOutbox.builder()
                 .courseKey("course-key")
                 .courseName("Course")
@@ -117,7 +117,7 @@ class SeatNotificationDeliveryStateServiceTest {
 
         ExecutorService executor = Executors.newFixedThreadPool(2);
 
-        // when & then
+
         try {
             Future<Boolean> first = executor.submit(() -> settle(firstDelivery));
             Future<Boolean> second = executor.submit(() -> settle(secondDelivery));

@@ -148,7 +148,7 @@ class FlywayMigrationValidationTest {
     @Test
     @DisplayName("새 MySQL 스키마에 마이그레이션과 수집 기본 설정을 적용한다")
     void freshMySqlSchemaMigratesAndSeedsCrawlerSettings() {
-        // when & then
+
         try (MySQLContainer<?> mysql = new MySQLContainer<>(MYSQL_IMAGE)
                 .withDatabaseName(DATABASE_NAME)
                 .withUsername(DATABASE_USER)
@@ -168,6 +168,15 @@ class FlywayMigrationValidationTest {
             assertThat(tableCount(jdbcTemplate, COURSES_TABLE_NAME)).isEqualTo(1);
             assertThat(tableCount(jdbcTemplate, "crawler_settings")).isEqualTo(1);
             assertThat(tableCount(jdbcTemplate, "crawler_status")).isEqualTo(1);
+            assertThat(tableCount(jdbcTemplate, "crawler_term_successes")).isEqualTo(1);
+            assertThat(jdbcTemplate.queryForObject(
+                    "SELECT COUNT(*) FROM crawler_status WHERE last_success_at = '2026-11-11 09:00:00'",
+                    Integer.class)).isEqualTo(1);
+            assertThat(jdbcTemplate.queryForObject(
+                    "SELECT COUNT(*) FROM crawler_term_successes", Integer.class)).isZero();
+            assertThat(jdbcTemplate.queryForObject(
+                    "SELECT COUNT(*) FROM courses WHERE course_key IN ('legacy-term-first', 'legacy-term-second')",
+                    Integer.class)).isEqualTo(2);
             assertThat(tableCount(jdbcTemplate, "crawler_run_failures")).isEqualTo(1);
             assertThat(columnNullable(jdbcTemplate, USERS_TABLE_NAME, "oauth_issuer")).isEqualTo("YES");
             assertThat(columnNullable(jdbcTemplate, USERS_TABLE_NAME, "oauth_subject")).isEqualTo("YES");
@@ -255,7 +264,7 @@ class FlywayMigrationValidationTest {
     @Test
     @DisplayName("기존 스키마 이력을 검증한 뒤 새 마이그레이션을 적용한다")
     void existingSchemaHistoryValidatesBeforeApplyingNewMigrations() {
-        // when & then
+
         try (MySQLContainer<?> mysql = new MySQLContainer<>(MYSQL_IMAGE)
                 .withDatabaseName(DATABASE_NAME)
                 .withUsername(DATABASE_USER)
@@ -449,6 +458,18 @@ class FlywayMigrationValidationTest {
                 VALUES (1001, 1002, 'legacy-course', '이전 여석 강의', 2,
                     '2026-11-11 10:00:00', '2026-11-11 11:00:00', '2026-11-11 12:00:00')
                 """);
+
+        assertThat(jdbc.update("""
+                INSERT INTO courses (course_key, subject_code, class_number, name, academic_year, semester,
+                                     capacity, current)
+                VALUES ('legacy-term-first', 'LEGACY1', '01', '이전 1학기 강의', '2026', 'U211600010', 50, 12),
+                       ('legacy-term-second', 'LEGACY2', '01', '이전 2학기 강의', '2026', 'U211600020', 50, 21)
+                """)).isEqualTo(2);
+
+        assertThat(jdbc.update("""
+                INSERT INTO crawler_status (id, latest_status, last_success_at, updated_at)
+                VALUES (1, 'SUCCESS', '2026-11-11 09:00:00', '2026-11-11 09:00:00')
+                """)).isEqualTo(1);
 
         Flyway flyway = Flyway.configure().dataSource(mysql.getJdbcUrl(), mysql.getUsername(), mysql.getPassword())
                 .locations(MIGRATION_LOCATION).load();

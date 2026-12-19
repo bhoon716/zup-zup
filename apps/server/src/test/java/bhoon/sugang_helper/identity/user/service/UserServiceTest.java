@@ -2,10 +2,11 @@ package bhoon.sugang_helper.identity.user.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import bhoon.sugang_helper.common.api.error.CustomException;
@@ -35,6 +36,8 @@ import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @ExtendWith(MockitoExtension.class)
 class UserServiceTest {
@@ -79,7 +82,7 @@ class UserServiceTest {
     @Test
     @DisplayName("회원 탈퇴 시 식별자는 익명화하고 비식별 이력은 보존한다")
     void withdraw_softDeletesAndAnonymizesAccount() {
-        // given
+
         User user = User.builder()
                 .id(1L)
                 .email(TEST_EMAIL)
@@ -94,28 +97,38 @@ class UserServiceTest {
         securityUtil.when(SecurityUtil::getCurrentUserEmail).thenReturn(TEST_EMAIL);
         when(userRepository.findByEmail(TEST_EMAIL)).thenReturn(Optional.of(user));
 
-        // when
-        userService.withdraw();
 
-        // then
+        TransactionSynchronizationManager.initSynchronization();
+        try {
+            userService.withdraw();
+            verifyNoInteractions(sessionInvalidator, emailVerificationService);
+            assertThat(TransactionSynchronizationManager.getSynchronizations()).singleElement()
+                    .satisfies(TransactionSynchronization::afterCommit);
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
+
+
         assertThat(user.isDeleted()).isTrue();
         assertThat(user.getEmail()).isEqualTo("deleted-1@deleted.invalid");
         assertThat(user.getName()).isEqualTo("탈퇴한 사용자");
         assertThat(user.getNotificationEmail()).isNull();
         assertThat(user.getDiscordId()).isNull();
         assertThat(user.hasEnabledNotificationChannels()).isFalse();
-        verify(sessionInvalidator).invalidateAll(1L, TEST_EMAIL);
-        verify(emailVerificationService).clearVerificationState(1L, TEST_EMAIL, NOTIFY_EMAIL);
-        verify(userRepository).saveAndFlush(user);
-        verify(eventPublisher).publishEvent(new UserWithdrawnEvent(1L));
-        verify(userDeviceRepository, times(1)).deleteAllByUserId(1L);
+        var withdrawalOrder = inOrder(userRepository, eventPublisher, userDeviceRepository, sessionInvalidator,
+                emailVerificationService);
+        withdrawalOrder.verify(userRepository).saveAndFlush(user);
+        withdrawalOrder.verify(eventPublisher).publishEvent(new UserWithdrawnEvent(1L));
+        withdrawalOrder.verify(userDeviceRepository).deleteAllByUserId(1L);
+        withdrawalOrder.verify(sessionInvalidator).invalidateAll(1L, TEST_EMAIL);
+        withdrawalOrder.verify(emailVerificationService).clearUserVerificationState(1L, TEST_EMAIL, NOTIFY_EMAIL);
         verify(userRepository, never()).delete(user);
     }
 
     @Test
     @DisplayName("동시 수정 충돌이면 외부 인증 폐기 전에 탈퇴를 중단한다")
     void withdraw_optimisticLockConflictStopsBeforeExternalRevocation() {
-        // given
+
         User user = User.builder()
                 .id(1L)
                 .email(TEST_EMAIL)
@@ -127,21 +140,17 @@ class UserServiceTest {
         when(userRepository.saveAndFlush(user))
                 .thenThrow(new ObjectOptimisticLockingFailureException(User.class, 1L));
 
-        // when & then
+
         assertThatThrownBy(userService::withdraw)
                 .isInstanceOf(ObjectOptimisticLockingFailureException.class);
 
-        verify(sessionInvalidator, never()).invalidateAll(1L, TEST_EMAIL);
-        verify(emailVerificationService, never()).clearVerificationState(
-                ArgumentMatchers.anyLong(), ArgumentMatchers.anyString(),
-                ArgumentMatchers.anyString());
-        verify(userDeviceRepository, never()).deleteAllByUserId(1L);
+        verifyNoInteractions(sessionInvalidator, emailVerificationService, eventPublisher, userDeviceRepository);
     }
 
     @Test
     @DisplayName("내 프로필 정보를 조회한다")
     void getMyProfile() {
-        // given
+
         User user = User.builder()
                 .id(1L)
                 .email(TEST_EMAIL)
@@ -152,10 +161,10 @@ class UserServiceTest {
         securityUtil.when(SecurityUtil::getCurrentUserEmail).thenReturn(TEST_EMAIL);
         when(userRepository.findByEmail(TEST_EMAIL)).thenReturn(Optional.of(user));
 
-        // when
+
         UserProfileResult result = userService.getMyProfile();
 
-        // then
+
         assertThat(result.email()).isEqualTo(TEST_EMAIL);
         assertThat(result.name()).isEqualTo("Test User");
     }
@@ -163,11 +172,11 @@ class UserServiceTest {
     @Test
     @DisplayName("사용자 정보를 찾을 수 없으면 예외를 발생시킨다")
     void getMyProfile_UserNotFound_ThrowsException() {
-        // given
+
         securityUtil.when(SecurityUtil::getCurrentUserEmail).thenReturn(TEST_EMAIL);
         when(userRepository.findByEmail(TEST_EMAIL)).thenReturn(Optional.empty());
 
-        // when & then
+
         assertThatThrownBy(() -> userService.getMyProfile())
                 .isInstanceOf(CustomException.class)
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.USER_UNAUTHORIZED);
@@ -176,7 +185,7 @@ class UserServiceTest {
     @Test
     @DisplayName("사용자 설정을 정상적으로 업데이트한다 (디스코드 포함)")
     void updateSettings() {
-        // given
+
         User user = User.builder()
                 .id(1L)
                 .email(TEST_EMAIL)
@@ -191,10 +200,10 @@ class UserServiceTest {
         when(userRepository.findByEmail(TEST_EMAIL)).thenReturn(Optional.of(user));
         when(emailVerificationService.isVerified(1L, NEW_EMAIL)).thenReturn(true);
 
-        // when
+
         UserSettingsResult result = userService.updateSettings(request);
 
-        // then
+
         assertThat(result.notificationEmail()).isEqualTo(NEW_EMAIL);
         assertThat(result.emailEnabled()).isTrue();
         assertThat(result.discordEnabled()).isTrue();
@@ -205,7 +214,7 @@ class UserServiceTest {
     @Test
     @DisplayName("온보딩을 정상적으로 완료한다")
     void completeOnboarding() {
-        // given
+
         User user = User.builder()
                 .id(1L)
                 .email(TEST_EMAIL)
@@ -221,10 +230,10 @@ class UserServiceTest {
         when(userRepository.findByEmail(TEST_EMAIL)).thenReturn(Optional.of(user));
         when(emailVerificationService.isVerified(1L, NOTIFY_EMAIL)).thenReturn(true);
 
-        // when
+
         UserOnboardingResult result = userService.completeOnboarding(request);
 
-        // then
+
         assertThat(result.onboardingCompleted()).isTrue();
         assertThat(user.isOnboardingCompleted()).isTrue();
         assertThat(user.getNotificationEmail()).isEqualTo(NOTIFY_EMAIL);
@@ -233,7 +242,7 @@ class UserServiceTest {
     @Test
     @DisplayName("온보딩 테스트는 본인 인증을 받은 이메일과 연결한 디스코드를 사용하고 설정을 저장하지 않는다")
     void resolvesVerifiedDraftRecipientWithoutSavingSettings() {
-        // given
+
         String discordId = "linked-discord";
         User user = User.builder().id(1L).email(TEST_EMAIL).notificationEmail(NOTIFY_EMAIL)
                 .discordId(discordId).build();
@@ -241,10 +250,10 @@ class UserServiceTest {
         when(userRepository.findByEmail(TEST_EMAIL)).thenReturn(Optional.of(user));
         when(emailVerificationService.isVerified(1L, NEW_EMAIL)).thenReturn(true);
 
-        // when
+
         var recipient = userService.requireCurrentOnboardingTestRecipient(NEW_EMAIL);
 
-        // then
+
         assertThat(recipient.id()).isEqualTo(1L);
         assertThat(recipient.notificationEmail()).isEqualTo(NEW_EMAIL);
         assertThat(recipient.discordId()).isEqualTo(discordId);
@@ -257,12 +266,12 @@ class UserServiceTest {
     @Test
     @DisplayName("온보딩 테스트는 로그인 이메일을 허용하고 검증되지 않은 이메일을 거부한다")
     void acceptsLoginEmailAndRejectsUnverifiedDraftEmail() {
-        // given
+
         User user = User.builder().id(1L).email(TEST_EMAIL).notificationEmail(NOTIFY_EMAIL).build();
         securityUtil.when(SecurityUtil::getCurrentUserEmail).thenReturn(TEST_EMAIL);
         when(userRepository.findByEmail(TEST_EMAIL)).thenReturn(Optional.of(user));
 
-        // when & then
+
         assertThat(userService.requireCurrentOnboardingTestRecipient(TEST_EMAIL).notificationEmail())
                 .isEqualTo(TEST_EMAIL);
         verify(emailVerificationService, never()).isVerified(1L, TEST_EMAIL);
@@ -274,12 +283,12 @@ class UserServiceTest {
     @Test
     @DisplayName("온보딩을 완료한 계정은 온보딩 테스트 알림을 보낼 수 없다")
     void rejectsDraftTestAfterCompletingOnboarding() {
-        // given
+
         User user = User.builder().id(1L).email(TEST_EMAIL).onboardingCompleted(true).build();
         securityUtil.when(SecurityUtil::getCurrentUserEmail).thenReturn(TEST_EMAIL);
         when(userRepository.findByEmail(TEST_EMAIL)).thenReturn(Optional.of(user));
 
-        // when & then
+
         assertThatThrownBy(() -> userService.requireCurrentOnboardingTestRecipient(TEST_EMAIL))
                 .isInstanceOf(CustomException.class)
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.FORBIDDEN);

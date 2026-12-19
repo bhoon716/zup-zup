@@ -88,7 +88,6 @@ export const useAuthStore = create<AuthState>()(
             .then((user) => {
               if (version !== get().sessionVersion) {
                 const current = get();
-                // A parallel check may have verified this account; keep its current data.
                 if (current.isAuthenticated && current.user?.id === user?.id) return current.user;
                 throw new CanceledError('프로필을 갱신하기 전에 로그인 세션이 변경됐습니다.');
               }

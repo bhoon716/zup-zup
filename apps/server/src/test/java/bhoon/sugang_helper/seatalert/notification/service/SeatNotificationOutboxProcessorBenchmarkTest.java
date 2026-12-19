@@ -114,13 +114,13 @@ class SeatNotificationOutboxProcessorBenchmarkTest {
     @ValueSource(ints = {100, 1_000})
     @DisplayName("실제 MySQL에서 빈자리 이벤트의 발송 작업 생성 시간과 SQL 실행 횟수를 측정한다")
     void measureMaterialization(int subscribers) throws IOException, InterruptedException {
-        // given
+
         resetOutboxes(WARMUP, courseKey(subscribers));
         for (int iteration = 0; iteration < WARMUP; iteration++) {
             processor.materializePendingOutboxes();
         }
 
-        // when & then
+
         for (int trial = 1; trial <= TRIALS; trial++) {
             resetOutboxes(SAMPLES, courseKey(subscribers));
             Map<String, SqlStats> before = sqlStats();
@@ -134,7 +134,7 @@ class SeatNotificationOutboxProcessorBenchmarkTest {
     @Test
     @DisplayName("기존 작업과 비활성 채널을 건너뛰고 같은 이벤트 재처리에서도 작업을 한 번만 생성한다")
     void preservesExistingDeliveriesAndChannelPolicy() {
-        // given
+
         resetOutboxes(1, courseKey(100));
         Long outboxId = jdbc.queryForObject("select id from seat_notification_outbox", Long.class);
         jdbc.update("""
@@ -148,14 +148,14 @@ class SeatNotificationOutboxProcessorBenchmarkTest {
                 """);
         jdbc.update("update users set email_enabled = false where id = 2");
         try {
-            // when
+
             processor.materializePendingOutboxes();
             jdbc.update("update seat_inbox_items set read_at = now() where user_id = 1");
             jdbc.update("update seat_inbox_items set deleted_at = now() where user_id = 2");
             jdbc.update("update seat_notification_outbox set status = 'PENDING' where id = ?", outboxId);
             processor.materializePendingOutboxes();
 
-            // then
+
             assertAllOutboxesMaterialized(1, 100, 299);
             assertThat(jdbc.queryForObject("""
                     select count(*) from seat_inbox_items where user_id = 1 and read_at is not null

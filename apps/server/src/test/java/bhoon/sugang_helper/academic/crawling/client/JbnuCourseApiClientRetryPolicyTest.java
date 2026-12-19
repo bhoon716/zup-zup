@@ -23,7 +23,7 @@ class JbnuCourseApiClientRetryPolicyTest {
     @Test
     @DisplayName("일시적인 상위 서버 오류는 재시도 대상으로 분류한다")
     void transientUpstreamFailuresAreRetryable() {
-        // when & then
+
         assertThat(JbnuCourseApiClient.isTransientFailure(new SocketTimeoutException("timeout"))).isTrue();
         assertThat(JbnuCourseApiClient.isTransientFailure(new IOException("connection reset"))).isTrue();
     }
@@ -31,18 +31,18 @@ class JbnuCourseApiClientRetryPolicyTest {
     @Test
     @DisplayName("잘못된 응답 본문은 전송 오류로 재시도하지 않는다")
     void malformedPayloadFailuresAreNotRetriedAsTransportFailures() {
-        // when & then
+
         assertThat(JbnuCourseApiClient.isTransientFailure(new IllegalArgumentException("malformed JSON"))).isFalse();
     }
 
     @Test
     @DisplayName("감싸진 오류도 명시된 재시도 분류를 유지한다")
     void wrappedFailureUsesItsExplicitRetryClassification() {
-        // given
+
         CrawlerUpstreamException nonRetryable = new CrawlerUpstreamException(
                 CrawlerFailureStage.COURSE_API, null, false, new IllegalArgumentException("malformed request"));
 
-        // when & then
+
         assertThat(JbnuCourseApiClient.isTransientFailure(nonRetryable)).isFalse();
     }
 
@@ -50,7 +50,7 @@ class JbnuCourseApiClientRetryPolicyTest {
     @EnumSource(value = CrawlerFailureStage.class, names = {"JUMP_BOOTSTRAP", "COURSE_API"})
     @DisplayName("재시도 소진 후에도 실패 단계와 학교 응답 상태를 담은 C001 예외를 그대로 던진다")
     void retriesPreserveUpstreamFailureDetails(CrawlerFailureStage failureStage) throws IOException {
-        // given
+
         AtomicInteger failedRequests = new AtomicInteger();
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/bootstrap", exchange -> {
@@ -80,7 +80,7 @@ class JbnuCourseApiClientRetryPolicyTest {
         ReflectionTestUtils.setField(client, "retryWaitMs", 0);
         server.start();
 
-        // when & then
+
         try {
             assertThatThrownBy(() -> client.fetchCourseDataStream("2026", "U211600020", "6"))
                     .hasRootCauseInstanceOf(RestClientResponseException.class)

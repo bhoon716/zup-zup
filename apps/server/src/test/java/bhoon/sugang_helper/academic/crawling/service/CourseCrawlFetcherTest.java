@@ -71,13 +71,13 @@ class CourseCrawlFetcherTest {
     @Test
     @DisplayName("실제 파서로 전체 응답을 파싱한 뒤 불변 목록으로 반환한다")
     void fetch_ReturnsCompleteParsedList() {
-        // given
+
         stubResponses(Map.of("1", courseResponse(SUBJECT_CODE), "2", courseResponse(SECOND_SUBJECT_CODE)));
 
-        // when
+
         List<ParsedCourse> courses = fetcher.fetch(YEAR, SEMESTER);
 
-        // then
+
         assertThat(courses).extracting(ParsedCourse::courseKey).containsExactly(
                 "2026:U211600025:COMP101:01", "2026:U211600025:COMP102:01");
         assertThatThrownBy(() -> courses.add(courses.get(0))).isInstanceOf(UnsupportedOperationException.class);
@@ -86,10 +86,10 @@ class CourseCrawlFetcherTest {
     @Test
     @DisplayName("서로 다른 분류의 courseKey가 중복이면 빈 분류가 있어도 거부한다")
     void fetch_RejectsDuplicateCourseKeys() {
-        // given
+
         stubResponses(Map.of("2", courseResponse(SUBJECT_CODE), "3", courseResponse(SUBJECT_CODE)));
 
-        // when & then
+
         assertThatThrownBy(() -> fetcher.fetch(YEAR, SEMESTER))
                 .isInstanceOf(CustomException.class)
                 .satisfies(exception -> assertThat(((CustomException) exception).getErrorCode())
@@ -99,13 +99,13 @@ class CourseCrawlFetcherTest {
     @Test
     @DisplayName("빈 분류가 있어도 설정된 모든 분류를 각각 한 번 조회한다")
     void fetch_RequestsEveryConfiguredDivisionOnce() {
-        // given
+
         stubResponses(Map.of("1", courseResponse(SUBJECT_CODE)));
 
-        // when
+
         fetcher.fetch(YEAR, SEMESTER);
 
-        // then
+
         assertAllDivisionsRequested();
     }
 
@@ -113,7 +113,7 @@ class CourseCrawlFetcherTest {
     @Timeout(15)
     @DisplayName("계절학기 분류를 응답 대기 없이 시작하고 결과를 설정 순서로 반환한다")
     void fetch_StartsAllSeasonalDivisionsAndPreservesResultOrder() throws Exception {
-        // given
+
         var allStarted = new CountDownLatch(CERT_DIVISIONS.size());
         var releaseRequests = new CountDownLatch(1);
         given(session.fetchCourseDataStream(eq(YEAR), eq(SEMESTER), any(Query.class), any(Runnable.class)))
@@ -124,7 +124,7 @@ class CourseCrawlFetcherTest {
                     return responseStream(courseResponse(SUBJECT_CODE_PREFIX + division));
                 });
 
-        // when & then
+
         try (var executor = Executors.newSingleThreadExecutor()) {
             var result = executor.submit(() -> fetcher.fetch(YEAR, SEMESTER));
             try {
@@ -143,7 +143,7 @@ class CourseCrawlFetcherTest {
     @Timeout(15)
     @DisplayName("학부전공을 학년별로 나눠 상한 없이 가상 스레드에서 실행하고 설정 순서를 복원한다")
     void fetch_PartitionsMajorAndOverlapsAllVirtualThreadRequests() throws Exception {
-        // given
+
         ReflectionTestUtils.setField(fetcher, PARTITION_CONFIG_FIELD, true);
         List<Query> dispatchOrder = List.of(wholeDivision("5"), majorYear("002"), majorYear("003"),
                 majorYear("004"), wholeDivision("2"), majorYear("001"), majorYear("005"), majorYear("006"),
@@ -163,7 +163,7 @@ class CourseCrawlFetcherTest {
                             + query.gradeCode()));
                 });
 
-        // when & then
+
         try (var executor = Executors.newSingleThreadExecutor()) {
             var result = executor.submit(() -> fetcher.fetch(YEAR, REGULAR_SEMESTER));
             try {
@@ -184,15 +184,15 @@ class CourseCrawlFetcherTest {
     @Test
     @DisplayName("여러 학년 조회에 같은 강의가 나오면 동일한 행을 한 번만 반환한다")
     void fetch_MergesIdenticalRowsAcrossGrades() {
-        // given
+
         ReflectionTestUtils.setField(fetcher, PARTITION_CONFIG_FIELD, true);
         String sharedCourse = courseResponse(SUBJECT_CODE);
         stubPartitionResponses(Map.of(majorYear("001"), sharedCourse, majorYear("002"), sharedCourse));
 
-        // when
+
         List<ParsedCourse> courses = fetcher.fetch(YEAR, REGULAR_SEMESTER);
 
-        // then
+
         assertThat(courses).extracting(ParsedCourse::subjectCode).containsExactly(SUBJECT_CODE);
         verify(session, never()).fetchCourseDataStream(eq(YEAR), eq(REGULAR_SEMESTER), eq(wholeDivision("1")),
                 any(Runnable.class));
@@ -201,14 +201,14 @@ class CourseCrawlFetcherTest {
     @Test
     @DisplayName("학년별 응답의 수강 인원이 다르면 학부전공 전체 조회 결과를 사용한다")
     void fetch_RefetchesMajorWhenOverlappingRowsDisagree() {
-        // given
+
         ReflectionTestUtils.setField(fetcher, PARTITION_CONFIG_FIELD, true);
         stubConflictingGrades(courseResponse(SUBJECT_CODE, 19));
 
-        // when
+
         List<ParsedCourse> courses = fetcher.fetch(YEAR, REGULAR_SEMESTER);
 
-        // then
+
         assertThat(courses).extracting(ParsedCourse::subjectCode)
                 .containsExactly(SUBJECT_CODE, SECOND_SUBJECT_CODE);
         assertThat(courses.getFirst().current()).isEqualTo(19);
@@ -219,11 +219,11 @@ class CourseCrawlFetcherTest {
     @Test
     @DisplayName("수강 인원이 충돌한 뒤 학부전공 전체 조회가 비어 있으면 수집을 거부한다")
     void fetch_RejectsEmptyWholeMajorFallback() {
-        // given
+
         ReflectionTestUtils.setField(fetcher, PARTITION_CONFIG_FIELD, true);
         stubConflictingGrades(EMPTY_RESPONSE);
 
-        // when & then
+
         assertThatThrownBy(() -> fetcher.fetch(YEAR, REGULAR_SEMESTER))
                 .isInstanceOfSatisfying(CustomException.class,
                         failure -> assertThat(failure.getErrorCode()).isEqualTo(ErrorCode.CRAWLER_PARSING_ERROR));
@@ -234,7 +234,7 @@ class CourseCrawlFetcherTest {
     @Test
     @DisplayName("학년 간 수강 인원이 충돌해도 다른 학년 응답 내부의 중복은 거부한다")
     void fetch_RejectsDuplicateRowsWithinALaterGrade() {
-        // given
+
         ReflectionTestUtils.setField(fetcher, PARTITION_CONFIG_FIELD, true);
         String duplicatedGrade = """
                 {"dsEstSbjList":[
@@ -245,7 +245,7 @@ class CourseCrawlFetcherTest {
         stubPartitionResponses(Map.of(majorYear("001"), courseResponse(SUBJECT_CODE, 13),
                 majorYear("002"), courseResponse(SUBJECT_CODE, 17), majorYear("003"), duplicatedGrade));
 
-        // when & then
+
         assertThatThrownBy(() -> fetcher.fetch(YEAR, REGULAR_SEMESTER))
                 .isInstanceOfSatisfying(CustomException.class,
                         failure -> assertThat(failure.getErrorCode()).isEqualTo(ErrorCode.CRAWLER_PARSING_ERROR));
@@ -256,14 +256,14 @@ class CourseCrawlFetcherTest {
     @Test
     @DisplayName("계절학기는 학년 분할을 켜도 유형별로만 조회한다")
     void fetch_UsesWholeDivisionsForSeasonalSemester() {
-        // given
+
         ReflectionTestUtils.setField(fetcher, PARTITION_CONFIG_FIELD, true);
         stubResponses(Map.of("1", courseResponse(SUBJECT_CODE)));
 
-        // when
+
         List<ParsedCourse> courses = fetcher.fetch(YEAR, SEMESTER);
 
-        // then
+
         assertThat(courses).extracting(ParsedCourse::subjectCode).containsExactly(SUBJECT_CODE);
         assertAllDivisionsRequested();
     }
@@ -272,7 +272,7 @@ class CourseCrawlFetcherTest {
     @ValueSource(strings = {"1", "2", "5", "7", "3", "4"})
     @DisplayName("첫 번째·중간·마지막 분류의 정상 빈 응답을 허용한다")
     void fetch_AllowsEmptyDivisionAtAnyPosition(String emptyDivision) {
-        // given
+
         given(session.fetchCourseDataStream(eq(YEAR), eq(SEMESTER), any(Query.class), any(Runnable.class)))
                 .willAnswer(invocation -> {
                     String division = beginRequest(invocation).certDivision();
@@ -280,10 +280,10 @@ class CourseCrawlFetcherTest {
                             ? EMPTY_RESPONSE : courseResponse(SUBJECT_CODE_PREFIX + division));
                 });
 
-        // when
+
         List<ParsedCourse> courses = fetcher.fetch(YEAR, SEMESTER);
 
-        // then
+
         assertThat(courses).extracting(ParsedCourse::subjectCode)
                 .containsExactlyElementsOf(CERT_DIVISIONS.stream()
                         .filter(division -> !division.equals(emptyDivision))
@@ -295,10 +295,10 @@ class CourseCrawlFetcherTest {
     @Test
     @DisplayName("모든 분류가 정상 빈 배열이면 전체 조회 후 C003으로 실패한다")
     void fetch_RejectsEmptyCombinedResult() {
-        // given
+
         stubResponses(Map.of());
 
-        // when & then
+
         assertThatThrownBy(() -> fetcher.fetch(YEAR, SEMESTER))
                 .isInstanceOf(CustomException.class)
                 .satisfies(exception -> assertThat(((CustomException) exception).getErrorCode())
@@ -310,10 +310,10 @@ class CourseCrawlFetcherTest {
     @MethodSource("invalidDivisionResponses")
     @DisplayName("빈 분류와 정상 강의 뒤에서 실제 오류 응답이 오면 전체 조회가 실패한다")
     void fetch_RejectsInvalidResponseAfterEmptyDivision(String description, String response, ErrorCode errorCode) {
-        // given
+
         stubResponses(Map.of("2", courseResponse(SUBJECT_CODE), "5", response));
 
-        // when & then
+
         assertThatThrownBy(() -> fetcher.fetch(YEAR, SEMESTER))
                 .as(description)
                 .isInstanceOf(CustomException.class)
@@ -325,10 +325,10 @@ class CourseCrawlFetcherTest {
     @Test
     @DisplayName("빈 분류가 있어도 필수 강의 정보가 누락되면 전체 결과를 거부한다")
     void fetch_RejectsMissingRequiredFieldAfterEmptyDivision() {
-        // given
+
         stubResponses(Map.of("2", "{\"dsEstSbjList\":[{\"SBJCT_CD\":\"COMP101\",\"DVCLS_NO\":\"01\"}]}"));
 
-        // when & then
+
         assertThatThrownBy(() -> fetcher.fetch(YEAR, SEMESTER))
                 .isInstanceOf(CustomException.class)
                 .satisfies(exception -> assertThat(((CustomException) exception).getErrorCode())
@@ -339,7 +339,7 @@ class CourseCrawlFetcherTest {
     @Test
     @DisplayName("전송 시작 전 통신 실패 시 후속 요청 없이 진행 중인 분류가 끝난 뒤 세션을 닫는다")
     void fetch_WaitsForInFlightDivisionBeforePropagatingFailure() throws Exception {
-        // given
+
         CustomException failure = new CustomException(ErrorCode.CRAWLER_CONNECTION_ERROR);
         CountDownLatch siblingStarted = new CountDownLatch(1);
         CountDownLatch failureStarted = new CountDownLatch(1);
@@ -363,7 +363,7 @@ class CourseCrawlFetcherTest {
                     return responseStream(courseResponse(SUBJECT_CODE));
                 });
 
-        // when & then
+
         try (var executor = Executors.newSingleThreadExecutor()) {
             var result = executor.submit(() -> fetcher.fetch(YEAR, SEMESTER));
             try {

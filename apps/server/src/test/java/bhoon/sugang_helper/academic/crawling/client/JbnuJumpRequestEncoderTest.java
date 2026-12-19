@@ -22,16 +22,16 @@ class JbnuJumpRequestEncoderTest {
     @Test
     @DisplayName("조회 데이터를 JUMP 요청 형식으로 직렬화하고 암호화한다")
     void serializesDataMapWithJumpEnvelopeAndEncryptsIt() throws Exception {
-        // given
+
         Map<String, String> values = new LinkedHashMap<>();
         values.put("strYrsa", "2026");
         values.put("strSemstrCd", "SUSR016.010");
         values.put("strCertDivCd", "6");
 
-        // when
+
         String encoded = JbnuJumpRequestEncoder.encode(values);
 
-        // then
+
         assertThat(encoded).startsWith(XB_DATA_PREFIX);
         String cipherText = URLDecoder.decode(encoded.substring(XB_DATA_PREFIX.length()), StandardCharsets.UTF_8);
         String store = JbnuJumpRequestEncoder.derivedStore();
@@ -51,7 +51,7 @@ class JbnuJumpRequestEncoderTest {
     @Test
     @DisplayName("기존 학기 코드를 JUMP 학기 코드로 변환한다")
     void mapsLegacySemesterCodesToJumpCodes() {
-        // when & then
+
         assertThat(SemesterType.toJumpCode("U211600010")).isEqualTo("SUSR016.010");
         assertThat(SemesterType.toJumpCode("U211600020")).isEqualTo("SUSR016.020");
         assertThat(SemesterType.toJumpCode("U211600015")).isEqualTo("SUSR016.015");
@@ -69,16 +69,16 @@ class JbnuJumpRequestEncoderTest {
     @Test
     @DisplayName("인증 구분이 비어 있어도 JUMP 요청을 직렬화하고 암호화한다")
     void serializesDataMapWithEmptyCertDivisionAndEncryptsIt() throws Exception {
-        // given
+
         Map<String, String> values = new LinkedHashMap<>();
         values.put("strYrsa", "2026");
         values.put("strSemstrCd", "SUSR016.010");
         values.put("strCertDivCd", "");
 
-        // when
+
         String encoded = JbnuJumpRequestEncoder.encode(values);
 
-        // then
+
         assertThat(encoded).startsWith(XB_DATA_PREFIX);
         String cipherText = URLDecoder.decode(encoded.substring(XB_DATA_PREFIX.length()), StandardCharsets.UTF_8);
         String store = JbnuJumpRequestEncoder.derivedStore();

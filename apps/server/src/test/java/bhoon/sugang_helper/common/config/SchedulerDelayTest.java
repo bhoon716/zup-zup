@@ -44,7 +44,7 @@ class SchedulerDelayTest {
     @Test
     @DisplayName("느린 수집 중에는 발송·상태 확인이 겹치지 않고 이후 함께 회복한다")
     void slowCrawlDelaysOutboxAndFreshnessChecksWithoutOverlapAndBothRecover() throws Exception {
-        // given
+
         CourseCrawlFetcher fetcher = mock(CourseCrawlFetcher.class);
         CourseCrawlCompletionService completion = mock(CourseCrawlCompletionService.class);
         CourseCrawlerTargetService targetService = mock(CourseCrawlerTargetService.class);
@@ -74,7 +74,7 @@ class SchedulerDelayTest {
 
         SimpleMeterRegistry registry = new SimpleMeterRegistry();
 
-        // when & then
+
         try {
             CourseCrawlerService crawler = new CourseCrawlerService(fetcher, completion, targetService, runState, registry);
             CrawlerFreshnessMonitor freshnessMonitor = new CrawlerFreshnessMonitor(runState, registry);

@@ -37,107 +37,107 @@ public class Course extends BaseTimeEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id; // 식별자
+    private Long id;
 
     @Column(unique = true, nullable = false, length = 64)
-    private String courseKey; // YYYY:학기코드:과목코드:분반
+    private String courseKey;
 
     @Column(nullable = false, length = 20)
-    private String subjectCode; // 과목 코드
+    private String subjectCode;
 
     @Column(name = "stdtr_no", length = 50)
-    private String stdtrNo; // 학수번호
+    private String stdtrNo;
 
     @Column(nullable = false, length = 100)
-    private String name; // 과목명
+    private String name;
 
     @Column(nullable = false, length = 5)
-    private String classNumber; // 분반
+    private String classNumber;
 
     @Column(length = 50)
-    private String professor; // 교수명
+    private String professor;
 
     @Column(nullable = false)
-    private Integer capacity; // 정원
+    private Integer capacity;
 
     @Column(nullable = false)
-    private Integer current; // 신청인원
+    private Integer current;
 
     @Enumerated(EnumType.STRING)
     @Column(length = 20)
-    private TargetGrade targetGrade; // 대상 학년
+    private TargetGrade targetGrade;
 
     @Column(nullable = false, length = 4, name = "academic_year")
-    private String academicYear; // 연도(YY)
+    private String academicYear;
 
     @Column(nullable = false, length = 10)
-    private String semester; // 학기 코드(SHTM)
+    private String semester;
 
     @Enumerated(EnumType.STRING)
     @Column(length = 50)
-    private CourseClassification classification; // 이수구분 (CPTNFGNM)
+    private CourseClassification classification;
 
     @Column(length = 100)
-    private String department; // 학과 (SUSTCDNM)
+    private String department;
 
     @Enumerated(EnumType.STRING)
     @Column(length = 30)
-    private GradingMethod gradingMethod; // 성적평가방식 (SCORTRETFGNM)
+    private GradingMethod gradingMethod;
 
     @Enumerated(EnumType.STRING)
     @Column(length = 20)
-    private LectureLanguage lectureLanguage; // 강의언어 (LTLANGFGNM)
+    private LectureLanguage lectureLanguage;
 
     @Column(length = 500)
-    private String classTime; // 강의시간 (DAYTMCTNT)
+    private String classTime;
 
     @Column(length = 10)
-    private String credits; // 학점
+    private String credits;
 
     @Enumerated(EnumType.STRING)
     @Column(length = 20)
-    private DisclosureStatus disclosure; // 공개여부
+    private DisclosureStatus disclosure;
 
     @Column(length = 100)
-    private String disclosureReason; // 비공개사유
+    private String disclosureReason;
 
     @Column
-    private Integer lectureHours; // 강의 시수
+    private Integer lectureHours;
 
     @Column(length = 50)
-    private String generalCategory; // 교양영역구분
+    private String generalCategory;
 
     @Column(length = 50)
-    private String generalDetail; // 교양영역상세구분
+    private String generalDetail;
 
     @Enumerated(EnumType.STRING)
     @Column(length = 30)
-    private CourseAccreditation accreditation; // 인증구분
+    private CourseAccreditation accreditation;
 
     @Enumerated(EnumType.STRING)
     @Column(length = 30)
-    private CourseStatus status; // 설강여부
+    private CourseStatus status;
 
     @Column(length = 200)
-    private String classroom; // 강의실
+    private String classroom;
 
     @Column(name = "has_syllabus")
-    private Boolean hasSyllabus; // 강의계획서 여부
+    private Boolean hasSyllabus;
 
     @Column(length = 50)
-    private String generalCategoryByYear; // 입학년도기준교양영역구분
+    private String generalCategoryByYear;
 
     @Column(columnDefinition = "TEXT")
-    private String courseDirection; // 수업운영방향
+    private String courseDirection;
 
     @Column(length = 50)
-    private String classDuration; // 수업 시간(예: 50분)
+    private String classDuration;
 
     @Column(nullable = false)
-    private Float averageRating; // 평균 별점
+    private Float averageRating;
 
     @Column(nullable = false)
-    private Integer reviewCount; // 리뷰 수
+    private Integer reviewCount;
 
     @OneToMany(mappedBy = "course", cascade = CascadeType.ALL, orphanRemoval = true)
     @BatchSize(size = 20)
