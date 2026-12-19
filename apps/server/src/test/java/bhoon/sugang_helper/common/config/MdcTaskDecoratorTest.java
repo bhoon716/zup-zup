@@ -15,6 +15,7 @@ import org.slf4j.MDC;
 class MdcTaskDecoratorTest {
 
     private static final String CORRELATION_ID_KEY = "correlationId";
+    private static final String REQUEST_CORRELATION_ID = "request-123";
     private static final String WORKER_ONLY_KEY = "workerOnly";
 
     private ExecutorService executor;
@@ -37,7 +38,7 @@ class MdcTaskDecoratorTest {
         MdcTaskDecorator decorator = new MdcTaskDecorator();
         AtomicReference<String> observedCorrelationId = new AtomicReference<>();
 
-        MDC.put(CORRELATION_ID_KEY, "request-123");
+        MDC.put(CORRELATION_ID_KEY, REQUEST_CORRELATION_ID);
 
         // when
         executor.submit(decorator.decorate(() -> {
@@ -50,7 +51,7 @@ class MdcTaskDecoratorTest {
         String leakedCorrelationId = executor.submit(() -> MDC.get(CORRELATION_ID_KEY)).get();
         String leakedWorkerValue = executor.submit(() -> MDC.get(WORKER_ONLY_KEY)).get();
 
-        assertThat(observedCorrelationId).hasValue("request-123");
+        assertThat(observedCorrelationId).hasValue(REQUEST_CORRELATION_ID);
         assertThat(leakedCorrelationId).isNull();
         assertThat(leakedWorkerValue).isNull();
     }
@@ -60,7 +61,7 @@ class MdcTaskDecoratorTest {
     void decoratedCallableReturnsValueAndRestoresContext() throws Exception {
         // given
         var decorator = new MdcTaskDecorator();
-        MDC.put(CORRELATION_ID_KEY, "request-123");
+        MDC.put(CORRELATION_ID_KEY, REQUEST_CORRELATION_ID);
         var task = decorator.decorateCallable(() -> MDC.get(CORRELATION_ID_KEY));
 
         // when
@@ -76,6 +77,6 @@ class MdcTaskDecoratorTest {
         }).get();
 
         // then
-        assertThat(submittedValue).isEqualTo("request-123");
+        assertThat(submittedValue).isEqualTo(REQUEST_CORRELATION_ID);
     }
 }
