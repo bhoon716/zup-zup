@@ -37,7 +37,8 @@
 
 <!--
 저장소 규칙: 관련 파일만 포함하고 유형·영역 라벨을 확인합니다.
-PR 제목과 최종 Squash 커밋 제목은 한국어 Conventional Commits 형식입니다.
+PR 제목과 최종 Squash 커밋 제목은 한국어 Conventional Commits 형식으로, PR 본문과 커밋 본문도 한국어로 작성합니다.
+언어와 형식은 작성 지침이며 CI로 강제하지 않습니다.
 Dependabot 등 봇이 만든 영어 제목도 병합 전에 한국어로 확인합니다.
 예: build(web): Vite 보안 업데이트
 -->
