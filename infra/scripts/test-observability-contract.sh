@@ -126,24 +126,15 @@ for required in ("http://prometheus:9090", "http://loki:3100"):
 prometheus_mounts = {str(item.get("target")): item for item in services["prometheus"].get("volumes", [])}
 if prometheus_mounts.get("/etc/prometheus/rules", {}).get("read_only") is not True:
     raise SystemExit("Prometheus rules must be mounted read-only")
-for dashboard in (repo_root / "infra/grafana/dashboards").glob("*.json"):
-    definition = json.loads(dashboard.read_text(encoding="utf-8"))
-    if definition.get("uid") == "zup-zup-operations":
-        raise SystemExit("The imported operations dashboard must not be file-provisioned")
-
+grafana_mounts = {str(item.get("target")): item for item in services["grafana"].get("volumes", [])}
+if grafana_mounts.get("/etc/grafana/provisioning/datasources", {}).get("read_only") is not True:
+    raise SystemExit("Grafana datasources must be mounted read-only")
+if grafana_mounts.get("/var/lib/grafana", {}).get("source") != "grafana_data":
+    raise SystemExit("Grafana must retain persistent UI data")
+if {"/etc/grafana/provisioning/dashboards", "/var/lib/grafana/dashboards"} & grafana_mounts.keys():
+    raise SystemExit("Grafana dashboards are managed through the UI, not file provisioning")
 if "GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH" in grafana_environment:
     raise SystemExit("Imported dashboards must use database preferences rather than a home JSON file")
-provider = (repo_root / "infra/grafana/provisioning/dashboards/dashboard.yml").read_text(encoding="utf-8")
-if "disableDeletion: true" not in provider:
-    raise SystemExit("Removing a dashboard file must preserve its database definition")
-
-loki_dashboard = json.loads((repo_root / "infra/grafana/dashboards/loki-dashboard.json").read_text(encoding="utf-8"))
-log_queries = [target["expr"] for panel in loki_dashboard["panels"] for target in panel.get("targets", [])]
-if len(log_queries) != 4 or any('{app="jbnu-sugang-helper",job=~"$job"}' not in query for query in log_queries):
-    raise SystemExit("Loki queries must retain a non-empty app matcher when All expands to .*")
-job_variable = next(variable for variable in loki_dashboard["templating"]["list"] if variable["name"] == "job")
-if job_variable["allValue"] != ".*" or 'app="jbnu-sugang-helper"' not in job_variable["query"]:
-    raise SystemExit("Loki job choices must use the same app scope without excluding missing jobs from All")
 
 firstline = re.search(r'firstline\s*=\s*("(?:\\.|[^"\\])*")', alloy)
 if not firstline:
@@ -154,22 +145,6 @@ for line in ('{"level":"INFO","message":"one event"}', "2026-11-06 12:00:00 INFO
         raise SystemExit("App multiline must recognize both JSON and legacy log starts")
 if re.match(pattern, "\tat app.Main.run(Main.java:1)"):
     raise SystemExit("Legacy stack frames must remain attached to their log event")
-
-trace_query = next(panel["targets"][0]["expr"] for panel in loki_dashboard["panels"] if panel["id"] == 4)
-if "${correlationId:regex}" not in trace_query or " |~ `" not in trace_query:
-    raise SystemExit("Trace search must escape the ID and support JSON plus legacy logs")
-trace_pattern = trace_query.split(" |~ `", 1)[1].removesuffix("`")
-trace_pattern = trace_pattern.replace("${correlationId:regex}", re.escape("request.123"))
-for line in ('{"correlationId":"request.123"}', '{"correlationId": "request.123"}', "[corr=request.123] legacy"):
-    if not re.search(trace_pattern, line):
-        raise SystemExit("Trace search must match both JSON and legacy logs")
-if re.search(trace_pattern, '{"correlationId":"requestX123"}'):
-    raise SystemExit("Trace search must treat punctuation in the ID literally")
-
-empty_trace_pattern = trace_query.split(" |~ `", 1)[1].removesuffix("`").replace("${correlationId:regex}", "")
-for line in ('{"correlationId":"request.123"}', "[corr=request.123] legacy"):
-    if not re.search(empty_trace_pattern, line):
-        raise SystemExit("Empty trace input must retain both JSON and legacy request logs")
 
 images_path.write_text(
     "\n".join(

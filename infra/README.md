@@ -63,7 +63,7 @@ ssh -L 3000:127.0.0.1:3000 ubuntu@<api-host>
 
 현재 Loki는 호스트 filesystem에 30일 retention으로 저장합니다. 일반 진단 로그의 영구 보관을 뜻하지 않습니다. 중요한 관리자 감사 기록은 기본 자동 삭제를 중지하고 [최소 감사 아카이브·복구 절차](../docs/operations/important-record-retention.md)로 분리했습니다. 외부 저장소·자동 실행의 실제 운영 반영은 별도 확인해야 합니다.
 
-앱과 분리된 [경보 판정 규칙](prometheus/README.md)을 제공합니다. Grafana 대시보드는 사용자 선택에 따라 Grafana 페이지에서 관리하며 이번 변경에서 JSON/provisioning은 수정하지 않습니다. 아직 Alertmanager/외부 수신처를 연결하지 않았으므로 실제 장애 알림 수신이나 호스트 전체 장애 감시를 보장하지 않습니다. [읽기 전용 호스트 디스크/inode 점검](../docs/operations/host-storage-health.md)은 준비했으며 실제 서버 실행·주기 등록·알림 연결은 별도 운영 단계입니다.
+앱과 분리된 [경보 판정 규칙](prometheus/rules/alerts.yml)을 제공합니다. Grafana 대시보드는 웹 화면에서 관리합니다. 저장소는 대시보드를 자동 등록하지 않으며, Prometheus·Loki 데이터소스 연결만 관리합니다. 아직 Alertmanager/외부 수신처를 연결하지 않았으므로 실제 장애 알림 수신이나 호스트 전체 장애 감시를 보장하지 않습니다. [읽기 전용 호스트 디스크/inode 점검](../docs/operations/host-storage-health.md)은 준비했으며 실제 서버 실행·주기 등록·알림 연결은 별도 운영 단계입니다.
 
 이미 migration history가 있는 DB를 배포할 때는 운영 runbook대로 `validate` 성공 후 `migrate`를 실행합니다. `docker compose up` 자체는 DB schema를 자동 변경하지 않습니다.
 
