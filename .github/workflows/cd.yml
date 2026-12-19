@@ -81,7 +81,7 @@ jobs:
 
       - name: Buildx 설정
         if: github.event_name == 'push'
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@v4
 
       - name: ARM64 이미지 build/push
         if: github.event_name == 'push'
