@@ -76,7 +76,7 @@ class SlackAlertServiceTest {
     @Test
     @DisplayName("오류 알림은 상황과 확인 순서를 포함한 한국어 안내와 추적 ID를 남긴다")
     void sendsConciseKoreanAlertWithTraceIdsWithoutStackFrames() {
-        // given
+
         MDC.put(CORRELATION_ID_KEY, CORRELATION_ID);
         MDC.put("crawlerRunId", "crawl-456");
         CustomException exception = new CustomException(
@@ -89,10 +89,10 @@ class SlackAlertServiceTest {
                 new StackTraceElement("HiddenFrame", "hidden", "HiddenFrame.java", 40)
         });
 
-        // when
+
         service.alert(SlackAlertCategory.CRAWLER_FETCH, CRAWLER_CONNECTION_CODE, exception);
 
-        // then
+
         ArgumentCaptor<String> messageCaptor = ArgumentCaptor.forClass(String.class);
         verify(webhookClient).send(messageCaptor.capture());
         String message = messageCaptor.getValue();
@@ -113,18 +113,18 @@ class SlackAlertServiceTest {
     @Test
     @DisplayName("안전한 수집 진단 정보를 오류 알림에 포함한다")
     void sendsSafeCrawlerDiagnosticWithAlert() {
-        // given
+
         String diagnostic = "failureStage=COURSE_API failureType=SocketTimeoutException "
                 + "upstreamStatus=UNKNOWN retryable=true";
 
-        // when
+
         service.alert(
                 SlackAlertCategory.CRAWLER_FETCH,
                 CRAWLER_CONNECTION_CODE,
                 new CustomException(ErrorCode.CRAWLER_CONNECTION_ERROR),
                 diagnostic);
 
-        // then
+
         ArgumentCaptor<String> messageCaptor = ArgumentCaptor.forClass(String.class);
         verify(webhookClient).send(messageCaptor.capture());
         assertThat(messageCaptor.getValue())
@@ -138,39 +138,39 @@ class SlackAlertServiceTest {
     @Test
     @DisplayName("재알림 제한 시간에는 같은 오류 알림을 생략한다")
     void suppressesSameAlertDuringCooldown() {
-        // given
+
         RuntimeException exception = new IllegalStateException("database unavailable");
 
-        // when
+
         service.alert(SlackAlertCategory.DB_PERSIST, UNEXPECTED_CODE, exception);
         service.alert(SlackAlertCategory.DB_PERSIST, UNEXPECTED_CODE, exception);
 
-        // then
+
         verify(webhookClient).send(anyString());
     }
 
     @Test
     @DisplayName("웹훅이 없으면 Slack을 호출하지 않는다")
     void doesNotCallSlackWhenWebhookIsNotConfigured() {
-        // given
+
         SlackAlertService disabledService = new SlackAlertService(
                 new SlackAlertProperties("", ENVIRONMENT, 60, 2_000), webhookClient, registry, now::get, executor);
 
-        // when
+
         disabledService.alert(SlackAlertCategory.SERVER_5XX, SERVER_ERROR_CODE, new RuntimeException());
 
-        // then
+
         verify(webhookClient, never()).send(anyString());
     }
 
     @Test
     @DisplayName("즉시 실행기를 주입해도 호출자의 추적 문맥을 유지한다")
     void directExecutorPreservesCallerCorrelationContext() {
-        // given
+
         Thread callerThread = Thread.currentThread();
         MDC.put(CORRELATION_ID_KEY, CORRELATION_ID);
 
-        // when & then
+
         doAnswer(invocation -> {
             assertThat(Thread.currentThread()).isSameAs(callerThread);
             assertThat(MDC.get(CORRELATION_ID_KEY)).isEqualTo(CORRELATION_ID);
@@ -186,11 +186,11 @@ class SlackAlertServiceTest {
     @Test
     @DisplayName("웹훅 실패는 호출자에게 전파되거나 재알림 제한을 우회하지 않는다")
     void webhookFailureDoesNotEscapeOrBypassCooldown() {
-        // given
+
         RuntimeException originalFailure = new IllegalStateException("database unavailable");
         doThrow(new IllegalStateException("webhook unavailable")).when(webhookClient).send(anyString());
 
-        // when & then
+
         assertThatCode(() -> service.alert(SlackAlertCategory.DB_PERSIST, UNEXPECTED_CODE, originalFailure))
                 .doesNotThrowAnyException();
         assertThatCode(() -> service.alert(SlackAlertCategory.DB_PERSIST, UNEXPECTED_CODE, originalFailure))
@@ -201,12 +201,12 @@ class SlackAlertServiceTest {
     @Test
     @DisplayName("허용된 진단만 포함하고 미확인 영향이나 재시도 성공을 단정하지 않는다")
     void includesOnlyAllowedDiagnosticsAndDoesNotClaimUnverifiedImpactOrRetrySuccess() {
-        // when
+
         service.alert(SlackAlertCategory.DB_PERSIST, SERVER_ERROR_CODE, new IllegalStateException("private exception"),
                 "failureStage=PERSIST retryable=false token=payload-secret cookie=private-cookie "
                         + "failureType=<@everyone> upstreamStatus=503");
 
-        // then
+
         ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
         verify(webhookClient).send(captor.capture());
         assertThat(captor.getValue())
@@ -218,15 +218,15 @@ class SlackAlertServiceTest {
     @Test
     @DisplayName("여러 줄의 진단 표시는 제외하고 확인되지 않은 서버 오류 범위를 설명한다")
     void rejectsMultilineLabelsAndExplainsUnknownServerFailureScope() {
-        // given
+
         SlackAlertService untrustedLabels = new SlackAlertService(
                 new SlackAlertProperties(WEBHOOK_URL, "TEST\n@everyone", 60, 2_000), webhookClient, registry, now::get, executor);
         MDC.put(CORRELATION_ID_KEY, "request\nforged-secret");
 
-        // when
+
         untrustedLabels.alert(SlackAlertCategory.SERVER_5XX, SERVER_ERROR_CODE, new RuntimeException(), "unknown=secret");
 
-        // then
+
         ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
         verify(webhookClient).send(captor.capture());
         assertThat(captor.getValue())
@@ -237,10 +237,10 @@ class SlackAlertServiceTest {
     @Test
     @DisplayName("현재 상태와 첫 대응을 기술 진단보다 먼저 보여준다")
     void showsStatusAndFirstResponseBeforeDiagnosticDetails() {
-        // when
+
         service.alert(SlackAlertCategory.CRAWLER_FETCH, CRAWLER_CONNECTION_CODE, new IllegalStateException("private-token"));
 
-        // then
+
         ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
         verify(webhookClient).send(captor.capture());
         String message = captor.getValue();
@@ -254,10 +254,10 @@ class SlackAlertServiceTest {
     @Test
     @DisplayName("재시도 분류만 있으면 빈 진단 줄 대신 추가 정보 없음을 표시한다")
     void keepsDiagnosticReadableWhenOnlyRetryMetadataExists() {
-        // when
+
         service.alert(SlackAlertCategory.CRAWLER_PARSE, "C003", null, "retryable=false");
 
-        // then
+
         ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
         verify(webhookClient).send(captor.capture());
         assertThat(captor.getValue()).startsWith("[줍줍 오류][TEST] 강의 데이터 해석 실패")
@@ -267,11 +267,11 @@ class SlackAlertServiceTest {
     @Test
     @DisplayName("학교 API 접속 준비 실패의 원인 단서를 한국어로 설명한다")
     void explainsBootstrapConnectionFailureWithoutGuessingRootCause() {
-        // when
+
         service.alert(SlackAlertCategory.CRAWLER_FETCH, CRAWLER_CONNECTION_CODE, null,
                 "failureStage=JUMP_BOOTSTRAP failureType=ConnectException upstreamStatus=UNKNOWN retryable=true");
 
-        // then
+
         ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
         verify(webhookClient).send(captor.capture());
         assertThat(captor.getValue())
@@ -283,13 +283,13 @@ class SlackAlertServiceTest {
     @Test
     @DisplayName("수집 ID가 없으면 요청 ID로 바로 검색할 수 있는 로그 쿼리를 제공한다")
     void providesRequestLogQueryWhenCrawlerRunIdIsMissing() {
-        // given
+
         MDC.put(CORRELATION_ID_KEY, CORRELATION_ID);
 
-        // when
+
         service.alert(SlackAlertCategory.SERVER_5XX, SERVER_ERROR_CODE, new IllegalStateException());
 
-        // then
+
         ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
         verify(webhookClient).send(captor.capture());
         assertThat(captor.getValue())
@@ -300,16 +300,16 @@ class SlackAlertServiceTest {
     @Test
     @DisplayName("서로 다른 실패 위치는 같은 오류 코드와 타입이어도 각각 알린다")
     void separatesFailureSitesWithoutUsingPrivateMessages() {
-        // given
+
         RuntimeException first = failureAt(10);
         RuntimeException second = failureAt(20);
 
-        // when
+
         service.alert(SlackAlertCategory.SERVER_5XX, SERVER_ERROR_CODE, first);
         service.alert(SlackAlertCategory.SERVER_5XX, SERVER_ERROR_CODE, second);
         service.alert(SlackAlertCategory.SERVER_5XX, SERVER_ERROR_CODE, failureAt(10));
 
-        // then
+
         verify(webhookClient, times(2)).send(anyString());
         assertThat(count(SlackAlertCategory.SERVER_5XX, "success")).isEqualTo(2);
         assertThat(count(SlackAlertCategory.SERVER_5XX, "suppressed")).isEqualTo(1);
@@ -318,18 +318,18 @@ class SlackAlertServiceTest {
     @Test
     @DisplayName("실패와 생략을 계수하고 제한 시간이 지난 다음 발생은 다시 전송한다")
     void countsFailureAndAllowsNextOccurrenceAfterCooldown() {
-        // given
+
         RuntimeException failure = failureAt(10);
         doThrow(new IllegalStateException("private webhook URL")).when(webhookClient).send(anyString());
 
-        // when
+
         service.alert(SlackAlertCategory.DB_PERSIST, UNEXPECTED_CODE, failure);
         now.set(TimeUnit.SECONDS.toNanos(60) - 1);
         service.alert(SlackAlertCategory.DB_PERSIST, UNEXPECTED_CODE, failure);
         now.incrementAndGet();
         service.alert(SlackAlertCategory.DB_PERSIST, UNEXPECTED_CODE, failure);
 
-        // then
+
         verify(webhookClient, times(2)).send(anyString());
         assertThat(count(SlackAlertCategory.DB_PERSIST, "failure")).isEqualTo(2);
         assertThat(count(SlackAlertCategory.DB_PERSIST, "suppressed")).isEqualTo(1);
@@ -338,39 +338,39 @@ class SlackAlertServiceTest {
     @Test
     @DisplayName("중복 키 한도에서는 활성 제한을 유지하고 만료 뒤 새 위치를 허용한다")
     void rejectsCapacityOverflowWithoutEvictingActiveCooldowns() {
-        // given
+
         for (int site = 0; site < 256; site++) {
             service.alert(SlackAlertCategory.SERVER_5XX, SERVER_ERROR_CODE, failureAt(site));
         }
 
-        // when
+
         service.alert(SlackAlertCategory.SERVER_5XX, SERVER_ERROR_CODE, failureAt(256));
         service.alert(SlackAlertCategory.SERVER_5XX, SERVER_ERROR_CODE, failureAt(0));
 
-        // then
+
         verify(webhookClient, times(256)).send(anyString());
         assertThat(count(SlackAlertCategory.SERVER_5XX, "rejected")).isEqualTo(1);
         assertThat(count(SlackAlertCategory.SERVER_5XX, "suppressed")).isEqualTo(1);
 
-        // when
+
         now.set(TimeUnit.SECONDS.toNanos(60));
         service.alert(SlackAlertCategory.SERVER_5XX, SERVER_ERROR_CODE, failureAt(256));
 
-        // then
+
         verify(webhookClient, times(257)).send(anyString());
     }
 
     @Test
     @DisplayName("메트릭은 고정된 분류와 결과만 사용하고 민감한 진단을 라벨로 쓰지 않는다")
     void boundsMetricLabelsAndCountsDisabledDelivery() {
-        // given
+
         SlackAlertService disabled = new SlackAlertService(
                 new SlackAlertProperties("", ENVIRONMENT, 60, 2_000), webhookClient, registry, now::get, executor);
 
-        // when
+
         disabled.alert(SlackAlertCategory.SERVER_5XX, "secret-code", new RuntimeException("private"));
 
-        // then
+
         assertThat(count(SlackAlertCategory.SERVER_5XX, "disabled")).isEqualTo(1);
         assertThat(registry.getMeters()).hasSize(SlackAlertCategory.values().length * 5);
         registry.getMeters().forEach(meter -> {
@@ -382,7 +382,7 @@ class SlackAlertServiceTest {
     @Test
     @DisplayName("전송 실패 로그는 이벤트와 분류를 독립 필드로 기록하고 비밀을 남기지 않는다")
     void recordsStructuredFailureWithoutWebhookDetails() {
-        // given
+
         Logger logger = (Logger) LoggerFactory.getLogger(SlackAlertService.class);
         ListAppender<ILoggingEvent> appender = new ListAppender<>();
         appender.start();
@@ -395,12 +395,12 @@ class SlackAlertServiceTest {
         }).when(executor).execute(any(Runnable.class));
         MDC.put(CORRELATION_ID_KEY, CORRELATION_ID);
         try {
-            // when
+
             service.alert(SlackAlertCategory.SERVER_5XX, SERVER_ERROR_CODE, failureAt(10));
             MDC.clear();
             pending.get().run();
 
-            // then
+
             assertThat(appender.list).hasSize(1);
             ILoggingEvent event = appender.list.getFirst();
             assertThat(event.getKeyValuePairs()).anySatisfy(pair -> {

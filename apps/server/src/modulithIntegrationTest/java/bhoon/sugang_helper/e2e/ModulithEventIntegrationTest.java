@@ -247,17 +247,17 @@ class ModulithEventIntegrationTest {
     @ExtendWith(OutputCaptureExtension.class)
     @DisplayName("실제 HTTP 오류 로그는 마스킹과 검색 필드를 유지한 한 행 JSON으로 출력된다")
     void httpFailureProducesValidRedactedJsonLogs(CapturedOutput output) throws Exception {
-        // given
+
         RuntimeException failure = new UnsupportedOperationException("token=private-runtime-token",
                 new IllegalArgumentException("cookie=private-runtime-cookie"));
         failure.addSuppressed(new IOException("email=private-runtime@example.invalid"));
         doThrow(failure).when(outbox).save(any());
 
-        // when
+
         HttpResponse<String> response = post("/crawl?mode=commit&token=private-query-token");
         List<JsonNode> records = jsonLogLines(output.getOut());
 
-        // then
+
         assertThat(response.statusCode()).isEqualTo(500);
         assertThat(records).isNotEmpty().allSatisfy(record -> {
             assertThat(record.isObject()).isTrue();
@@ -295,7 +295,7 @@ class ModulithEventIntegrationTest {
     @Test
     @DisplayName("전체 앱이 좌석 리스너를 발견하고 같은 결과의 Outbox를 한 번만 저장한다")
     void fullApplicationDiscoversOutboxListenerAndCommitsOnce() throws Exception {
-        // when & then
+
         assertThat(post("/crawl?mode=commit").statusCode()).isEqualTo(200);
 
         JsonNode state = state();
@@ -317,7 +317,7 @@ class ModulithEventIntegrationTest {
     @Test
     @DisplayName("호출자 실패는 강의·좌석 이력·성공 상태·Outbox를 함께 롤백한다")
     void callerFailureRollsBackCourseHistorySuccessAndOutbox() throws Exception {
-        // when & then
+
         assertThat(post("/crawl?mode=rollback").statusCode()).isEqualTo(500);
 
         assertCatalogRolledBack(state());
@@ -326,10 +326,10 @@ class ModulithEventIntegrationTest {
     @Test
     @DisplayName("Outbox 저장 실패는 앞서 저장한 청크도 롤백한다")
     void outboxFailureRollsBackAnEarlierWrittenChunk() throws Exception {
-        // given
+
         doThrow(new IllegalStateException("forced isolated outbox failure")).when(outbox).save(any());
 
-        // when & then
+
         assertThat(post("/crawl?mode=chunk-failure").statusCode()).isEqualTo(500);
 
         JsonNode state = state();
@@ -340,12 +340,12 @@ class ModulithEventIntegrationTest {
     @Test
     @DisplayName("탈퇴 리스너는 구독·문의·알림함 항목을 숨긴다")
     void fullApplicationDiscoversWithdrawalListeners() throws Exception {
-        // given
+
         seedInbox(1);
         loginFixture();
         assertThat(seatAlerts("").path("totalElements").asInt()).isEqualTo(1);
 
-        // when
+
         assertThat(post("/withdraw?rollback=false").statusCode()).isEqualTo(200);
 
         JsonNode state = state();
@@ -362,11 +362,11 @@ class ModulithEventIntegrationTest {
     @Test
     @DisplayName("호출자 실패는 모든 탈퇴 리스너의 DB 변경을 롤백한다")
     void callerFailureRollsBackAllWithdrawalListeners() throws Exception {
-        // given
+
         seedInbox(1);
         loginFixture();
 
-        // when & then
+
         assertThat(post("/withdraw?rollback=true").statusCode()).isEqualTo(500);
         assertWithdrawalRolledBack(state(), 2);
         loginFixture();
@@ -376,11 +376,11 @@ class ModulithEventIntegrationTest {
     @Test
     @DisplayName("탈퇴 리스너 실패가 HTTP 오류로 전달되고 계정 변경도 롤백된다")
     void withdrawalListenerFailureReachesHttpAndRollsBackAccount() throws Exception {
-        // given
+
         doThrow(new IllegalStateException("forced isolated feedback failure"))
                 .when(feedback).findAllByUserId(any());
 
-        // when & then
+
         assertThat(post("/withdraw?rollback=false").statusCode()).isEqualTo(500);
 
         assertWithdrawalRolledBack(state(), 1);
@@ -389,7 +389,7 @@ class ModulithEventIntegrationTest {
     @Test
     @DisplayName("자동 등록된 리스너는 트랜잭션 밖의 이벤트 처리를 거부한다")
     void automaticallyRegisteredListenersRejectEventsOutsideATransaction() throws Exception {
-        // when & then
+
         assertThat(post("/outside?event=seat").statusCode()).isEqualTo(500);
         assertThat(post("/outside?event=withdrawal").statusCode()).isEqualTo(500);
         assertCatalogRolledBack(state());
@@ -399,7 +399,7 @@ class ModulithEventIntegrationTest {
     @Test
     @DisplayName("인기순 정렬과 페이지 처리는 기존 검색 결과 순서를 유지한다")
     void popularitySortingAndPaginationKeepTheExistingQuerySemantics() throws Exception {
-        // when & then
+
         assertThat(post("/seed-search").statusCode()).isEqualTo(200);
 
         JsonNode first = search(Map.of("sortBy", "popular", "sortOrder", "desc"), 0);
@@ -422,7 +422,7 @@ class ModulithEventIntegrationTest {
     @Test
     @DisplayName("찜 검색은 모듈 계약을 거쳐 인증된 사용자의 목록만 조회한다")
     void wishedOnlySearchUsesTheAuthenticatedUserAcrossTheModuleContract() throws Exception {
-        // when & then
+
         assertThat(post("/seed-search").statusCode()).isEqualTo(200);
         loginFixture();
 
@@ -437,20 +437,20 @@ class ModulithEventIntegrationTest {
         @Test
         @DisplayName("발송 채널을 끈 상태에서 오래된 빈자리 알림을 정해진 순서와 크기로 조회하고 기호를 검색한다")
         void inboxPersistsSeatOpeningsAndPagesByOccurrenceAndId() throws Exception {
-            // given
+
             seedInbox(32);
             seedInboxViews();
             assertThat(get(INBOX).statusCode()).isEqualTo(401);
             loginFixture();
 
-            // when
+
             JsonNode first = seatAlerts("?size=1");
             JsonNode second = seatAlerts("?page=1");
             JsonNode literalMatch = seatAlerts("?keyword=%20sql%25_%21%20&read=UNREAD&type=SEAT_OPENED");
             JsonNode legacyMatch = seatAlerts("?courseName=sql%25_%21");
             JsonNode oldest = seatAlerts("?sort=OLDEST");
 
-            // then
+
             assertThat(first.path("number").asInt()).isZero();
             assertThat(second.path("number").asInt()).isEqualTo(1);
             assertThat(first.path("totalElements").asInt()).isEqualTo(33);
@@ -487,7 +487,7 @@ class ModulithEventIntegrationTest {
         @Test
         @DisplayName("알림 탭의 유형과 전체 읽음은 로그인한 사용자의 선택한 탭으로 제한된다")
         void inboxViewsAndReadMutationsAreScopedAndIdempotent() throws Exception {
-            // given
+
             seedInbox(2);
             seedInboxViews();
             loginFixture("?other=true");
@@ -495,7 +495,7 @@ class ModulithEventIntegrationTest {
             loginFixture();
             long readId = firstSeatAlert("?type=SEAT_OPENED").path("id").asLong();
 
-            // when & then
+
             List<String> inboxTypes = new ArrayList<>();
             inbox("").path("content").forEach(item -> inboxTypes.add(item.path("type").asText()));
             assertThat(inboxTypes).containsExactlyInAnyOrder("FEEDBACK_REPLY", "DELIVERY_FAILED", "DEVICE_REREGISTRATION");
@@ -536,7 +536,7 @@ class ModulithEventIntegrationTest {
         @Test
         @DisplayName("중요 공지만 알림함에 들어오고 공지 복원 뒤 같은 읽음 알림으로 확인한다")
         void importantAnnouncementPreservesItsInboxItemOnRestore() throws Exception {
-            // given
+
             simulatedProviderCall = true;
             given(emailSender.supports(NotificationChannel.EMAIL)).willReturn(true);
             assertThat(post("/enable-email").statusCode()).isEqualTo(200);
@@ -559,7 +559,7 @@ class ModulithEventIntegrationTest {
             assertThat(seatAlerts("?type=ANNOUNCEMENT").path("totalElements").asInt()).isEqualTo(1);
             mutateInbox("PATCH", "/" + inboxId + "/read");
 
-            // when
+
             loginFixture("?admin=true");
             assertThat(apiMutation("DELETE", ADMIN_ANNOUNCEMENTS + "/" + announcementId).statusCode()).isEqualTo(200);
             loginFixture();
@@ -572,7 +572,7 @@ class ModulithEventIntegrationTest {
             assertThat(apiMutation("PATCH", ADMIN_ANNOUNCEMENTS + "/" + announcementId + "/restore").statusCode())
                     .isEqualTo(200);
 
-            // then
+
             loginFixture();
             JsonNode restored = firstSeatAlert("?type=ANNOUNCEMENT&read=READ");
             assertThat(restored.path("id").asLong()).isEqualTo(inboxId);
@@ -584,7 +584,7 @@ class ModulithEventIntegrationTest {
         @Test
         @DisplayName("문의 답변과 최종 발송 실패는 작성자에게만 보이고 답변 삭제는 도착 알림만 숨긴다")
         void replyInboxIsPrivateAndFollowsReplyDeletion() throws Exception {
-            // given
+
             simulatedProviderCall = true;
             given(emailSender.supports(NotificationChannel.EMAIL)).willReturn(true);
             doThrow(new NotificationProviderException(ErrorCode.EMAIL_SEND_ERROR, false,
@@ -597,7 +597,7 @@ class ModulithEventIntegrationTest {
             assertThat(feedbacks.statusCode()).isEqualTo(200);
             long feedbackId = mapper.readTree(feedbacks.body()).path("content").get(0).path("id").asLong();
 
-            // when
+
             loginFixture("?admin=true");
             HttpResponse<String> reply = apiPost(ADMIN_FEEDBACKS + "/" + feedbackId + "/reply",
                     Map.of("content", "작성자에게만 보이는 답변"));
@@ -618,7 +618,7 @@ class ModulithEventIntegrationTest {
             loginFixture("?admin=true");
             assertThat(apiMutation("DELETE", ADMIN_FEEDBACKS + "/reply/" + replyId).statusCode()).isEqualTo(204);
 
-            // then
+
             loginFixture();
             assertThat(inbox("?type=FEEDBACK_REPLY").path("totalElements").asInt()).isZero();
             assertThat(inbox("?type=DELIVERY_FAILED").path("totalElements").asInt()).isEqualTo(1);
@@ -636,10 +636,10 @@ class ModulithEventIntegrationTest {
     @Test
     @DisplayName("기존 두 알림 URL은 실제 보안·CSRF 처리를 거쳐 이동한 서비스에 도달한다")
     void bothNotificationUrlsReachTheMovedUseCaseWithRealSecurityAndCsrf() throws Exception {
-        // given
+
         loginFixture();
 
-        // when & then
+
         for (String path : List.of("/api/v1/notifications/test", "/api/v1/users/notifications/test")) {
             HttpResponse<String> response = apiPost(path, Map.of());
             assertThat(response.statusCode()).isEqualTo(400);
@@ -652,14 +652,14 @@ class ModulithEventIntegrationTest {
     @Test
     @DisplayName("발송 제공자 실패는 커밋된 강의를 유지하고 재시도를 예약한다")
     void providerFailureDoesNotRollbackTheCommittedCatalogAndSchedulesRetry() throws Exception {
-        // given
+
         simulatedProviderCall = true;
         given(emailSender.supports(NotificationChannel.EMAIL)).willReturn(true);
         doThrow(new NotificationProviderException(ErrorCode.EMAIL_SEND_ERROR, true,
                 "isolated-provider-failure", 503, null))
                 .when(emailSender).sendDelivery(any(), anyString(), anyString(), anyString(), eq("/"));
 
-        // when & then
+
         assertThat(post("/enable-email").statusCode()).isEqualTo(200);
         assertThat(post("/crawl?mode=commit").statusCode()).isEqualTo(200);
 
@@ -679,14 +679,14 @@ class ModulithEventIntegrationTest {
     @Test
     @DisplayName("관리자 재전송과 감사 기록은 함께 커밋된다")
     void administratorReplayAndAuditCommitTogether() throws Exception {
-        // given
+
         long deliveryId = seedDeadLetterAndLoginAdmin();
 
-        // when
+
         HttpResponse<String> response = apiPost("/api/v1/admin/notification-deliveries/" + deliveryId
                 + "/replay", Map.of());
 
-        // then
+
         assertThat(response.statusCode()).isEqualTo(200);
         assertThat(state().path("pendingDeliveries").asInt()).isEqualTo(1);
         assertThat(state().path("audit").asInt()).isEqualTo(1);
@@ -695,15 +695,15 @@ class ModulithEventIntegrationTest {
     @Test
     @DisplayName("감사 기록 저장 실패는 관리자 재전송도 롤백한다")
     void auditFailureRollsBackAdministratorReplay() throws Exception {
-        // given
+
         long deliveryId = seedDeadLetterAndLoginAdmin();
         doThrow(new IllegalStateException("isolated audit failure")).when(audits).save(any());
 
-        // when
+
         HttpResponse<String> response = apiPost("/api/v1/admin/notification-deliveries/" + deliveryId
                 + "/replay", Map.of());
 
-        // then
+
         assertThat(response.statusCode()).isEqualTo(500);
         JsonNode state = state();
         assertThat(state.path("pendingDeliveries").asInt()).isZero();

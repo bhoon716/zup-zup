@@ -64,15 +64,15 @@ class TimetablePrimaryMigrationTest {
     @DisplayName("기존 대표 시간표를 다른 시간표로 변경하고 저장한다")
     @WithMockUser(username = SWITCH_USER_EMAIL)
     void switchesPrimaryTimetable() {
-        // given
+
         saveUser(SWITCH_USER_EMAIL);
         TimetableResponse next = timetableService.createTimetable(new TimetableRequest("변경할 시간표", false));
         TimetableResponse previous = timetableService.createTimetable(new TimetableRequest("기존 대표 시간표", true));
 
-        // when
+
         timetableService.setPrimary(next.getId());
 
-        // then
+
         assertPrimaryTimetable(next, previous);
     }
 
@@ -80,14 +80,14 @@ class TimetablePrimaryMigrationTest {
     @DisplayName("새 시간표를 대표로 생성하면 기존 시간표의 대표 설정을 해제한다")
     @WithMockUser(username = CREATE_USER_EMAIL)
     void createsTimetableAsPrimary() {
-        // given
+
         saveUser(CREATE_USER_EMAIL);
         TimetableResponse previous = timetableService.createTimetable(new TimetableRequest("기존 대표 시간표", true));
 
-        // when
+
         TimetableResponse next = timetableService.createTimetable(new TimetableRequest("새 대표 시간표", true));
 
-        // then
+
         assertPrimaryTimetable(next, previous);
     }
 

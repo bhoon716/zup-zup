@@ -58,14 +58,11 @@ class EventBackupTest(unittest.TestCase):
         return list((self.root / 'backups/events').glob('events-*'))
 
     def test_only_allowlisted_minimal_fields_are_atomically_published(self):
-        # given
         content = fixture() + fixture(event='http_request') + b'legacy private text\n'
-        # when
         code, output = self.run_export(content)
         snapshot, = self.snapshots()
         events = [json.loads(line) for line in gzip.decompress((snapshot / 'events.jsonl.gz').read_bytes()).splitlines()]
         manifest = json.loads((snapshot / 'events.jsonl.gz.manifest').read_text())
-        # then
         self.assertEqual(code, 0)
         self.assertEqual(events, [{'timestamp': STAMP, 'event': 'run_failed', 'level': 'ERROR',
                                   'stage': 'FETCH_PARSE', 'exceptionType': 'IllegalStateException', 'crawlerRunId': RUN_ID}])
@@ -88,15 +85,12 @@ class EventBackupTest(unittest.TestCase):
         self.assertEqual(set(p.name for p in snapshot.iterdir()), {'events.jsonl.gz', 'events.jsonl.gz.manifest', 'events.jsonl.gz.sha256', 'events.jsonl.gz.manifest.sha256'})
 
     def test_private_output_permission_failure_does_not_change_ownership_or_retry(self):
-        # given
         destination = self.root / 'backups/events'
         destination.mkdir(parents=True, mode=0o700)
         before = destination.stat()
         with patch.object(MODULE, '_private_file', side_effect=PermissionError('PRIVATE')), \
                 patch.object(MODULE.os, 'chown') as chown, patch.object(MODULE.os, 'chmod') as chmod:
-            # when
             code, output = self.run_export(fixture())
-        # then
         self.assertEqual(code, 1)
         self.assertEqual(self.snapshots(), [])
         self.assertEqual(self.commands, [])
@@ -107,28 +101,22 @@ class EventBackupTest(unittest.TestCase):
         chmod.assert_not_called()
 
     def test_invalid_optional_fields_and_user_fields_never_survive(self):
-        # given
         content = fixture(stage='private stage', exceptionType='https://secret', crawlerRunId='user@example.com', errorType={'secret': True})
-        # when
         code, _ = self.run_export(content)
         snapshot, = self.snapshots()
         record = json.loads(gzip.decompress((snapshot / 'events.jsonl.gz').read_bytes()))
-        # then
         self.assertEqual(code, 0)
         self.assertEqual(set(record), {'timestamp', 'event', 'level'})
 
     def test_known_failure_type_fields_are_validated_without_copying_raw_errors(self):
-        # given
         content = fixture(rootCauseType='IOException', originalType='RuntimeException',
                           recordingType='SQLException', alertType='TimeoutException',
                           rootType='UNUSED_PRIVATE', error={'message': 'PRIVATE'})
         content += fixture(rootCauseType='https://PRIVATE', originalType=['PRIVATE'],
                            recordingType='PRIVATE message', alertType='x' * 129)
-        # when
         code, _ = self.run_export(content)
         snapshot, = self.snapshots()
         records = [json.loads(line) for line in gzip.decompress((snapshot / 'events.jsonl.gz').read_bytes()).splitlines()]
-        # then
         self.assertEqual(code, 0)
         self.assertEqual(records[0]['rootCauseType'], 'IOException')
         self.assertEqual(records[0]['originalType'], 'RuntimeException')
@@ -138,101 +126,75 @@ class EventBackupTest(unittest.TestCase):
         self.assertTrue({'rootCauseType', 'originalType', 'recordingType', 'alertType'}.isdisjoint(records[1]))
 
     def test_invalid_required_fields_outside_window_and_unsupported_events_are_counted(self):
-        # given
         content = fixture(event=['secret']) + fixture(level='PRIVATE') + fixture(**{'@timestamp': '2026-11-07T00:00:00Z'}) + b'{broken\n'
-        # when
         code, _ = self.run_export(content)
         snapshot, = self.snapshots()
         manifest = json.loads((snapshot / 'events.jsonl.gz.manifest').read_text())
-        # then
         self.assertEqual(code, 0)
         self.assertEqual(manifest['recordCount'], 0)
         self.assertEqual(manifest['skippedLines'], 4)
 
     def test_nonzero_docker_exit_never_publishes_or_exposes_stderr(self):
-        # when
         code, output = self.run_export(fixture() + b'PRIVATE docker error\n', return_code=1)
-        # then
         self.assertEqual(code, 1)
         self.assertEqual(self.snapshots(), [])
         self.assertNotIn('PRIVATE', output)
         self.assertNotIn('"status": "ok"', output)
 
     def test_timeout_never_publishes(self):
-        # when
         code, _ = self.run_export(fixture(), delay=2, arguments=self.args + ['--timeout-seconds', '1'])
-        # then
         self.assertEqual(code, 1)
         self.assertEqual(self.snapshots(), [])
 
     def test_input_and_line_bounds_fail_without_publication(self):
-        # given
         for constant, limit, content in [('MAX_INPUT_BYTES', 10, fixture()), ('MAX_LINE_BYTES', 10, b'x' * 20)]:
             with self.subTest(constant=constant), patch.object(MODULE, constant, limit):
-                # when
                 code, _ = self.run_export(content)
-                # then
                 self.assertEqual(code, 1)
                 self.assertEqual(self.snapshots(), [])
 
     def test_publication_failure_leaves_no_success_or_temporary_snapshot(self):
-        # given
         with patch.object(MODULE.os, 'rename', side_effect=OSError('PRIVATE')):
-            # when
             code, output = self.run_export(fixture())
-        # then
         self.assertEqual(code, 1)
         self.assertEqual(list((self.root / 'backups/events').iterdir()), [])
         self.assertNotIn('PRIVATE', output)
 
     def test_invalid_arguments_never_start_docker(self):
-        # given
         cases = [['--container', '-bad'], ['--container', 'name;cat'], ['--since', '2026-11-07T00:00:00Z'], ['--until', SINCE], ['--timeout-seconds', '241']]
         for suffix in cases:
             with self.subTest(suffix=suffix), contextlib.redirect_stderr(io.StringIO()):
-                # when & then
                 with self.assertRaises(SystemExit) as failure:
                     self.run_export(arguments=self.args + suffix)
                 self.assertEqual(failure.exception.code, 2)
         self.assertEqual(self.commands, [])
 
     def test_default_window_is_ten_minutes_and_timeout_is_below_wrapper_limit(self):
-        # when
         options = MODULE._options(['--release-root', str(self.root)])
-        # then
         self.assertEqual((options.end - options.start).total_seconds(), 600)
         self.assertEqual(options.timeout_seconds, 210)
 
     def test_all_crawler_stages_are_kept_and_duplicate_json_keys_are_rejected(self):
-        # given
         content = fixture(stage='JUMP_BOOTSTRAP') + fixture(stage='COURSE_API')
         content += fixture().replace(b'"event": "run_failed"', b'"event":"api_error", "event":"run_failed"')
-        # when
         code, _ = self.run_export(content)
         snapshot, = self.snapshots()
         records = [json.loads(line) for line in gzip.decompress((snapshot / 'events.jsonl.gz').read_bytes()).splitlines()]
-        # then
         self.assertEqual(code, 0)
         self.assertEqual([record['stage'] for record in records], ['JUMP_BOOTSTRAP', 'COURSE_API'])
         self.assertEqual(json.loads((snapshot / 'events.jsonl.gz.manifest').read_text())['skippedLines'], 1)
 
     def test_destination_symlink_is_rejected_without_starting_docker(self):
-        # given
         (self.root / 'backups').symlink_to(self.root, target_is_directory=True)
-        # when
         code, _ = self.run_export(fixture())
-        # then
         self.assertEqual(code, 1)
         self.assertEqual(self.commands, [])
 
     def test_timestamp_alias_and_repeated_windows_are_supported(self):
-        # given
         record = json.loads(fixture())
         record['timestamp'] = record.pop('@timestamp')
-        # when
         first, _ = self.run_export(json.dumps(record).encode())
         second, _ = self.run_export(json.dumps(record).encode())
-        # then
         self.assertEqual((first, second), (0, 0))
         self.assertEqual(len(self.snapshots()), 2)
 

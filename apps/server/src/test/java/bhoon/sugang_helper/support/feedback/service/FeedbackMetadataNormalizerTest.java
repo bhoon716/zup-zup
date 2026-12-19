@@ -18,7 +18,7 @@ class FeedbackMetadataNormalizerTest {
     @Test
     @DisplayName("환경 메타데이터는 허용된 선택 필드만 정해진 순서로 보존한다")
     void preservesOnlyAllowedOptionalFieldsInFixedOrder() {
-        // when & then
+
         assertThat(normalizer.normalize("{\"language\":\" ko-KR \",\"os\":\" MacIntel \"}"))
                 .isEqualTo("{\"os\":\"MacIntel\",\"language\":\"ko-KR\"}");
         assertThat(normalizer.normalize("{}")).isEqualTo("{}");
@@ -36,14 +36,14 @@ class FeedbackMetadataNormalizerTest {
             "{\"os\":\"MacIntel\"} {}"
     })
     void rejectsMalformedOrOutOfSchemaMetadata(String metadata) {
-        // when & then
+
         assertInvalid(metadata);
     }
 
     @Test
     @DisplayName("크기 제한을 넘는 환경 메타데이터와 필드를 거부한다")
     void rejectsOversizedMetadataAndFields() {
-        // when & then
+
         assertInvalid(" ".repeat(513));
         assertInvalid("{\"os\":\"" + "o".repeat(129) + "\"}");
         assertInvalid("{\"language\":\"" + "l".repeat(36) + "\"}");

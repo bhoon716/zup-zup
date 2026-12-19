@@ -107,11 +107,11 @@ class ScheduleAuthorizationTest {
     @Test
     @DisplayName("일정과 디데이 선택 목록은 공개 배열 응답을 유지한다")
     void schedulesAndDdaySelectionArePublicRawArrays() throws Exception {
-        // given
+
         when(schedules.getUpcomingSchedules()).thenReturn(List.of(response()));
         when(schedules.getDdaySchedules()).thenReturn(List.of(response()));
 
-        // when & then
+
         mockMvc.perform(get("/api/v1/schedules"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$[0].scheduleType").value("수강신청"))
                 .andExpect(jsonPath("$[0].ddayEnabled").value(true))
@@ -127,14 +127,14 @@ class ScheduleAuthorizationTest {
     @DisplayName("모든 관리자 작업에는 관리자 권한이 필요하다")
     @ValueSource(strings = {"GET", "POST", "PUT", "DELETE", "PATCH"})
     void everyAdminOperationRequiresAnAdmin(String method) throws Exception {
-        // given
+
         String path = switch (method) {
             case "PUT", "DELETE" -> ADMIN_PATH + "/1";
             case "PATCH" -> ADMIN_PATH + "/1/restore";
             default -> ADMIN_PATH;
         };
 
-        // when & then
+
         mockMvc.perform(request(HttpMethod.valueOf(method), path).with(csrf().asHeader()).contentType(MediaType.APPLICATION_JSON)
                         .content(REQUEST))
                 .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("A001"));
@@ -146,14 +146,14 @@ class ScheduleAuthorizationTest {
     @Test
     @DisplayName("관리자 일정 CRUD는 상태 코드와 선택·복원 계약을 유지한다")
     void adminCrudKeepsStatusCodesAndSelectionAndRestorationContract() throws Exception {
-        // given
+
         when(schedules.getAllSchedules()).thenReturn(List.of(response()));
         when(schedules.createSchedule(any())).thenReturn(response());
         when(schedules.updateSchedule(eq(1L), any())).thenReturn(response());
         when(schedules.restoreSchedule(1L)).thenReturn(response());
         MockHttpSession admin = session("ROLE_ADMIN");
 
-        // when & then
+
         mockMvc.perform(get(ADMIN_PATH).session(admin)).andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].ddayEnabled").value(true));
         mockMvc.perform(post(ADMIN_PATH).with(csrf().asHeader()).session(admin).contentType(MediaType.APPLICATION_JSON).content(REQUEST))
@@ -170,7 +170,7 @@ class ScheduleAuthorizationTest {
     @Test
     @DisplayName("역전된 기간은 공통 오류이며 구형 디데이 API는 제공하지 않는다")
     void invertedPeriodIsACommonErrorAndLegacyDdayApiDoesNotExist() throws Exception {
-        // when & then
+
         mockMvc.perform(post(ADMIN_PATH).with(csrf().asHeader()).session(session("ROLE_ADMIN"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(REQUEST.replace("2026-10-27", "2026-10-25")))

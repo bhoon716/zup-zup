@@ -42,15 +42,15 @@ class AdminNotificationDeliveryServiceTest {
     @Test
     @DisplayName("DLQ 재전송은 발송 키를 유지하고 감사 기록 하나를 남긴다")
     void replayingDlqDeliveryKeepsItsKeyAndWritesOneAuditLog() {
-        // given
+
         SeatNotificationDelivery delivery = dlqDelivery();
         String idempotencyKey = delivery.getIdempotencyKey();
         when(deliveryRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(delivery));
 
-        // when
+
         AdminNotificationDeliveryResponse response = service.replay(ADMIN_ID, 1L, false);
 
-        // then
+
         assertThat(response.id()).isEqualTo(1L);
         assertThat(response.idempotencyKeyRetained()).isTrue();
         assertThat(delivery.getIdempotencyKey()).isEqualTo(idempotencyKey);
@@ -62,11 +62,11 @@ class AdminNotificationDeliveryServiceTest {
     @Test
     @DisplayName("명시적인 강제 옵션 없이는 발송 완료 작업을 재전송하지 못한다")
     void sentDeliveryCannotBeReplayedWithoutAnExplicitOverride() {
-        // given
+
         SeatNotificationDelivery delivery = sentDelivery();
         when(deliveryRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(delivery));
 
-        // when & then
+
         assertThatThrownBy(() -> service.replay(ADMIN_ID, 1L, false))
                 .isInstanceOf(CustomException.class)
                 .extracting("errorCode")
@@ -79,15 +79,15 @@ class AdminNotificationDeliveryServiceTest {
     @Test
     @DisplayName("명시적인 강제 옵션으로만 발송 완료 작업을 재전송한다")
     void sentDeliveryCanBeReplayedOnlyWithAnExplicitOverride() {
-        // given
+
         SeatNotificationDelivery delivery = sentDelivery();
         String idempotencyKey = delivery.getIdempotencyKey();
         when(deliveryRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(delivery));
 
-        // when
+
         service.replay(ADMIN_ID, 1L, true);
 
-        // then
+
         assertThat(delivery.getStatus()).isEqualTo(SeatNotificationDeliveryStatus.PENDING);
         assertThat(delivery.getIdempotencyKey()).isEqualTo(idempotencyKey);
         verify(adminAuditRecorder).recordDeliveryReplay(ADMIN_ID, 1L, "SENT", 0);

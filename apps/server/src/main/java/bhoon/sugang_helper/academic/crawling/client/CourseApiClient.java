@@ -21,7 +21,7 @@ public interface CourseApiClient {
             return fetchCourseDataStream(year, semester, Query.whole(certDivision), () -> { });
         }
 
-        /** 간격 제한을 통과해 POST 전송을 시작할 때 콜백을 호출한다. */
+
         InputStream fetchCourseDataStream(String year, String semester, Query query, Runnable onRequestStart);
 
         @Override

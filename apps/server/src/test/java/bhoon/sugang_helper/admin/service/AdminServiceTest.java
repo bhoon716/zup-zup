@@ -65,7 +65,7 @@ class AdminServiceTest {
     }, delimiter = '|', nullValues = "없음")
     @DisplayName("관리자 대시보드는 수집 대상 학기의 구독 수와 크롤러 상태를 반환한다")
     void getDashboardSnapshot(Long minutesAgo, String status) {
-        // given
+
         LocalDateTime lastCrawledAt = minutesAgo == null ? null : LocalDateTime.now().minusMinutes(minutesAgo);
         CrawlerAdminSnapshot crawlTarget = new CrawlerAdminSnapshot("2026", "U211600020");
         when(userIdentityQuery.countUsers()).thenReturn(100L);
@@ -74,10 +74,10 @@ class AdminServiceTest {
         when(crawlerStatusQuery.findLastSuccessAt()).thenReturn(Optional.ofNullable(lastCrawledAt));
         when(crawlerAdminSnapshotQuery.findCurrentAdminSnapshot()).thenReturn(crawlTarget);
 
-        // when
+
         AdminDashboardSnapshotResponse result = adminService.getDashboardSnapshot();
 
-        // then
+
         assertThat(result.getOverview().getTotalUsers()).isEqualTo(100L);
         assertThat(result.getOverview().getTotalActiveSubscriptions()).isEqualTo(50L);
         assertThat(result.getOverview().getCrawlingStatus()).isEqualTo(status);
@@ -88,12 +88,12 @@ class AdminServiceTest {
     @Test
     @DisplayName("테스트 알림 전송이 성공한다")
     void sendTestNotification_Success() {
-        // given
+
         String email = "test@example.com";
         NotificationRecipient recipient = new NotificationRecipient(
                 7L, false, email, email, true, true, false, null);
 
-        // when & then
+
         try (MockedStatic<SecurityUtil> securityUtil = mockStatic(SecurityUtil.class)) {
             securityUtil.when(SecurityUtil::getCurrentUserEmail).thenReturn(email);
             when(userNotificationQuery.findByEmail(email)).thenReturn(Optional.of(recipient));
@@ -108,10 +108,10 @@ class AdminServiceTest {
     @Test
     @DisplayName("사용자 미존재 시 테스트 알림 전송이 실패한다")
     void sendTestNotification_UserNotFound() {
-        // given
+
         String email = "notfound@example.com";
 
-        // when & then
+
         try (MockedStatic<SecurityUtil> securityUtil = mockStatic(SecurityUtil.class)) {
             securityUtil.when(SecurityUtil::getCurrentUserEmail).thenReturn(email);
             when(userNotificationQuery.findByEmail(email)).thenReturn(Optional.empty());

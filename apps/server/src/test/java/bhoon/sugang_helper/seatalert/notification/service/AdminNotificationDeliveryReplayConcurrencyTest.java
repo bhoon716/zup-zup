@@ -52,7 +52,7 @@ class AdminNotificationDeliveryReplayConcurrencyTest {
     @Test
     @DisplayName("동시 재전송은 DLQ 작업 하나를 변경하고 감사 기록 하나를 남긴다")
     void concurrentReplaysChangeOneDlqDeliveryAndWriteOneAuditLog() throws Exception {
-        // given
+
         SeatNotificationOutbox outbox = outboxRepository.saveAndFlush(SeatNotificationOutbox.builder()
                 .courseKey("course-key")
                 .courseName("Course")
@@ -74,7 +74,7 @@ class AdminNotificationDeliveryReplayConcurrencyTest {
         CountDownLatch start = new CountDownLatch(1);
         ExecutorService executor = Executors.newFixedThreadPool(2);
 
-        // when & then
+
         try {
             Future<Boolean> first = executor.submit(() -> replayTask(adminId, deliveryId, ready, start));
             Future<Boolean> second = executor.submit(() -> replayTask(adminId, deliveryId, ready, start));

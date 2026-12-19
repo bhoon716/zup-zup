@@ -25,7 +25,7 @@ class SeatNotificationBacklogRepositoryTest {
     @Test
     @DisplayName("대기열 집계는 만료된 선점을 포함하고 미래 재시도·활성 선점·완료·DLQ를 제외한다")
     void countsOnlyReadyDeliveriesAndExpiredClaims() {
-        // given
+
         LocalDateTime now = LocalDateTime.now().withNano(0);
         LocalDateTime readyAt = now.minusMinutes(20);
         SeatNotificationOutbox outbox = outboxRepository.saveAndFlush(SeatNotificationOutbox.builder()
@@ -47,11 +47,11 @@ class SeatNotificationBacklogRepositoryTest {
         web.replay(now);
         deliveryRepository.saveAllAndFlush(List.of(ready, expired, future, active, sent, dead, web));
 
-        // when
+
         var backlogs = deliveryRepository.findReadyBacklog(SeatNotificationDeliveryStatus.PENDING,
                 SeatNotificationDeliveryStatus.PROCESSING, now);
 
-        // then
+
         assertThat(backlogs).hasSize(2).anySatisfy(backlog -> {
             assertThat(backlog.getChannel()).isEqualTo(NotificationChannel.EMAIL);
             assertThat(backlog.getDepth()).isEqualTo(2);

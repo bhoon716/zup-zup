@@ -123,17 +123,17 @@ class WebPushDeliveryTest {
     @DisplayName("만료된 구독이 다른 기기의 발송을 막지 않는다")
     @ValueSource(strings = {FIRST, SECOND})
     void expiredSubscriptionDoesNotPreventDeliveryToTheOtherDevice(String expired) {
-        // given
+
         stubSender(target -> {
             if (target.equals(expired)) {
                 throw invalidSubscription();
             }
         });
 
-        // when
+
         processReadyDelivery();
 
-        // then
+
         assertThat(attemptedTargets).containsExactly(FIRST, SECOND);
         assertDelivery(SeatNotificationDeliveryStatus.SENT, SeatNotificationOutboxStatus.COMPLETED, 0);
         assertSuccessfulHistory();
@@ -147,15 +147,15 @@ class WebPushDeliveryTest {
     @Test
     @DisplayName("모든 구독이 만료되면 기존 영구 실패 정산을 유지한다")
     void allExpiredSubscriptionsKeepTheExistingPermanentFailureSettlement() {
-        // given
+
         stubSender(target -> {
             throw invalidSubscription();
         });
 
-        // when
+
         processReadyDelivery();
 
-        // then
+
         assertThat(attemptedTargets).containsExactly(FIRST, SECOND);
         assertThat(devices).isEmpty();
         verify(notices).recordReregistration(1L, "web:expired:" + device(SECOND).id(), COURSE_KEY, "Course");
@@ -169,7 +169,7 @@ class WebPushDeliveryTest {
     @DisplayName("일시적 오류는 발송 전체의 재시도와 같은 멱등 키를 유지한다")
     @ValueSource(ints = {0, 1})
     void temporaryFailureKeepsWholeDeliveryRetryAndTheSameIdempotencyKey(int failedTargetIndex) {
-        // given
+
         String failed = TARGETS.get(failedTargetIndex);
         stubSender(target -> {
             if (target.equals(failed)) {
@@ -178,15 +178,15 @@ class WebPushDeliveryTest {
             }
         });
 
-        // when
+
         processReadyDelivery();
 
-        // then
+
         assertDelivery(SeatNotificationDeliveryStatus.PENDING, SeatNotificationOutboxStatus.PROCESSING, 1);
         assertThat(histories.findAll()).isEmpty();
         assertThat(attemptedTargets).containsExactlyElementsOf(TARGETS);
 
-        // given
+
         String key = delivery().getIdempotencyKey();
         SeatNotificationDelivery ready = delivery();
         List<String> allAttemptTargets = new ArrayList<>(TARGETS);
@@ -196,10 +196,10 @@ class WebPushDeliveryTest {
         deliveries.saveAndFlush(ready);
         stubSender(target -> { });
 
-        // when
+
         processReadyDelivery();
 
-        // then
+
         assertThat(attemptedTargets).containsExactlyElementsOf(allAttemptTargets);
         assertThat(attemptedKeys).containsOnly(NotificationDeliveryIdempotencyKey.providerKey(key));
         assertDelivery(SeatNotificationDeliveryStatus.SENT, SeatNotificationOutboxStatus.COMPLETED, 1);
@@ -209,7 +209,7 @@ class WebPushDeliveryTest {
     @Test
     @DisplayName("그 밖의 웹 푸시 영구 오류는 무시하지 않는다")
     void otherPermanentWebPushErrorsAreNotIgnored() {
-        // given
+
         stubSender(target -> {
             if (target.equals(SECOND)) {
                 throw new NotificationProviderException(ErrorCode.WEB_PUSH_MISSING_KEYS,
@@ -219,7 +219,7 @@ class WebPushDeliveryTest {
 
         processReadyDelivery();
 
-        // when & then
+
         assertThat(attemptedTargets).containsExactly(FIRST, SECOND);
         assertDelivery(SeatNotificationDeliveryStatus.DLQ, SeatNotificationOutboxStatus.DLQ, 1);
         assertThat(histories.findAll()).isEmpty();

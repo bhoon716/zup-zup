@@ -29,11 +29,11 @@ class CourseEmojiReviewRepositoryTest {
     @Test
     @DisplayName("같은 외부교원N이면 이전 학기 이모지 리뷰를 조회한다")
     void findEmojiStatsBySubjectCodeAndProfessor_loadsLegacyReviewsForExternalInstructor() {
-        // given
+
         Course legacyCourse = courseRepository.saveAndFlush(course(LEGACY_COURSE_KEY, "외부교원1", "U211600010"));
         Course currentCourse = courseRepository.saveAndFlush(course(CURRENT_COURSE_KEY, "외부교원1", "U211600020"));
 
-        // when
+
         emojiReviewRepository.saveAndFlush(CourseEmojiReview.builder()
                 .courseKey(legacyCourse.getCourseKey())
                 .userId(1L)
@@ -45,7 +45,7 @@ class CourseEmojiReviewRepositoryTest {
                 scope.subjectCode(), scope.professor());
         List<CourseEmojiStats> stats = emojiReviewRepository.findEmojiStatsByCourseKeys(courseKeys, 1L);
 
-        // then
+
         assertThat(scope.hasIdentifiableProfessor()).isTrue();
         assertThat(stats).containsExactly(new CourseEmojiStats("👍", 1L, 1));
     }
@@ -53,11 +53,11 @@ class CourseEmojiReviewRepositoryTest {
     @Test
     @DisplayName("실제 교수명이 있는 강의는 같은 과목의 다른 교수 이모지를 섞지 않는다")
     void findEmojiStatsBySubjectCodeAndProfessor_keepsKnownProfessorScoped() {
-        // given
+
         Course kimCourse = courseRepository.saveAndFlush(course(LEGACY_COURSE_KEY, "김교수", "U211600010"));
         Course leeCourse = courseRepository.saveAndFlush(course(CURRENT_COURSE_KEY, "이교수", "U211600020"));
 
-        // when
+
         emojiReviewRepository.saveAndFlush(CourseEmojiReview.builder()
                 .courseKey(kimCourse.getCourseKey())
                 .userId(1L)
@@ -74,7 +74,7 @@ class CourseEmojiReviewRepositoryTest {
                 scope.subjectCode(), scope.professor());
         List<CourseEmojiStats> stats = emojiReviewRepository.findEmojiStatsByCourseKeys(courseKeys, 1L);
 
-        // then
+
         assertThat(stats).containsExactly(new CourseEmojiStats("👍", 1L, 1));
     }
 

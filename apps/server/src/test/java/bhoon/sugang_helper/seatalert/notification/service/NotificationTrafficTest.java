@@ -29,7 +29,7 @@ class NotificationTrafficTest {
     @Test
     @DisplayName("한국 시간 정각과 자정으로 성공한 외부 발송을 집계하고 빈 구간을 0으로 채운다")
     void countsSuccessfulDeliveriesByKoreanHourAndDay() {
-        // given
+
         long feedback = inbox("FEEDBACK_REPLY", "2026-10-10T12:00");
         long announcement = inbox("ANNOUNCEMENT", "2026-10-10T12:00");
         long seatInbox = inbox("SEAT_OPENED", SEOUL_MIDNIGHT_UTC);
@@ -47,11 +47,11 @@ class NotificationTrafficTest {
         delivery("announcement-web", announcement, SENT, SEOUL_MIDNIGHT_UTC);
         var traffic = new NotificationTrafficService(repository, UTC_CLOCK);
 
-        // when
+
         var hourly = traffic.findRecent(Range.LAST_24_HOURS);
         var daily = traffic.findRecent(Range.LAST_7_DAYS);
 
-        // then
+
         assertThat(hourly).hasSize(24);
         assertThat(hourly.getFirst()).isEqualTo(bucket("01:00", "2026-10-12T01:00+09:00", 0, 0, 0));
         assertThat(hourly.get(22)).isEqualTo(bucket("23:00", "2026-10-12T23:00+09:00", 1, 2, 0));

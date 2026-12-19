@@ -45,15 +45,15 @@ class CustomOAuth2UserServiceTest {
     @Test
     @DisplayName("외부 제공자 식별 정보를 인증 principal로 변환한다")
     void mapsProviderIdentityToTheAuthenticatedPrincipal() {
-        // given
+
         OAuth2User delegate = delegateUser(Map.of(EMAIL_ATTRIBUTE, EMAIL, "name", NAME, "sub", SUBJECT));
         given(accountProvisioner.findOrCreate(ISSUER, SUBJECT, EMAIL, NAME))
                 .willReturn(new AuthenticatedUser(1L, "original@example.com", Role.ADMIN.getKey()));
 
-        // when
+
         OAuth2User result = serviceReturning(delegate).loadUser(oauth2UserRequest());
 
-        // then
+
         assertThat(result.getName()).isEqualTo(SUBJECT);
         assertThat(result.getAuthorities()).extracting(GrantedAuthority::getAuthority)
                 .containsExactly(Role.ADMIN.getKey());
@@ -68,13 +68,13 @@ class CustomOAuth2UserServiceTest {
     @Test
     @DisplayName("계정 연결 충돌은 OAuth 인증 실패로 변환한다")
     void convertsAccountBindingConflictToAnOAuthAuthenticationFailure() {
-        // given
+
         OAuth2User delegate = delegateUser(Map.of(EMAIL_ATTRIBUTE, EMAIL, "name", NAME, "sub", "different-subject"));
         given(accountProvisioner.findOrCreate(ISSUER, "different-subject", EMAIL, NAME))
                 .willThrow(new OAuthAccountProvisioningException(
                         "oauth_identity_conflict", "이미 연동된 OAuth 계정입니다."));
 
-        // when & then
+
         assertThatThrownBy(() -> serviceReturning(delegate).loadUser(oauth2UserRequest()))
                 .isInstanceOf(OAuth2AuthenticationException.class)
                 .hasMessageContaining("이미 연동된 OAuth 계정");
@@ -83,10 +83,10 @@ class CustomOAuth2UserServiceTest {
     @Test
     @DisplayName("외부 제공자 필수 속성 누락은 계정 생성 전에 거부한다")
     void rejectsMissingProviderAttributesBeforeProvisioningAnAccount() {
-        // given
+
         OAuth2User delegate = delegateUser(Map.of("name", NAME, "sub", SUBJECT));
 
-        // when & then
+
         assertThatThrownBy(() -> serviceReturning(delegate).loadUser(oauth2UserRequest()))
                 .isInstanceOf(OAuth2AuthenticationException.class)
                 .hasMessageContaining(EMAIL_ATTRIBUTE);

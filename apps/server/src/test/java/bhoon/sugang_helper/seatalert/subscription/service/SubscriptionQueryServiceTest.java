@@ -66,7 +66,7 @@ class SubscriptionQueryServiceTest {
     @Test
     @DisplayName("수신 대상은 취소된 구독을 제외하고 통계는 지정 학기의 활성 구독만 집계한다")
     void countsActiveSubscriptionsForRequestedTerm() {
-        // given
+
         String courseKey = "2026:U211600020:SUBJECT:01";
         Subscription cancelled = subscription(2L, courseKey);
         cancelled.cancel();
@@ -80,7 +80,7 @@ class SubscriptionQueryServiceTest {
         Long subscribed = saveOutbox(courseKey);
         Long empty = saveOutbox("missing-course");
 
-        // when & then
+
         assertThat(queryService.findActiveRecipientIdsByOutboxId(List.of(subscribed, empty)))
                 .containsOnlyKeys(subscribed).containsEntry(subscribed, List.of(1L));
         assertThat(queryService.countActiveSubscriptions("2026", "U211600020")).isEqualTo(2);
@@ -96,7 +96,7 @@ class SubscriptionQueryServiceTest {
             "delete from seat_notification_outbox where course_key = '" + COURSE_KEY + "'"
     }, executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
     void onlyFirstSubscriptionReceivesEarlierOpenings(boolean unsubscribeAll) {
-        // given
+
         long userId = 1L;
         TrackedSemester trackedSemester = new TrackedSemester("2026", "U211600010");
         CourseSummary course = new CourseSummary(COURSE_KEY, COURSE_KEY, "1", "자료구조", "교수", 30, 0,
@@ -114,7 +114,7 @@ class SubscriptionQueryServiceTest {
         setSubscriptionCreatedAt(firstId, subscribedAt.minusSeconds(1));
         assertThat(queryService.findActiveRecipientIdsByOutboxId(List.of(earlier))).containsEntry(earlier, List.of(userId));
 
-        // when
+
         if (unsubscribeAll) {
             subscriptionService.unsubscribeAll();
         } else {
@@ -123,7 +123,7 @@ class SubscriptionQueryServiceTest {
         Long nextId = subscriptionService.subscribe(request).getId();
         setSubscriptionCreatedAt(nextId, subscribedAt);
 
-        // then
+
         assertThat(nextId).isNotEqualTo(firstId);
         assertThatThrownBy(() -> subscriptionService.unsubscribe(firstId))
                 .isInstanceOfSatisfying(CustomException.class, exception ->

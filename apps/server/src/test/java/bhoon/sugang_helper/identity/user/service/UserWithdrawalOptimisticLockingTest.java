@@ -30,7 +30,7 @@ class UserWithdrawalOptimisticLockingTest {
     @DisplayName("오래된 알림 설정 저장은 탈퇴한 계정을 복구할 수 없다")
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     void staleSettingsUpdateCannotRestoreAWithdrawnAccount() {
-        // given
+
         TransactionTemplate transactions = new TransactionTemplate(transactionManager);
         transactions.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         User savedUser = transactions.execute(status -> userRepository.saveAndFlush(User.builder()
@@ -40,7 +40,7 @@ class UserWithdrawalOptimisticLockingTest {
                 .build()));
         User staleUser = transactions.execute(status -> userRepository.findById(savedUser.getId()).orElseThrow());
 
-        // when
+
         transactions.executeWithoutResult(status -> {
             User withdrawingUser = userRepository.findById(savedUser.getId()).orElseThrow();
             withdrawingUser.withdraw();
@@ -49,7 +49,7 @@ class UserWithdrawalOptimisticLockingTest {
 
         staleUser.updateSettings("notify@example.com", true, false, false);
 
-        // then
+
         assertThatThrownBy(() -> transactions.executeWithoutResult(status -> userRepository.saveAndFlush(staleUser)))
                 .isInstanceOf(ObjectOptimisticLockingFailureException.class);
         User persistedUser = transactions.execute(status -> userRepository.findById(savedUser.getId()).orElseThrow());

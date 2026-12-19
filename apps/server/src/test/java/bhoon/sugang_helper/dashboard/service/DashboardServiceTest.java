@@ -51,7 +51,7 @@ class DashboardServiceTest {
     @Test
     @DisplayName("대시보드 스냅샷을 한 번에 조회한다")
     void getDashboardSnapshot() {
-        // given
+
         UserDashboardProfile user = new UserDashboardProfile(
                 7L, "user@example.com", "홍길동", "USER", "user@example.com",
                 true, true, true, null, false);
@@ -69,10 +69,10 @@ class DashboardServiceTest {
         when(upcomingScheduleQuery.findUpcomingSchedules()).thenReturn(List.of(schedule));
         when(dashboardAnnouncementQuery.findDashboardAnnouncements(4)).thenReturn(List.of(announcement));
 
-        // when
+
         DashboardSnapshotResponse result = dashboardService.getDashboardSnapshot();
 
-        // then
+
         assertThat(result.getUser().name()).isEqualTo("홍길동");
         assertThat(result.getNotifications()).hasSize(1);
         assertThat(result.getNotifications().get(0).courseKey()).isEqualTo("TEST-101");
@@ -91,7 +91,7 @@ class DashboardServiceTest {
     @Test
     @DisplayName("비로그인 사용자는 공용 데이터만 조회한다")
     void getDashboardSnapshotForGuest() {
-        // given
+
         ScheduleSummary schedule = new ScheduleSummary(1L, "종강", null, null, null, null, "D-2");
         AnnouncementPreview announcement = new AnnouncementPreview(
                 1L, "테스트 공지", "미리보기용 본문", true, LocalDateTime.now());
@@ -100,10 +100,10 @@ class DashboardServiceTest {
         when(upcomingScheduleQuery.findUpcomingSchedules()).thenReturn(List.of(schedule));
         when(dashboardAnnouncementQuery.findDashboardAnnouncements(4)).thenReturn(List.of(announcement));
 
-        // when
+
         DashboardSnapshotResponse result = dashboardService.getDashboardSnapshot();
 
-        // then
+
         assertThat(result.getUser()).isNull();
         assertThat(result.getNotifications()).isEmpty();
         assertThat(result.getPrimaryTimetable()).isNull();

@@ -45,7 +45,7 @@ public class CourseCrawlFetcher {
     private static final List<Query> MAJOR_GRADE_QUERIES = List.of(
             majorByGrade(1), majorByGrade(2), majorByGrade(3), majorByGrade(4),
             majorByGrade(5), majorByGrade(6), majorByGrade(0));
-    // 기본 분류에서는 응답이 오래 걸린 조회를 먼저 시작한다.
+
     private static final List<Query> PARTITIONED_REQUEST_ORDER = List.of(
             Query.whole("5"), majorByGrade(2), majorByGrade(3), majorByGrade(4), Query.whole("2"), majorByGrade(1),
             majorByGrade(5), majorByGrade(6), majorByGrade(0), Query.whole("7"), Query.whole("3"), Query.whole("4"));
@@ -140,7 +140,7 @@ public class CourseCrawlFetcher {
                 var started = new CountDownLatch(1);
                 futures.add(executor.submit(TASK_DECORATOR.decorateCallable(() -> {
                     try {
-                        // 실제 HTTP 요청 간격은 세션에서 적용하고, 응답 완료는 기다리지 않는다.
+
                         return fetchSingleChunk(session, year, semester, scheduled, started::countDown);
                     } catch (RuntimeException | Error failure) {
                         firstFailure.compareAndSet(null, failure);

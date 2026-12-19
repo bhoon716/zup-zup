@@ -30,7 +30,7 @@ class DashboardSnapshotResponseContractTest {
     @Test
     @DisplayName("소유 모듈의 계약을 조합해도 대시보드 JSON 필드를 보존한다")
     void preservesDashboardJsonFieldsAcrossOwnerContracts() {
-        // given
+
         DashboardNotificationResult notification = new DashboardNotificationResult(
                 1L, "CS101", "공석 발생", "알림", NotificationChannel.EMAIL, LocalDateTime.of(2026, 9, 29, 10, 0));
         DashboardPrimaryTimetableResult primaryTimetable = new DashboardPrimaryTimetableResult(
@@ -55,10 +55,10 @@ class DashboardSnapshotResponseContractTest {
         DashboardSnapshotResponse response = DashboardSnapshotResponse.forSignedInUser(
                 user, List.of(notification), primaryTimetable, List.of(upcomingSchedule), List.of(announcementPreview));
 
-        // when
+
         JsonNode json = objectMapper.valueToTree(response);
 
-        // then
+
         assertThat(json.path("notifications").get(0).has("sentAt")).isTrue();
         assertThat(json.path("notifications").get(0).has("courseKey")).isTrue();
         assertThat(json.path("primaryTimetable").has("isPrimary")).isTrue();

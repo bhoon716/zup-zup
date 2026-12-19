@@ -15,8 +15,6 @@ PYLOG
 RELEASE_ROOT="${RELEASE_ROOT:-/home/ubuntu/jbnu-sugang-helper}"
 BACKUP_DIR="${RELEASE_ROOT}/backups/export"
 BACKUP_INCLUDE_UPLOADS="${BACKUP_INCLUDE_UPLOADS:-1}"
-# An explicit readable host path is optional. Default uses the app's existing mount,
-# so the ordinary backup owner never needs Docker data-root filesystem permissions.
 UPLOADS_VOL_PATH="${UPLOADS_VOL_PATH:-}"
 [[ "$BACKUP_INCLUDE_UPLOADS" = 0 || "$BACKUP_INCLUDE_UPLOADS" = 1 ]] || {
   log_backup_event failed preflight 'BACKUP_INCLUDE_UPLOADS는 0(DB만 포함) 또는 1(업로드 필수)이어야 합니다.' >&2; exit 1;
@@ -75,7 +73,6 @@ if [ "$BACKUP_INCLUDE_UPLOADS" = 0 ]; then
   printf 'uploads=excluded\n' >> "${STAGING_DIR}/backup.manifest"
 fi
 (cd "$STAGING_DIR" && shasum -a 256 backup.manifest > backup.manifest.sha256)
-# Audit facts have a separate long-lived retention scope. Failure still prevents bundle publication.
 RELEASE_ROOT="$RELEASE_ROOT" bash "$(dirname "$0")/backup-admin-audit.sh"
 mv "$STAGING_DIR" "${BACKUP_DIR}/${BUNDLE_NAME}"
 log_backup_event success complete '전체 백업 묶음을 저장했습니다.' "$BUNDLE_NAME"

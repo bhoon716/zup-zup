@@ -30,7 +30,7 @@ class RedisConfigTest {
     @Test
     @DisplayName("Redis 장애 후 재연결 중에는 요청을 빠르게 실패 처리한다")
     void redisClientFailsFastWhileReconnectingAfterAnOutage() {
-        // when & then
+
         contextRunner.run(context -> {
             LettuceConnectionFactory factory = context.getBean(LettuceConnectionFactory.class);
             var clientConfiguration = factory.getClientConfiguration();

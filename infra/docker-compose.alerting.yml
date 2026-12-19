@@ -1,4 +1,3 @@
-# Opt-in only. See alertmanager/README.md before provisioning any credentials.
 services:
   alertmanager:
     image: ${ALERTMANAGER_IMAGE:?ALERTMANAGER_IMAGE must be an approved prom/alertmanager digest}

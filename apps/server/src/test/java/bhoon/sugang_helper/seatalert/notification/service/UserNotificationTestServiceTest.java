@@ -39,10 +39,10 @@ class UserNotificationTestServiceTest {
     @Test
     @DisplayName("인증된 활성 수신자에게 테스트 알림을 요청한다")
     void sendsForTheAuthenticatedActiveRecipient() {
-        // given
+
         given(recipients.findByEmail(EMAIL)).willReturn(Optional.of(recipient(false, true)));
 
-        // when & then
+
         try (var security = mockStatic(SecurityUtil.class)) {
             security.when(SecurityUtil::getCurrentUserEmail).thenReturn(EMAIL);
 
@@ -55,10 +55,10 @@ class UserNotificationTestServiceTest {
     @Test
     @DisplayName("활성 채널이 없으면 발송 전에 거부한다")
     void rejectsDisabledChannelsBeforeSending() {
-        // given
+
         given(recipients.findByEmail(EMAIL)).willReturn(Optional.of(recipient(false, false)));
 
-        // when & then
+
         try (var security = mockStatic(SecurityUtil.class)) {
             security.when(SecurityUtil::getCurrentUserEmail).thenReturn(EMAIL);
 
@@ -72,10 +72,10 @@ class UserNotificationTestServiceTest {
     @Test
     @DisplayName("탈퇴한 수신자의 테스트 알림을 거부한다")
     void rejectsWithdrawnRecipients() {
-        // given
+
         given(recipients.findByEmail(EMAIL)).willReturn(Optional.of(recipient(true, true)));
 
-        // when & then
+
         try (var security = mockStatic(SecurityUtil.class)) {
             security.when(SecurityUtil::getCurrentUserEmail).thenReturn(EMAIL);
 
@@ -89,10 +89,10 @@ class UserNotificationTestServiceTest {
     @Test
     @DisplayName("존재하지 않는 수신자의 테스트 알림을 거부한다")
     void rejectsMissingRecipients() {
-        // given
+
         given(recipients.findByEmail(EMAIL)).willReturn(Optional.empty());
 
-        // when & then
+
         try (var security = mockStatic(SecurityUtil.class)) {
             security.when(SecurityUtil::getCurrentUserEmail).thenReturn(EMAIL);
 
@@ -104,15 +104,15 @@ class UserNotificationTestServiceTest {
     @Test
     @DisplayName("이메일을 선택하지 않은 온보딩 테스트에는 이메일 발송 주소를 지정하지 않는다")
     void onlyResolvesDraftEmailWhenSelected() {
-        // given
+
         NotificationRecipient user = recipient(false, false);
         given(onboardingRecipients.requireCurrentOnboardingTestRecipient(null)).willReturn(user);
         List<NotificationChannel> channels = List.of(NotificationChannel.WEB);
 
-        // when
+
         service.sendOnboardingTestNotification(EMAIL, channels);
 
-        // then
+
         verify(notifications).sendOnboardingTestNotification(user, channels);
     }
 

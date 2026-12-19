@@ -135,7 +135,7 @@ class FeedbackServiceTest {
     @Test
     @DisplayName("사용자가 이미지를 포함하여 피드백을 등록한다.")
     void createFeedbackWithImages() {
-        // given
+
         Long userId = 1L;
         UserIdentity user = new UserIdentity(userId, false);
         given(userIdentityQuery.requireCurrentUser()).willReturn(user);
@@ -148,10 +148,10 @@ class FeedbackServiceTest {
         given(fileUploadService.uploadImages(anyList())).willReturn(List.of("/uploads/img1.png"));
         given(mockFile.getOriginalFilename()).willReturn("test.png");
 
-        // when
+
         feedbackService.createFeedbackForCurrentUser(request, files, null);
 
-        // then
+
         verify(feedbackRepository).save(any(Feedback.class));
         InOrder storageOrder = inOrder(fileUploadService, feedbackAttachmentRepository);
         storageOrder.verify(fileUploadService).uploadImages(anyList());
@@ -162,7 +162,7 @@ class FeedbackServiceTest {
     @Test
     @DisplayName("정규화된 이미지의 다운로드 이름은 실제 저장 확장자를 사용한다.")
     void createFeedbackStoresFilenameMatchingSanitizedImage() {
-        // given
+
         Long userId = 1L;
         UserIdentity user = new UserIdentity(userId, false);
         given(userIdentityQuery.requireCurrentUser()).willReturn(user);
@@ -173,10 +173,10 @@ class FeedbackServiceTest {
         given(fileUploadService.uploadImages(anyList())).willReturn(List.of("/uploads/normalized.jpg"));
         given(jpeg.getOriginalFilename()).willReturn("canvas.jpg");
 
-        // when
+
         feedbackService.createFeedbackForCurrentUser(request, List.of(jpeg), null);
 
-        // then
+
         ArgumentCaptor<FeedbackAttachment> attachmentCaptor =
                 ArgumentCaptor.forClass(FeedbackAttachment.class);
         verify(feedbackAttachmentRepository).save(attachmentCaptor.capture());
@@ -186,15 +186,15 @@ class FeedbackServiceTest {
     @Test
     @DisplayName("손상된 환경 메타데이터는 저장과 요청 카운터 증가 전에 거부한다.")
     void createFeedback_rejectsMalformedMetadataBeforeSaving() {
-        // given
+
         Long userId = 1L;
         given(userIdentityQuery.requireCurrentUser()).willReturn(new UserIdentity(userId, false));
         FeedbackCreateRequest request = new FeedbackCreateRequest(FeedbackType.BUG, "제목", "내용", "{");
 
-        // when
+
         Throwable thrown = catchThrowable(() -> feedbackService.createFeedbackForCurrentUser(request, List.of(), null));
 
-        // then
+
         assertThat(thrown)
                 .isInstanceOf(CustomException.class)
                 .hasFieldOrPropertyWithValue(ERROR_CODE_FIELD, ErrorCode.INVALID_INPUT);
@@ -206,7 +206,7 @@ class FeedbackServiceTest {
     @Test
     @DisplayName("허용된 환경 메타데이터는 고정된 허용 키 순서로 저장한다.")
     void createFeedback_normalizesAllowedMetadataBeforeSaving() {
-        // given
+
         Long userId = 1L;
         UserIdentity user = new UserIdentity(userId, false);
         given(userIdentityQuery.requireCurrentUser()).willReturn(user);
@@ -216,10 +216,10 @@ class FeedbackServiceTest {
         given(redisService.increment(any(), any())).willReturn(1L);
         given(feedbackRepository.save(any(Feedback.class))).willAnswer(invocation -> invocation.getArgument(0));
 
-        // when
+
         feedbackService.createFeedbackForCurrentUser(request, List.of(), null);
 
-        // then
+
         ArgumentCaptor<Feedback> feedbackCaptor = ArgumentCaptor.forClass(Feedback.class);
         verify(feedbackRepository).save(feedbackCaptor.capture());
         assertThat(feedbackCaptor.getValue().getMetaInfo())
@@ -229,7 +229,7 @@ class FeedbackServiceTest {
     @Test
     @DisplayName("요청 한도를 초과한 사용자는 429 예외를 받는다.")
     void createFeedback_rejectsRateLimitedUser() {
-        // given
+
         Long userId = 1L;
         UserIdentity user = new UserIdentity(userId, false);
         given(userIdentityQuery.requireCurrentUser()).willReturn(user);
@@ -237,7 +237,7 @@ class FeedbackServiceTest {
         given(userIdentityQuery.findById(userId)).willReturn(Optional.of(user));
         given(redisService.increment(any(), any())).willReturn(3L);
 
-        // when & then
+
         assertThatThrownBy(() -> feedbackService.createFeedbackForCurrentUser(request, List.of(), CLIENT_IP))
                 .isInstanceOf(CustomException.class)
                 .hasFieldOrPropertyWithValue(ERROR_CODE_FIELD, ErrorCode.TOO_MANY_REQUESTS);
@@ -246,7 +246,7 @@ class FeedbackServiceTest {
     @Test
     @DisplayName("요청 카운터가 만료된 새 윈도우에서는 다시 문의를 작성할 수 있다.")
     void createFeedback_allowsRequestInNewRateLimitWindow() {
-        // given
+
         Long userId = 1L;
         UserIdentity user = new UserIdentity(userId, false);
         given(userIdentityQuery.requireCurrentUser()).willReturn(user);
@@ -255,10 +255,10 @@ class FeedbackServiceTest {
         given(feedbackRepository.save(any(Feedback.class))).willAnswer(invocation -> invocation.getArgument(0));
         given(redisService.increment(any(), any())).willReturn(1L);
 
-        // when
+
         feedbackService.createFeedbackForCurrentUser(request, List.of(), CLIENT_IP);
 
-        // then
+
         verify(redisService).increment("FEEDBACK:RATE:USER:1", Duration.ofMinutes(1));
         verify(redisService).increment("FEEDBACK:RATE:IP:" + CLIENT_IP, Duration.ofMinutes(1));
         verify(redisService).increment("FEEDBACK:RATE:DAILY:1", Duration.ofDays(1));
@@ -267,7 +267,7 @@ class FeedbackServiceTest {
     @Test
     @DisplayName("첨부파일 총 용량이 제한을 넘으면 저장 전에 차단한다.")
     void createFeedback_rejectsOversizedAttachments() {
-        // given
+
         Long userId = 1L;
         UserIdentity user = new UserIdentity(userId, false);
         given(userIdentityQuery.requireCurrentUser()).willReturn(user);
@@ -276,7 +276,7 @@ class FeedbackServiceTest {
         given(userIdentityQuery.findById(userId)).willReturn(Optional.of(user));
         given(oversizedFile.getSize()).willReturn(10_485_761L);
 
-        // when & then
+
         assertThatThrownBy(() -> feedbackService.createFeedbackForCurrentUser(
                 request, List.of(oversizedFile), CLIENT_IP))
                 .isInstanceOf(CustomException.class)
@@ -287,7 +287,7 @@ class FeedbackServiceTest {
     @Test
     @DisplayName("타인의 피드백을 상세 조회하려고 하면 예외가 발생한다.")
     void getMyFeedbackDetailUnauthorized() {
-        // given
+
         Long userId = 1L;
         given(userIdentityQuery.requireCurrentUser()).willReturn(new UserIdentity(userId, false));
         Long otherUserId = 2L;
@@ -296,7 +296,7 @@ class FeedbackServiceTest {
 
         given(feedbackRepository.findById(feedbackId)).willReturn(Optional.of(feedback));
 
-        // when & then
+
         assertThatThrownBy(() -> feedbackService.getMyFeedbackDetailForCurrentUser(feedbackId))
                 .isInstanceOf(CustomException.class)
                 .hasFieldOrPropertyWithValue(ERROR_CODE_FIELD, ErrorCode.FEEDBACK_UNAUTHORIZED);
@@ -305,7 +305,7 @@ class FeedbackServiceTest {
     @Test
     @DisplayName("작성자가 아닌 사용자는 첨부파일을 다운로드할 수 없다.")
     void getAttachment_rejectsNonOwner() {
-        // given
+
         Long feedbackId = 10L;
         Long attachmentId = 20L;
         UserIdentity requester = new UserIdentity(1L, false);
@@ -321,7 +321,7 @@ class FeedbackServiceTest {
         ReflectionTestUtils.setField(attachment, "id", attachmentId);
         given(feedbackAttachmentRepository.findByIdAndFeedbackId(attachmentId, feedbackId)).willReturn(Optional.of(attachment));
 
-        // when & then
+
         assertThatThrownBy(() -> feedbackService.getAttachmentForCurrentUser(feedbackId, attachmentId))
                 .isInstanceOf(CustomException.class)
                 .hasFieldOrPropertyWithValue(ERROR_CODE_FIELD, ErrorCode.FEEDBACK_UNAUTHORIZED);
@@ -332,14 +332,14 @@ class FeedbackServiceTest {
     @Test
     @DisplayName("작성자도 다른 피드백의 첨부파일 ID를 섞어 다운로드할 수 없다.")
     void getAttachment_rejectsCrossFeedbackAttachment() {
-        // given
+
         Long feedbackId = 10L;
         Long attachmentId = 20L;
         UserIdentity owner = new UserIdentity(1L, false);
         given(userIdentityQuery.requireCurrentUser()).willReturn(owner);
         given(feedbackAttachmentRepository.findByIdAndFeedbackId(attachmentId, feedbackId)).willReturn(Optional.empty());
 
-        // when & then
+
         assertThatThrownBy(() -> feedbackService.getAttachmentForCurrentUser(feedbackId, attachmentId))
                 .isInstanceOf(CustomException.class)
                 .hasFieldOrPropertyWithValue(ERROR_CODE_FIELD, ErrorCode.FEEDBACK_NOT_FOUND);
@@ -351,13 +351,13 @@ class FeedbackServiceTest {
     @Test
     @DisplayName("관리자는 일반 첨부파일 경로로 우회 다운로드할 수 없다.")
     void getAttachment_rejectsAdminBypass() {
-        // given
+
         Long feedbackId = 10L;
         Long attachmentId = 20L;
         UserIdentity admin = new UserIdentity(1L, true);
         given(userIdentityQuery.requireCurrentUser()).willReturn(admin);
 
-        // when & then
+
         assertThatThrownBy(() -> feedbackService.getAttachmentForCurrentUser(feedbackId, attachmentId))
                 .isInstanceOf(CustomException.class)
                 .hasFieldOrPropertyWithValue(ERROR_CODE_FIELD, ErrorCode.FEEDBACK_UNAUTHORIZED);
@@ -368,7 +368,7 @@ class FeedbackServiceTest {
     @Test
     @DisplayName("관리자는 명시 확인 후에만 전용 경로로 첨부파일을 열람하고 감사 로그를 남긴다.")
     void getAttachmentForAdmin_requiresConfirmationAndAuditsSuccessfulAccess() {
-        // given
+
         Long feedbackId = 10L;
         Long attachmentId = 20L;
         UserIdentity admin = new UserIdentity(1L, true);
@@ -382,7 +382,7 @@ class FeedbackServiceTest {
         given(fileUploadService.loadFile("/uploads/private.png"))
                 .willReturn(new LoadedFile(resource, MediaType.IMAGE_PNG));
 
-        // when & then
+
         assertThatThrownBy(() -> adminFeedbackService.getAttachmentForCurrentAdmin(feedbackId, attachmentId, false))
                 .isInstanceOf(CustomException.class)
                 .hasFieldOrPropertyWithValue(ERROR_CODE_FIELD, ErrorCode.INVALID_INPUT);
@@ -399,7 +399,7 @@ class FeedbackServiceTest {
     @Test
     @DisplayName("관리자는 다른 피드백의 첨부파일 ID를 섞어 열람할 수 없다.")
     void getAttachmentForAdmin_rejectsCrossFeedbackAttachment() {
-        // given
+
         Long feedbackId = 10L;
         Long attachmentId = 20L;
         UserIdentity admin = new UserIdentity(1L, true);
@@ -407,7 +407,7 @@ class FeedbackServiceTest {
         given(adminFeedbackReadRepository.findAttachmentForAdmin(feedbackId, attachmentId))
                 .willReturn(Optional.empty());
 
-        // when & then
+
         assertThatThrownBy(() -> adminFeedbackService.getAttachmentForCurrentAdmin(feedbackId, attachmentId, true))
                 .isInstanceOf(CustomException.class)
                 .hasFieldOrPropertyWithValue(ERROR_CODE_FIELD, ErrorCode.FEEDBACK_NOT_FOUND);
@@ -419,7 +419,7 @@ class FeedbackServiceTest {
     @Test
     @DisplayName("관리자 첨부파일 리소스 해석이 실패하면 접근 감사 로그를 남기지 않는다.")
     void getAttachmentForAdmin_doesNotAuditWhenResourceLoadFails() {
-        // given
+
         Long feedbackId = 10L;
         Long attachmentId = 20L;
         UserIdentity admin = new UserIdentity(1L, true);
@@ -430,7 +430,7 @@ class FeedbackServiceTest {
         given(fileUploadService.loadFile("/uploads/missing.png"))
                 .willThrow(new IllegalStateException("file unavailable"));
 
-        // when & then
+
         assertThatThrownBy(() -> adminFeedbackService.getAttachmentForCurrentAdmin(feedbackId, attachmentId, true))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessage("file unavailable");
@@ -441,17 +441,17 @@ class FeedbackServiceTest {
     @Test
     @DisplayName("문의 삭제 시 답변 알림은 숨기고 관리자 보존용 첨부파일은 유지한다.")
     void deleteFeedback_preservesAttachmentsForAdminAudit() {
-        // given
+
         Long userId = 1L;
         given(userIdentityQuery.requireCurrentUser()).willReturn(new UserIdentity(userId, false));
         Long feedbackId = 10L;
         Feedback feedback = Feedback.builder().userId(userId).build();
         given(feedbackRepository.findByIdForUpdate(feedbackId)).willReturn(Optional.of(feedback));
 
-        // when
+
         feedbackService.deleteCurrentUsersFeedback(feedbackId);
 
-        // then
+
         assertThat(feedback.getDeletedAt()).isNotNull();
         verify(notificationPublications).hideFeedbackReplies(feedbackId);
         verify(feedbackAttachmentRepository, never()).findAllByFeedbackId(feedbackId);
@@ -461,7 +461,7 @@ class FeedbackServiceTest {
     @Test
     @DisplayName("관리자가 피드백 상태를 직접 변경하고 액션 로그를 남긴다.")
     void updateFeedbackStatusByAdmin() {
-        // given
+
         Long adminId = 1L;
         Long feedbackId = 10L;
         UserIdentity admin = new UserIdentity(adminId, true);
@@ -472,10 +472,10 @@ class FeedbackServiceTest {
         given(userIdentityQuery.findById(adminId)).willReturn(Optional.of(admin));
         given(feedbackRepository.findByIdForUpdate(feedbackId)).willReturn(Optional.of(feedback));
 
-        // when
+
         adminFeedbackService.updateFeedbackStatusForCurrentAdmin(feedbackId, request);
 
-        // then
+
         assertThat(feedback.getStatus()).isEqualTo(FeedbackStatus.COMPLETED);
         verify(adminAuditRecorder).recordStatusChange(adminId, feedbackId, "PENDING", "COMPLETED");
     }
@@ -483,11 +483,11 @@ class FeedbackServiceTest {
     @Test
     @DisplayName("일반 사용자는 문의 상태를 변경하거나 관리자 감사 기록을 남길 수 없다")
     void updateFeedbackStatus_rejectsNonAdminBeforeChangingState() {
-        // given
+
         given(userIdentityQuery.requireCurrentUser()).willReturn(new UserIdentity(1L, false));
         FeedbackStatusUpdateRequest request = new FeedbackStatusUpdateRequest(FeedbackStatus.COMPLETED);
 
-        // when & then
+
         assertThatThrownBy(() -> adminFeedbackService.updateFeedbackStatusForCurrentAdmin(10L, request))
                 .isInstanceOf(CustomException.class)
                 .hasFieldOrPropertyWithValue(ERROR_CODE_FIELD, ErrorCode.FEEDBACK_UNAUTHORIZED);
@@ -498,7 +498,7 @@ class FeedbackServiceTest {
     @Test
     @DisplayName("관리자 답변을 등록하면 문의 작성자에게 알리고 삭제하면 해당 알림을 숨긴다.")
     void manageFeedbackReply_recordsSharedAuditEvents() {
-        // given
+
         Long adminId = 1L;
         Long feedbackId = 10L;
         Long replyId = 20L;
@@ -520,12 +520,12 @@ class FeedbackServiceTest {
         given(feedbackRepository.findOwnerIdById(feedbackId)).willReturn(Optional.of(ownerId));
         given(notificationRecipients.findActiveByIdsForShare(List.of(ownerId))).willReturn(List.of(recipient(ownerId)));
 
-        // when
+
         adminFeedbackService.createFeedbackReplyForCurrentAdmin(feedbackId, createRequest);
         adminFeedbackService.updateFeedbackReplyForCurrentAdmin(replyId, updateRequest);
         adminFeedbackService.deleteFeedbackReplyForCurrentAdmin(replyId);
 
-        // then
+
         verify(notificationPublications).publishFeedbackReply(ownerId, feedbackId, replyId);
         verify(notificationPublications).hideFeedbackReply(replyId);
         verify(adminAuditRecorder).recordReplyCreated(adminId, replyId, feedbackId, "새 답변");
@@ -538,7 +538,7 @@ class FeedbackServiceTest {
     @Test
     @DisplayName("삭제된 피드백에 속한 답변은 관리자 변경 API로 수정하거나 삭제할 수 없다.")
     void manageFeedbackReply_rejectsDeletedParentFeedback() {
-        // given
+
         Long adminId = 1L;
         Long feedbackId = 10L;
         Long replyId = 20L;
@@ -552,7 +552,7 @@ class FeedbackServiceTest {
         given(feedbackReplyRepository.findFeedbackIdById(replyId)).willReturn(Optional.of(feedbackId));
         given(feedbackRepository.findByIdForUpdate(feedbackId)).willReturn(Optional.empty());
 
-        // when & then
+
         assertThatThrownBy(() -> adminFeedbackService.updateFeedbackReplyForCurrentAdmin(
                 replyId, new FeedbackReplyUpdateRequest("우회 수정")))
                 .isInstanceOf(CustomException.class)
@@ -571,7 +571,7 @@ class FeedbackServiceTest {
     @Test
     @DisplayName("답변을 등록하기 전에 문의가 삭제되면 답변과 알림이 생성되지 않는다")
     void createReplyRejectsFeedbackDeletedBeforeLock() {
-        // given
+
         Long feedbackId = 10L;
         Long ownerId = 2L;
         UserIdentity admin = new UserIdentity(1L, true);
@@ -581,7 +581,7 @@ class FeedbackServiceTest {
         given(notificationRecipients.findActiveByIdsForShare(List.of(ownerId))).willReturn(List.of(recipient(ownerId)));
         given(feedbackRepository.findByIdForUpdate(feedbackId)).willReturn(Optional.empty());
 
-        // when & then
+
         assertThatThrownBy(() -> adminFeedbackService.createFeedbackReplyForCurrentAdmin(
                 feedbackId, new FeedbackReplyCreateRequest("답변")))
                 .isInstanceOf(CustomException.class)
@@ -592,7 +592,7 @@ class FeedbackServiceTest {
     @Test
     @DisplayName("관리자 목록·상세는 삭제 콘텐츠를 포함하되 작성자 식별자와 환경 메타데이터는 제외한다.")
     void getFeedbacksForAdmin_includesDeletedContentWithMaskedIdentity() {
-        // given
+
         Long feedbackId = 10L;
         LocalDateTime deletedAt = LocalDateTime.of(2026, 7, 13, 6, 0);
         AdminFeedbackSummary summary = new AdminFeedbackSummary(
@@ -629,12 +629,12 @@ class FeedbackServiceTest {
         given(adminFeedbackReadRepository.findAttachments(feedbackId)).willReturn(List.of(
                 new AdminFeedbackAttachmentSummary(40L)));
 
-        // when
+
         Page<AdminFeedbackResponse> list = adminFeedbackService.getFeedbacksForAdmin(
                 PageRequest.of(0, 20), AdminFeedbackDeletionFilter.ALL, AdminFeedbackOrder.NEWEST, search);
         AdminFeedbackDetailResponse response = adminFeedbackService.getFeedbackDetailForAdmin(feedbackId);
 
-        // then
+
         assertThat(list.getContent()).singleElement().satisfies(item -> {
             assertThat(item.deleted()).isTrue();
             assertThat(item.authorLabel()).isEqualTo("탈퇴 사용자");
@@ -652,7 +652,7 @@ class FeedbackServiceTest {
     @Test
     @DisplayName("활성 피드백도 관리자 응답에서는 환경 메타 정보를 제외한다.")
     void getFeedbackDetailForAdmin_excludesActiveMetaInfo() {
-        // given
+
         Long feedbackId = 10L;
         AdminFeedbackDetail detail = new AdminFeedbackDetail(
                 feedbackId,
@@ -670,10 +670,10 @@ class FeedbackServiceTest {
         given(adminFeedbackReadRepository.findAttachments(feedbackId)).willReturn(List.of());
         given(adminFeedbackReadRepository.findReplies(feedbackId)).willReturn(List.of());
 
-        // when
+
         AdminFeedbackDetailResponse response = adminFeedbackService.getFeedbackDetailForAdmin(feedbackId);
 
-        // then
+
         assertThat(response.content()).isEqualTo("본문");
         assertThat(List.of(AdminFeedbackDetailResponse.class.getRecordComponents()))
                 .extracting(component -> component.getName())
@@ -683,7 +683,7 @@ class FeedbackServiceTest {
     @Test
     @DisplayName("작성자 계정이 없으면 관리자 응답에서 탈퇴 사용자로 표시한다.")
     void getFeedbackDetailForAdmin_marksMissingAuthorAsWithdrawn() {
-        // given
+
         Long feedbackId = 11L;
         Long missingUserId = 404L;
         AdminFeedbackDetail detail = new AdminFeedbackDetail(
@@ -701,10 +701,10 @@ class FeedbackServiceTest {
         given(adminFeedbackReadRepository.findAttachments(feedbackId)).willReturn(List.of());
         given(adminFeedbackReadRepository.findReplies(feedbackId)).willReturn(List.of());
 
-        // when
+
         AdminFeedbackDetailResponse response = adminFeedbackService.getFeedbackDetailForAdmin(feedbackId);
 
-        // then
+
         assertThat(response.authorLabel()).isEqualTo("탈퇴 사용자");
     }
 

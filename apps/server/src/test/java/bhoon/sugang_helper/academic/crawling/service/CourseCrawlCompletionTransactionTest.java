@@ -81,16 +81,16 @@ class CourseCrawlCompletionTransactionTest {
     @Test
     @DisplayName("강의 반영, 좌석 이력, 크롤링 성공 상태와 알림 outbox가 함께 커밋된다")
     void commitsCatalogStateCrawlerStatusAndNotificationOutboxTogether() {
-        // given
+
         courseRepository.saveAndFlush(fullCourse());
 
-        // when
+
         new TransactionTemplate(transactionManager).executeWithoutResult(status ->
                 completionService.complete(List.of(parsedCourseWithAvailableSeat())));
 
         Course updated = courseRepository.findByCourseKey(COURSE_KEY).orElseThrow();
 
-        // then
+
         assertThat(updated.getCurrent()).isEqualTo(59);
         assertThat(courseSeatHistoryRepository.count()).isEqualTo(1);
         assertThat(crawlerStatusRepository.findById(1L))
@@ -107,16 +107,16 @@ class CourseCrawlCompletionTransactionTest {
     @Test
     @DisplayName("동기화 트랜잭션이 롤백되면 강의, 좌석 이력, 성공 상태와 알림 outbox가 남지 않는다")
     void rollsBackCatalogStateCrawlerStatusAndNotificationOutboxTogether() {
-        // given
+
         courseRepository.saveAndFlush(fullCourse());
 
-        // when
+
         new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
             completionService.complete(List.of(parsedCourseWithAvailableSeat()));
             status.setRollbackOnly();
         });
 
-        // then
+
         Course unchanged = courseRepository.findByCourseKey(COURSE_KEY).orElseThrow();
         assertThat(unchanged.getCurrent()).isEqualTo(60);
         assertThat(courseSeatHistoryRepository.count()).isZero();
@@ -127,7 +127,7 @@ class CourseCrawlCompletionTransactionTest {
     @Test
     @DisplayName("다음 청크의 outbox 저장이 실패하면 앞 청크에 저장한 강의와 좌석 이력도 롤백한다")
     void outboxFailureRollsBackPreviouslyWrittenChunksAndCrawlerSuccess() {
-        // given
+
         courseRepository.saveAndFlush(fullCourse());
         List<ParsedCourse> courses = new ArrayList<>();
         for (int index = 0; index < 500; index++) {
@@ -136,7 +136,7 @@ class CourseCrawlCompletionTransactionTest {
         courses.add(parsedCourseWithAvailableSeat());
         doThrow(new IllegalStateException("outbox write failed")).when(outboxRepository).save(any());
 
-        // when & then
+
         assertThatThrownBy(() -> completionService.complete(courses))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessage("outbox write failed");
@@ -150,10 +150,10 @@ class CourseCrawlCompletionTransactionTest {
     @Test
     @DisplayName("강의 트랜잭션 밖에서는 Outbox 저장을 거부한다")
     void rejectsEnqueueOutsideTheCatalogTransaction() {
-        // given
+
         SeatOpenedEvent event = new SeatOpenedEvent(COURSE_KEY, COURSE_NAME, "김교수", 0, 1);
 
-        // when & then
+
         assertThatThrownBy(() -> outboxService.enqueue(event))
                 .isInstanceOf(IllegalTransactionStateException.class);
         assertThat(outboxRepository.count()).isZero();

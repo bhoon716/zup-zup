@@ -67,11 +67,11 @@ class RedisReadinessHealthTest {
     @Test
     @DisplayName("Redis에 연결할 수 없으면 준비 상태는 실패한다")
     void readinessIsDownWhenRedisCannotBeReached() throws Exception {
-        // given
+
         given(redisConnectionFactory.getConnection())
                 .willThrow(new RedisConnectionFailureException("Redis is unavailable"));
 
-        // when & then
+
         mockMvc.perform(get("/actuator/health/readiness"))
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath(STATUS_PATH).value("DOWN"));
@@ -85,7 +85,7 @@ class RedisReadinessHealthTest {
     @Test
     @DisplayName("Redis가 복구되면 준비 상태도 회복한다")
     void readinessRecoversAfterRedisComesBack() throws Exception {
-        // given
+
         RedisConnection connection = mock(RedisConnection.class);
         RedisServerCommands serverCommands = mock(RedisServerCommands.class);
         given(redisConnectionFactory.getConnection())
@@ -94,7 +94,7 @@ class RedisReadinessHealthTest {
         given(connection.serverCommands()).willReturn(serverCommands);
         given(serverCommands.info()).willReturn(new Properties());
 
-        // when & then
+
         mockMvc.perform(get("/actuator/health/readiness"))
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath(STATUS_PATH).value("DOWN"));

@@ -23,7 +23,7 @@ class WebPushEndpointValidatorTest {
             "https://JMT17.GOOGLE.COM:443/fcm/send/client_id:fixture-token_1"
     })
     void acceptsKnownPushServiceEndpoint(String endpoint) {
-        // when & then
+
         assertThatCode(() -> validator.validate(endpoint)).doesNotThrowAnyException();
     }
 
@@ -45,7 +45,7 @@ class WebPushEndpointValidatorTest {
             "https://jmt17.google.com/fcm/send/fixture#anchor"
     })
     void rejectsUnsupportedChromiumStagingPushUrls(String endpoint) {
-        // when & then
+
         assertThatThrownBy(() -> validator.validate(endpoint))
                 .isInstanceOf(CustomException.class)
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.INVALID_INPUT);
@@ -54,7 +54,7 @@ class WebPushEndpointValidatorTest {
     @Test
     @DisplayName("사설망과 신뢰하지 않는 endpoint를 거부한다")
     void rejectsPrivateAndUntrustedEndpoints() {
-        // when & then
+
         assertThatThrownBy(() -> validator.validate("http://127.0.0.1:8080/admin"))
                 .isInstanceOf(CustomException.class);
         assertThatThrownBy(() -> validator.validate("https://169.254.169.254/latest/meta-data"))

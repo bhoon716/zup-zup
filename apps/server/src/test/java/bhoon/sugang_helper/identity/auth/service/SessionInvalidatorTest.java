@@ -29,7 +29,7 @@ class SessionInvalidatorTest {
     @Test
     @DisplayName("탈퇴 시 해당 사용자 식별자의 모든 기기 세션만 삭제한다")
     void withdrawalDeletesAllDevicesOfOnlyTheWithdrawnUserId() {
-        // given
+
         MapSession first = session(1L);
         MapSession second = session(1L);
         MapSession rejoined = session(2L);
@@ -39,7 +39,7 @@ class SessionInvalidatorTest {
 
         new SessionInvalidator(sessions).invalidateAll(1L, EMAIL);
 
-        // when & then
+
         verify(sessions).deleteById(first.getId());
         verify(sessions).deleteById(second.getId());
         verify(sessions, never()).deleteById(rejoined.getId());
@@ -49,10 +49,10 @@ class SessionInvalidatorTest {
     @Test
     @DisplayName("세션 조회 실패를 탈퇴 성공으로 간주하지 않는다")
     void failedSessionLookupIsNotSilentlyTreatedAsSuccessfulWithdrawal() {
-        // given
+
         given(sessions.findByPrincipalName(EMAIL)).willThrow(new RedisConnectionFailureException("unavailable"));
 
-        // when & then
+
         assertThatThrownBy(() -> new SessionInvalidator(sessions).invalidateAll(1L, EMAIL))
                 .isInstanceOf(RedisConnectionFailureException.class);
     }

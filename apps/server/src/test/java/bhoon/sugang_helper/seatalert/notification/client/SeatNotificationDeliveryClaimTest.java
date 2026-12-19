@@ -41,10 +41,10 @@ class SeatNotificationDeliveryClaimTest {
     @Test
     @DisplayName("경쟁하는 작업자는 같은 발송 작업을 한 번만 선점한다")
     void competingWorkersClaimTheSameDeliveryOnlyOnce() throws Exception {
-        // given
+
         TransactionTemplate setupTransaction = new TransactionTemplate(transactionManager);
 
-        // when
+
         setupTransaction.executeWithoutResult(status -> {
             SeatNotificationOutbox outbox = outboxRepository.save(SeatNotificationOutbox.builder()
                     .courseKey("course-key")
@@ -59,7 +59,7 @@ class SeatNotificationDeliveryClaimTest {
                     .build());
         });
 
-        // then
+
         CountDownLatch ready = new CountDownLatch(2);
         CountDownLatch start = new CountDownLatch(1);
         ExecutorService executor = Executors.newFixedThreadPool(2);

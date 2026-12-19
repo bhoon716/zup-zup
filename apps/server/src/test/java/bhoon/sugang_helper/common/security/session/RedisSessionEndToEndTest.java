@@ -165,7 +165,7 @@ class RedisSessionEndToEndTest {
     @DisplayName("기기별 로그아웃은 현재 세션만 종료하고 오래된 저장으로 복구할 수 없다")
     @Order(1)
     void independentDeviceSessionsLogoutOnlyTheCurrentDeviceAndStaleSaveCannotReviveIt() throws Exception {
-        // given
+
         AuthenticatedUser user = account(11L, "device-user@example.test", "ROLE_USER");
         Browser first = new Browser();
         Browser second = new Browser();
@@ -174,7 +174,7 @@ class RedisSessionEndToEndTest {
         String firstId = sessionId(first);
         String secondId = sessionId(second);
 
-        // when & then
+
         assertThat(firstId).isNotEqualTo(secondId);
         assertThat(sessions.findByPrincipalName(user.email())).containsKeys(firstId, secondId);
         RedisSession staleCopy = stored(firstId);
@@ -201,14 +201,14 @@ class RedisSessionEndToEndTest {
     @DisplayName("브라우저 쿠키는 만료일이 없고 서버의 30일 유휴 기간만 연장된다")
     @Order(2)
     void browserCookieHasNoExpiryAndOnlyTheThirtyDayServerIdlePeriodRollsForward() throws Exception {
-        // given
+
         AuthenticatedUser user = account(21L, "rolling-user@example.test", "ROLE_USER");
         Browser browser = new Browser();
         HttpResponse<String> login = login(browser, user);
         String id = sessionId(browser);
         RedisSession before = stored(id);
 
-        // when & then
+
         assertThat(before.getMaxInactiveInterval()).isEqualTo(THIRTY_DAYS);
         assertBrowserSessionCookie(login);
         Instant oldAccess = Instant.now().minus(Duration.ofDays(29));
@@ -230,7 +230,7 @@ class RedisSessionEndToEndTest {
     @DisplayName("만료 후 재로그인은 세션 ID를 바꾸고 이전 CSRF 토큰을 거부한다")
     @Order(3)
     void expiryRequiresReloginRotatesSessionIdAndRejectsThePreviousCsrfToken() throws Exception {
-        // given
+
         AuthenticatedUser user = account(31L, "expired-user@example.test", "ROLE_USER");
         Browser browser = new Browser();
         csrf(browser);
@@ -238,7 +238,7 @@ class RedisSessionEndToEndTest {
         login(browser, user);
         String oldId = sessionId(browser);
 
-        // when & then
+
         assertThat(oldId).isNotEqualTo(anonymousId);
         String oldCsrf = csrf(browser);
         RedisSession expired = stored(oldId);
@@ -259,7 +259,7 @@ class RedisSessionEndToEndTest {
     @DisplayName("탈퇴 계정의 모든 세션을 폐기하되 같은 이메일의 새 계정은 보존한다")
     @Order(4)
     void withdrawingAnAccountInvalidatesAllItsSessionsButPreservesANewAccountWithTheSameEmail() throws Exception {
-        // given
+
         String sharedEmail = "reused-email@example.test";
         AuthenticatedUser oldUser = account(41L, sharedEmail, "ROLE_USER");
         AuthenticatedUser newUser = account(42L, sharedEmail, "ROLE_USER");
@@ -273,7 +273,7 @@ class RedisSessionEndToEndTest {
         String secondOldId = sessionId(secondOldDevice);
         String newId = sessionId(newAccountDevice);
 
-        // when & then
+
         assertThat(sessions.findByPrincipalName(sharedEmail)).containsKeys(firstOldId, secondOldId, newId);
 
         invalidator.invalidateAll(oldUser.id(), sharedEmail);
@@ -291,13 +291,13 @@ class RedisSessionEndToEndTest {
     @DisplayName("모든 요청에서 DB의 현재 권한과 탈퇴 상태를 다시 확인한다")
     @Order(5)
     void currentDatabaseRoleAndDeletedAccountLookupAreRecheckedForEveryRequest() throws Exception {
-        // given
+
         AuthenticatedUser user = account(51L, "role-user@example.test", "ROLE_ADMIN");
         Browser browser = new Browser();
         login(browser, user);
         String id = sessionId(browser);
 
-        // when & then
+
         assertThat(browser.get(ADMIN).statusCode()).isEqualTo(200);
         account(user.id(), user.email(), "ROLE_USER");
 
@@ -312,17 +312,17 @@ class RedisSessionEndToEndTest {
     @DisplayName("DB 조회 실패는 접근을 거부하되 유효한 세션은 삭제하지 않는다")
     @Order(6)
     void databaseLookupFailureRejectsAccessWithoutDeletingTheStillValidSession() throws Exception {
-        // given
+
         AuthenticatedUser user = account(61L, "lookup-failure@example.test", "ROLE_USER");
         Browser browser = new Browser();
         login(browser, user);
         String id = sessionId(browser);
         when(users.findAuthenticatedUser(user.id(), user.email())).thenThrow(new IllegalStateException("test lookup"));
 
-        // when
+
         HttpResponse<String> response = browser.get(PROBE);
 
-        // then
+
         assertThat(response.statusCode()).isEqualTo(500);
         assertThat(objectMapper.readTree(response.body()).path("code").asText()).isEqualTo("G001");
         assertThat(sessions.findById(id)).isNotNull();
@@ -333,12 +333,12 @@ class RedisSessionEndToEndTest {
     @DisplayName("Redis 장애 시 캐시된 인증 대신 기존 세션 접근을 거부한다")
     @Order(99)
     void redisOutageRejectsAnExistingSessionInsteadOfUsingCachedAuthentication() throws Exception {
-        // given
+
         AuthenticatedUser user = account(99L, "outage-user@example.test", "ROLE_USER");
         Browser browser = new Browser();
         login(browser, user);
 
-        // when & then
+
         assertThat(browser.get(PROBE).statusCode()).isEqualTo(200);
         String cookieBeforeOutage = browser.sessionCookie();
 

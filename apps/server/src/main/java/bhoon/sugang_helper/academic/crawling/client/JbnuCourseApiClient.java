@@ -366,7 +366,7 @@ public class JbnuCourseApiClient implements CourseApiClient {
         }
 
         private synchronized void replaceSharedConnection(JumpConnection retryConnection) {
-            // 진행 중인 요청이 쓸 수 있으므로 기존 연결은 수집이 끝날 때 닫는다.
+
             retiredConnections.add(sharedConnection);
             sharedConnection = retryConnection;
         }

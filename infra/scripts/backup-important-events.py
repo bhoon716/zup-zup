@@ -107,7 +107,6 @@ def _minimal_event(line, options):
         value = source.get(key)
         if isinstance(value, str) and TYPE_NAME.fullmatch(value):
             result[key] = value
-    # 서버가 생성하는 수집 실행 UUID만 보존한다. 사용자/알림 수신자 ID는 제외한다.
     run_id = source.get('crawlerRunId')
     if isinstance(run_id, str) and UUID.fullmatch(run_id):
         result['crawlerRunId'] = run_id
@@ -161,8 +160,6 @@ def _read_logs(process, archive, counters, options, deadline):
 
 def _capture_logs(archive, counters, options):
     command = ['docker', 'logs', '--since', options.since, '--until', options.until, options.container]
-    # Docker stderr에는 컨테이너 stderr 로그와 CLI 오류가 함께 올 수 있다.
-    # 종료 코드는 반드시 확인하고, 어느 원문도 진단 출력/파일에 남기지 않는다.
     with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as process:
         try:
             _read_logs(process, archive, counters, options, time.monotonic() + options.timeout_seconds)
@@ -233,7 +230,6 @@ def _publish_snapshot(options):
         _sync_directory(destination)
         return counters
     finally:
-        # 이번 실행의 비공개 임시 파일만 정리하며, 게시된 백업은 삭제하지 않는다.
         if stage.exists():
             shutil.rmtree(stage)
 

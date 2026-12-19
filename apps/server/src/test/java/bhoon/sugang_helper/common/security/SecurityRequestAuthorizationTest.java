@@ -158,12 +158,12 @@ class SecurityRequestAuthorizationTest {
     @Test
     @DisplayName("Google 로그인은 계정 선택을 요청한다")
     void googleLoginRequestsAccountChooser() throws Exception {
-        // when
+
         MvcResult result = mockMvc.perform(get("/oauth2/authorization/google"))
                 .andExpect(status().isFound())
                 .andReturn();
 
-        // then
+
         var redirect = UriComponentsBuilder.fromUriString(result.getResponse().getRedirectedUrl()).build();
         assertThat(redirect.getHost()).isEqualTo("accounts.google.com");
         assertThat(redirect.getQueryParams().getFirst("prompt")).isEqualTo("select_account");
@@ -173,7 +173,7 @@ class SecurityRequestAuthorizationTest {
     @Test
     @DisplayName("인증 없이 관리자 대시보드에 접근하면 거부한다")
     void adminDashboardWithoutAuthenticationIsRejected() throws Exception {
-        // when & then
+
         mockMvc.perform(get("/api/v1/admin/dashboard"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("A001"))
@@ -183,7 +183,7 @@ class SecurityRequestAuthorizationTest {
     @Test
     @DisplayName("일반 사용자의 관리자 대시보드 접근을 금지한다")
     void adminDashboardWithNonAdminUserIsForbidden() throws Exception {
-        // when & then
+
         mockMvc.perform(get("/api/v1/admin/dashboard").session(authenticatedSession("ROLE_USER")))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("A002"))
@@ -193,7 +193,7 @@ class SecurityRequestAuthorizationTest {
     @Test
     @DisplayName("알림 발송 운영에는 관리자 권한이 필요하다")
     void notificationDeliveryOperationsRequireAdminRole() throws Exception {
-        // when & then
+
         mockMvc.perform(get("/api/v1/admin/notification-deliveries/dlq"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("A001"));
@@ -227,13 +227,13 @@ class SecurityRequestAuthorizationTest {
     @Test
     @DisplayName("온보딩 테스트 알림에는 로그인과 CSRF 토큰이 필요하다")
     void onboardingTestRequiresAuthenticationAndCsrf() throws Exception {
-        // given
+
         String path = "/api/v1/users/notifications/test/onboarding";
         String request = """
                 {"notificationEmail":"user@example.com","emailEnabled":true}
                 """;
 
-        // when & then
+
         mockMvc.perform(post(path).with(csrf().asHeader())
                         .contentType(MediaType.APPLICATION_JSON).content(request))
                 .andExpect(status().isUnauthorized())
@@ -250,7 +250,7 @@ class SecurityRequestAuthorizationTest {
     @Test
     @DisplayName("관리자 피드백 목록에는 관리자 권한이 필요하다")
     void adminFeedbackListRequiresAdminRole() throws Exception {
-        // when & then
+
         mockMvc.perform(get("/api/v1/admin/feedbacks"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("A001"));
@@ -271,7 +271,7 @@ class SecurityRequestAuthorizationTest {
     @Test
     @DisplayName("관리자 첨부 다운로드에는 관리자 권한이 필요하다")
     void adminFeedbackAttachmentDownloadRequiresAdminRole() throws Exception {
-        // when & then
+
         mockMvc.perform(post("/api/v1/admin/feedbacks/10/attachments/20/download").with(csrf().asHeader())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"confirmed\":true}"))
@@ -289,12 +289,12 @@ class SecurityRequestAuthorizationTest {
     @Test
     @DisplayName("관리자는 정제된 첨부를 실제 콘텐츠 타입으로 미리 볼 수 있다")
     void adminCanPreviewSanitizedAttachmentWithItsActualContentType() throws Exception {
-        // given
+
         given(adminFeedbackService.getAttachmentForCurrentAdmin(10L, 20L, true)).willReturn(
                 new FeedbackAttachmentDownload(new ByteArrayResource(new byte[] {1, 2, 3}),
                         "attachment.png", MediaType.IMAGE_PNG));
 
-        // when & then
+
         mockMvc.perform(post("/api/v1/admin/feedbacks/10/attachments/20/download").with(csrf().asHeader())
                         .session(authenticatedSession("ROLE_ADMIN"))
                         .contentType(MediaType.APPLICATION_JSON)
@@ -308,11 +308,11 @@ class SecurityRequestAuthorizationTest {
     @Test
     @DisplayName("피드백과 첨부의 연결이 맞지 않으면 찾을 수 없음으로 응답한다")
     void adminAttachmentRequestWithMismatchedFeedbackAndAttachmentReturnsNotFound() throws Exception {
-        // given
+
         given(adminFeedbackService.getAttachmentForCurrentAdmin(10L, 99L, true))
                 .willThrow(new CustomException(ErrorCode.FEEDBACK_NOT_FOUND));
 
-        // when & then
+
         mockMvc.perform(post("/api/v1/admin/feedbacks/10/attachments/99/download").with(csrf().asHeader())
                         .session(authenticatedSession("ROLE_ADMIN"))
                         .contentType(MediaType.APPLICATION_JSON)
@@ -324,11 +324,11 @@ class SecurityRequestAuthorizationTest {
     @Test
     @DisplayName("공개 공지 목록은 인증 없이 조회할 수 있다")
     void publicAnnouncementListIsAccessibleWithoutAuthentication() throws Exception {
-        // given
+
         given(announcementService.getPublicAnnouncements(eq(null), eq(AnnouncementSearchType.TITLE_CONTENT), any()))
                 .willReturn(Page.empty());
 
-        // when & then
+
         mockMvc.perform(get("/api/v1/announcements"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content").isArray())
@@ -338,7 +338,7 @@ class SecurityRequestAuthorizationTest {
     @Test
     @DisplayName("인증 없는 업로드 경로 접근은 정적 리소스 처리 전에 거부한다")
     void uploadPathWithoutAuthenticationIsRejectedBeforeStaticResourceHandling() throws Exception {
-        // when & then
+
         mockMvc.perform(get("/uploads/private-feedback.png"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("A001"));
@@ -347,7 +347,7 @@ class SecurityRequestAuthorizationTest {
     @Test
     @DisplayName("인증 없는 첨부 다운로드를 거부한다")
     void attachmentDownloadWithoutAuthenticationIsRejected() throws Exception {
-        // when & then
+
         mockMvc.perform(get("/api/v1/feedbacks/10/attachments/20"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("A001"));
@@ -356,7 +356,7 @@ class SecurityRequestAuthorizationTest {
     @Test
     @DisplayName("멀티파트 유입 제한은 피드백 첨부 정책과 일치한다")
     void multipartIngressBudgetMatchesFeedbackAttachmentPolicy() {
-        // when & then
+
         assertThat(multipartProperties.getMaxFileSize()).isEqualTo(DataSize.ofMegabytes(10));
         assertThat(multipartProperties.getMaxRequestSize()).isEqualTo(DataSize.ofMegabytes(11));
     }
@@ -364,7 +364,7 @@ class SecurityRequestAuthorizationTest {
     @Test
     @DisplayName("인증 없는 Actuator 정보 접근을 거부한다")
     void actuatorInfoWithoutAuthenticationIsRejected() throws Exception {
-        // when & then
+
         mockMvc.perform(get("/actuator/info"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("A001"));
@@ -373,7 +373,7 @@ class SecurityRequestAuthorizationTest {
     @Test
     @DisplayName("내부 관리용 상태 확인과 지표는 제공한다")
     void internalManagementHealthAndMetricsRemainAvailable() throws Exception {
-        // when & then
+
         mockMvc.perform(get("/actuator/health"))
                 .andExpect(status().isOk());
 
@@ -388,7 +388,7 @@ class SecurityRequestAuthorizationTest {
     @Test
     @DisplayName("H2 콘솔에는 관리자 권한이 필요하다")
     void h2ConsoleRequiresAdminRole() throws Exception {
-        // when & then
+
         mockMvc.perform(get("/h2-console/"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("A001"));
@@ -397,7 +397,7 @@ class SecurityRequestAuthorizationTest {
     @Test
     @DisplayName("세션 보안 문맥의 계정 정보로 보호된 요청을 인증한다")
     void sessionSecurityContextAuthenticatesProtectedRequestWithIdentity() throws Exception {
-        // when & then
+
         mockMvc.perform(get("/api/v1/admin/dashboard").session(authenticatedSession("ROLE_ADMIN")))
                 .andExpect(status().isOk());
     }
@@ -405,10 +405,10 @@ class SecurityRequestAuthorizationTest {
     @Test
     @DisplayName("알림 트래픽은 관리자만 조회할 수 있다")
     void notificationTrafficRequiresAdminRole() throws Exception {
-        // given
+
         String path = "/api/v1/admin/notifications/traffic";
 
-        // when & then
+
         mockMvc.perform(get(path).param("range", "LAST_7_DAYS"))
                 .andExpect(status().isUnauthorized());
         mockMvc.perform(get(path).param("range", "LAST_7_DAYS").session(authenticatedSession("ROLE_USER")))
@@ -420,14 +420,14 @@ class SecurityRequestAuthorizationTest {
     @Test
     @DisplayName("구형 세션 principal로는 인증할 수 없다")
     void legacySessionPrincipalCannotAuthenticate() throws Exception {
-        // given
+
         SecurityContext context = SecurityContextHolder.createEmptyContext();
         context.setAuthentication(new UsernamePasswordAuthenticationToken("legacy@example.com", "",
                 List.of(new SimpleGrantedAuthority("ROLE_ADMIN"))));
         MockHttpSession session = new MockHttpSession();
         session.setAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY, context);
 
-        // when & then
+
         mockMvc.perform(get("/api/v1/admin/dashboard").session(session))
                 .andExpect(status().isUnauthorized());
     }
@@ -435,11 +435,11 @@ class SecurityRequestAuthorizationTest {
     @Test
     @DisplayName("탈퇴 계정의 세션은 원래 만료 시각 전에도 거부한다")
     void deletedAccountSessionIsRejectedBeforeTheOriginalExpiry() throws Exception {
-        // given
+
         MockHttpSession session = authenticatedSession("ROLE_ADMIN");
         given(userIdentityQuery.findAuthenticatedUser(1L, "admin@example.com")).willReturn(Optional.empty());
 
-        // when & then
+
         mockMvc.perform(get("/api/v1/admin/dashboard").session(session))
                 .andExpect(status().isUnauthorized());
     }
@@ -447,7 +447,7 @@ class SecurityRequestAuthorizationTest {
     @Test
     @DisplayName("CSRF는 마스킹된 토큰을 반환하고 변경 요청 실패는 전용 코드를 사용한다")
     void csrfEndpointReturnsAMaskedTokenAndMutationFailuresUseTheirOwnCode() throws Exception {
-        // when & then
+
         MvcResult csrf = mockMvc.perform(get("/api/auth/csrf"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.token").isString()).andReturn();
         MockHttpSession session = (MockHttpSession) csrf.getRequest().getSession(false);
@@ -467,7 +467,7 @@ class SecurityRequestAuthorizationTest {
     @Test
     @DisplayName("CSRF 예외는 정확히 일치하는 읽기 전용 검색 POST로 제한한다")
     void csrfExceptionIsRestrictedToTheExactReadOnlySearchPost() throws Exception {
-        // when & then
+
         mockMvc.perform(post("/api/v1/courses/search"))
                 .andExpect(status().isNotFound());
         mockMvc.perform(post("/api/v1/courses/search/"))
@@ -489,7 +489,7 @@ class SecurityRequestAuthorizationTest {
     @Test
     @DisplayName("CORS는 명시된 출처만 허용한다")
     void corsAllowsOnlyTheExplicitOrigin() throws Exception {
-        // when & then
+
         mockMvc.perform(options("/api/v1/announcements")
                         .header(HttpHeaders.ORIGIN, "https://zup-zup.com")
                         .header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "GET"))

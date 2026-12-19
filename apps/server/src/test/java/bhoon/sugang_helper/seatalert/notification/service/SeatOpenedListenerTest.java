@@ -19,16 +19,16 @@ class SeatOpenedListenerTest {
     @Test
     @DisplayName("좌석 리스너는 기존 Outbox 서비스에 동기 위임한다")
     void synchronouslyDelegatesToTheExistingOutbox() throws Exception {
-        // given
+
         SeatNotificationOutboxService service = mock(SeatNotificationOutboxService.class);
         SeatOpenedListener listener = new SeatOpenedListener(service);
         SeatOpenedEvent event = new SeatOpenedEvent("course", "강의", "교수", 0, 1);
         var method = SeatOpenedListener.class.getMethod("on", SeatOpenedEvent.class);
 
-        // when
+
         listener.on(event);
 
-        // then
+
         verify(service).enqueue(event);
         assertThat(AnnotatedElementUtils.hasAnnotation(method, EventListener.class)).isTrue();
         assertThat(AnnotatedElementUtils.hasAnnotation(method, Async.class)).isFalse();
@@ -38,14 +38,14 @@ class SeatOpenedListenerTest {
     @Test
     @DisplayName("좌석 리스너는 Outbox 실패를 삼키지 않는다")
     void outboxFailureIsNotSwallowed() {
-        // given
+
         SeatNotificationOutboxService service = mock(SeatNotificationOutboxService.class);
         SeatOpenedListener listener = new SeatOpenedListener(service);
         SeatOpenedEvent event = new SeatOpenedEvent("course", "강의", "교수", 0, 1);
         IllegalStateException failure = new IllegalStateException("forced outbox failure");
         doThrow(failure).when(service).enqueue(event);
 
-        // when & then
+
         assertThatThrownBy(() -> listener.on(event)).isSameAs(failure);
     }
 }

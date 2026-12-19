@@ -106,14 +106,14 @@ class SeatInboxMySqlTest {
     @WithMockUser(username = OWNER)
     @DisplayName("알림함은 오래된 발생 시각과 강의 정보를 보존하고 Outbox가 삭제된 뒤에도 조회된다")
     void snapshotSurvivesOutboxDeletion() {
-        // given
+
         subscribe(OWNER, SEARCH_KEY);
         Long eventId = saveOutbox(SEARCH_KEY, SEARCH_NAME);
         Long decoyId = saveOutbox(SEARCH_KEY, DECOY_NAME);
         LocalDateTime occurredAt = LocalDateTime.of(2024, 3, 4, 10, 0);
         jdbc.update("update seat_notification_outbox set created_at = ? where id = ?", occurredAt, eventId);
 
-        // when
+
         processor.materializePendingOutboxes();
         outboxes.deleteAllById(List.of(eventId, decoyId));
         Long newestId = inbox.getInbox(SEAT_ALERTS, null, null, null, "sql", SeatInboxSort.NEWEST, 0)
@@ -125,7 +125,7 @@ class SeatInboxMySqlTest {
         assertThat(unread).hasSize(1);
         inbox.markRead(unread.getFirst().id());
 
-        // then
+
         assertThat(unreadFirst).extracting(SeatInboxItemResponse::courseName).containsExactly(SEARCH_NAME, DECOY_NAME);
         assertThat(inbox.getInbox(SEAT_ALERTS, SeatInboxReadFilter.READ, null, SEARCH_TERM, null, SeatInboxSort.NEWEST, 0)
                 .getContent())
@@ -147,7 +147,7 @@ class SeatInboxMySqlTest {
     @WithMockUser(username = WITHDRAWING_OWNER)
     @DisplayName("구독을 읽은 뒤 탈퇴가 커밋된 경우 알림함에는 활성 계정만 기록한다")
     void withdrawalAfterSubscriptionSnapshotExcludesTheAccount() throws Exception {
-        // given
+
         String courseKey = "seat-inbox-withdrawal";
         subscribe(WITHDRAWING_OWNER, courseKey);
         Long activeOwner = subscribe("active-inbox-owner@example.invalid", courseKey);
@@ -161,7 +161,7 @@ class SeatInboxMySqlTest {
             return candidates;
         }).when(subscriptionQuery).findActiveRecipientIdsByOutboxId(List.of(eventId));
 
-        // when
+
         try (var executor = Executors.newSingleThreadExecutor()) {
             var materialized = executor.submit(processor::materializePendingOutboxes);
             try {
@@ -173,7 +173,7 @@ class SeatInboxMySqlTest {
             materialized.get(10, TimeUnit.SECONDS);
         }
 
-        // then
+
         assertThat(jdbc.queryForList("select user_id from seat_inbox_items where outbox_id = ?", Long.class, eventId))
                 .containsExactly(activeOwner);
     }

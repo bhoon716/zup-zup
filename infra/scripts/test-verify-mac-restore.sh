@@ -4,7 +4,6 @@ root="$(cd "$(dirname "$0")/../.." && pwd)"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/bin"
-# Given: synthetic files only. Every Docker/sleep command is intercepted.
 cat > "$tmp/bin/docker" <<'STUB'
 #!/usr/bin/env bash
 set -euo pipefail
@@ -119,11 +118,9 @@ expect_failure() {
 expect_cleanup() { grep -q '^rm -fv 0000000000000000000000000000000000000000000000000000000000000001$' "$DOCKER_CALLS"; }
 full="$tmp/full.sql.gz"
 make_dump "$full"
-# When/then: missing core tables must fail instead of silently becoming zero rows.
 MISSING_TABLE=users expect_failure "$full"
 grep -Fq '백업의 DB 테이블 목록이 현재 스키마와 일치하지 않습니다.' "$tmp/out"
 expect_cleanup
-# Complete current schema, including legitimately empty user/course tables, is readable.
 RESTORED_ROWS=0 run_restore "$full"
 grep -q '"status": "success"'  "$tmp/out"
 expect_cleanup
@@ -143,7 +140,6 @@ for failure in 'MYSQL_VERSION=9.0.0' 'RESTORED_ROWS=not-a-number' 'IMPORT_FAIL=1
   expect_cleanup
   unset "${failure%%=*}"
 done
-# The permanent TCP server is awaited; temp socket-only initialization cannot pass.
 grep -q -- '--protocol=TCP -h127.0.0.1' "$DOCKER_CALLS"
 test "$(grep -c 'SELECT 1' "$DOCKER_CALLS")" = 2
 assert_not_grep -q 'exec -i' "$DOCKER_CALLS"
@@ -200,7 +196,6 @@ expect_schema_preflight_failure 'Flyway 테이블 계약을 읽지 못했습니�
 CREATE_FAIL=1 expect_failure "$full"
 assert_not_grep -q '^rm ' "$DOCKER_CALLS"
 CLEANUP_FAIL=1 expect_failure "$full"
-# No networking, host ports, host mounts, production volumes, implicit image pulls.
 run_restore "$full"
 grep '^create ' "$DOCKER_CALLS" | grep -q -- '--network none'
 grep '^create ' "$DOCKER_CALLS" | grep -q -- '--pull=never'
@@ -210,16 +205,13 @@ assert_not_grep -q -- '-pdrill\|sugang-helper-mysql' "$DOCKER_CALLS"
 RESTORE_MYSQL_IMAGE="mysql@sha256:$(printf '%064d' 1)" run_restore "$full"
 RESTORE_MYSQL_IMAGE=untrusted.example/mysql:8.4 expect_failure "$full"
 test ! -s "$DOCKER_CALLS"
-# A local backup must never create a container on a remote/production Docker context.
 DOCKER_CONTEXT='' DOCKER_HOST=tcp://remote.example:2376 expect_failure "$full"
 test ! -s "$DOCKER_CALLS"
 DOCKER_ENDPOINT_FIXTURE=ssh://remote.example DOCKER_HOST='' expect_failure "$full"
 assert_not_grep -q '^create ' "$DOCKER_CALLS"
-# DOCKER_CONTEXT has precedence over DOCKER_HOST, matching Docker's documented CLI behavior.
 DOCKER_CONTEXT=remote DOCKER_HOST=unix:///fixture.sock DOCKER_ENDPOINT_FIXTURE=ssh://remote.example expect_failure "$full"
 grep -q '^context inspect remote ' "$DOCKER_CALLS"
 assert_not_grep -q '^create ' "$DOCKER_CALLS"
-# Latest selection ignores hidden partials and missing checksums, regardless of subdirectory order.
 export LOCAL_BACKUP_DIR="$tmp/backups"
 make_dump "$LOCAL_BACKUP_DIR/mysql/z-old/sugang_helper_20260101.sql.gz" 'old'
 make_dump "$LOCAL_BACKUP_DIR/mysql/a-new/sugang_helper_20260201.sql.gz" 'new-complete'
@@ -234,7 +226,6 @@ grep -qx new-complete "$IMPORTED_SQL"
 printf corruption >> "$LOCAL_BACKUP_DIR/mysql/a-new/"*.sql.gz
 expect_failure
 test ! -s "$DOCKER_CALLS"
-# New full bundles require manifest and attachment integrity before any Docker invocation.
 bundle="$tmp/full_backup_20260101T000000Z_fixture"
 mkdir -p "$bundle" "$tmp/upload-fixture"
 printf 'synthetic-attachment' > "$tmp/upload-fixture/file.txt"
@@ -269,7 +260,6 @@ grep -q 'DB 전용 백업으로 지정되어 첨부파일이 제외됐습니다.
 rm "$bundle/backup.manifest" "$bundle/backup.manifest.sha256"
 expect_failure "$bundle_dump"
 test ! -s "$DOCKER_CALLS"
-# Audit schema and exact manifest count, including zero, remain enforced.
 audit="$tmp/admin_audit_fixture.sql.gz"
 make_dump "$audit"
 printf 'schema=admin-audit-core-v1\nrows=1\n' > "$audit.manifest"

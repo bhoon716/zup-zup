@@ -36,7 +36,6 @@ class OffhostBackupTest(unittest.TestCase):
             BACKUP.checksum_path(path).write_text(f"{BACKUP.digest(path)}  {path.name}\n")
 
     def test_verified_bundle_is_published_and_acknowledged_once_per_run(self):
-        # 준비, 실행, 검증
         with patch.object(BACKUP, "latest_bundle", return_value=BUNDLE), \
                 patch.object(BACKUP, "download_bundle", side_effect=self.download) as download, \
                 patch.object(BACKUP, "acknowledge") as acknowledge:

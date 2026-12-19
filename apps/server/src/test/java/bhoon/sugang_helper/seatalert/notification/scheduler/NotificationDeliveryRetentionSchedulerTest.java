@@ -40,14 +40,14 @@ class NotificationDeliveryRetentionSchedulerTest {
     @Test
     @DisplayName("보존 기간을 최소 30일로 제한하고 DLQ 발송만 정리한다")
     void clampsConfiguredRetentionToAtLeastThirtyDaysAndOnlyPurgesDlqDeliveries() {
-        // given
+
         ReflectionTestUtils.setField(scheduler, "retentionDays", 7L);
         LocalDateTime earliestExpectedCutoff = LocalDateTime.now().minusDays(30).minusSeconds(1);
 
-        // when
+
         scheduler.removeExpiredDeadLetters();
 
-        // then
+
         LocalDateTime latestExpectedCutoff = LocalDateTime.now().minusDays(30).plusSeconds(1);
         verify(deliveryRepository).deleteByStatusAndDeadLetteredAtBefore(
                 ArgumentMatchers.eq(SeatNotificationDeliveryStatus.DLQ), cutoffCaptor.capture());
