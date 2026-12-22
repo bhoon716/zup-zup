@@ -10,10 +10,12 @@ import bhoon.sugang_helper.academic.api.catalog.TrackedSemester;
 import bhoon.sugang_helper.academic.api.catalog.TrackedSemesterQuery;
 import bhoon.sugang_helper.common.api.error.CustomException;
 import bhoon.sugang_helper.common.api.error.ErrorCode;
+import bhoon.sugang_helper.identity.api.notifications.NotificationRecipients;
 import bhoon.sugang_helper.identity.api.users.CurrentUserQuery;
 import bhoon.sugang_helper.identity.api.users.UserIdentity;
 import bhoon.sugang_helper.seatalert.notification.entity.SeatNotificationOutbox;
 import bhoon.sugang_helper.seatalert.notification.repository.SeatNotificationOutboxRepository;
+import bhoon.sugang_helper.seatalert.notification.service.SeatNotificationDeliveryStateService;
 import bhoon.sugang_helper.seatalert.subscription.dto.request.SubscriptionRequest;
 import bhoon.sugang_helper.seatalert.subscription.entity.Subscription;
 import bhoon.sugang_helper.seatalert.subscription.repository.SubscriptionRepository;
@@ -34,6 +36,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @DataJpaTest
+@MockitoBean(types = {NotificationRecipients.class, SeatNotificationDeliveryStateService.class})
 @Import({SubscriptionQueryService.class, SubscriptionService.class})
 class SubscriptionQueryServiceTest {
 

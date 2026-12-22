@@ -220,6 +220,7 @@ export interface AdminTrafficPointResponse {
   label: string;
   bucketStart: string;
   seatOpened: number;
+  seatCancelled?: number;
   feedbackReply: number;
   announcement: number;
 }
@@ -238,7 +239,7 @@ export interface AdminDashboardSnapshotResponse {
 }
 
 export type NotificationDeliveryChannel = 'EMAIL' | 'WEB' | 'DISCORD';
-export type NotificationDeliveryStatus = 'PENDING' | 'PROCESSING' | 'SENT' | 'DLQ';
+export type NotificationDeliveryStatus = 'PENDING' | 'PROCESSING' | 'SENT' | 'DLQ' | 'CANCELLED';
 
 export interface AdminNotificationDeliveryResponse {
   id: number;

@@ -7,8 +7,10 @@ import bhoon.sugang_helper.academic.api.catalog.TrackedSemester;
 import bhoon.sugang_helper.academic.api.catalog.TrackedSemesterQuery;
 import bhoon.sugang_helper.common.api.error.CustomException;
 import bhoon.sugang_helper.common.api.error.ErrorCode;
+import bhoon.sugang_helper.identity.api.notifications.NotificationRecipients;
 import bhoon.sugang_helper.identity.api.users.CurrentUserQuery;
 import bhoon.sugang_helper.identity.api.users.UserIdentity;
+import bhoon.sugang_helper.seatalert.notification.service.SeatNotificationDeliveryStateService;
 import bhoon.sugang_helper.seatalert.subscription.dto.request.SubscriptionRequest;
 import bhoon.sugang_helper.seatalert.subscription.dto.response.SubscriptionResponse;
 import bhoon.sugang_helper.seatalert.subscription.entity.Subscription;
@@ -40,6 +42,8 @@ public class SubscriptionService {
     private final CurrentUserQuery currentUserQuery;
     private final TrackedSemesterQuery crawlerTargetQuery;
     private final SubscriptionEndRepository subscriptionEndRepository;
+    private final NotificationRecipients notificationRecipients;
+    private final SeatNotificationDeliveryStateService deliveryStateService;
 
     @Value("${app.subscription.max-limit:3}")
     private int maxLimit;
@@ -82,6 +86,7 @@ public class SubscriptionService {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public void unsubscribe(Long subscriptionId) {
         UserIdentity user = currentUserQuery.requireCurrentUser();
+        notificationRecipients.findActiveByIdForUpdate(user.id());
         Subscription subscription = subscriptionRepository.findByIdForUpdate(subscriptionId)
                 .orElseThrow(() -> new CustomException(ErrorCode.NOT_FOUND, "구독 정보를 찾을 수 없습니다."));
 
@@ -90,14 +95,20 @@ public class SubscriptionService {
         }
 
         deleteSubscription(subscription);
+        deliveryStateService.cancelDeliveries(user.id(), List.of(subscription.getCourseKey()));
         logSubscriptionCancelled(user.id(), subscriptionId);
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public void unsubscribeAll() {
         UserIdentity user = currentUserQuery.requireCurrentUser();
-        for (Long subscriptionId : subscriptionRepository.findIdsByUserIdOrderById(user.id())) {
-            subscriptionRepository.findByIdForUpdate(subscriptionId).ifPresent(this::deleteSubscription);
+        notificationRecipients.findActiveByIdForUpdate(user.id());
+        List<Subscription> subscriptions = subscriptionRepository.findIdsByUserIdOrderById(user.id()).stream()
+                .flatMap(id -> subscriptionRepository.findByIdForUpdate(id).stream())
+                .toList();
+        subscriptions.forEach(this::deleteSubscription);
+        if (!subscriptions.isEmpty()) {
+            deliveryStateService.cancelDeliveries(user.id(), subscriptions.stream().map(Subscription::getCourseKey).toList());
         }
         logSubscriptionsCancelled(user.id());
     }

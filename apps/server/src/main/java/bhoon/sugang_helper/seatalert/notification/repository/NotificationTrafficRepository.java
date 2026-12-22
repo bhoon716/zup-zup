@@ -18,6 +18,15 @@ public interface NotificationTrafficRepository extends Repository<NotificationHi
     List<SeatCount> countSeatDeliveries(LocalDateTime start, LocalDateTime now, double bucketSeconds);
 
     @Query(value = """
+            select floor(timestampdiff(SECOND, :start, d.cancelled_at) / :bucketSeconds) as bucket,
+                   count(*) as deliveryCount
+              from seat_notification_deliveries d
+             where d.cancelled_at >= :start and d.cancelled_at <= :now
+             group by bucket
+            """, nativeQuery = true)
+    List<SeatCount> countCancelledSeatDeliveries(LocalDateTime start, LocalDateTime now, double bucketSeconds);
+
+    @Query(value = """
             select floor(timestampdiff(SECOND, :start, d.finished_at) / :bucketSeconds) as bucket,
                    sum(case when i.type = 'FEEDBACK_REPLY' then 1 else 0 end) as feedbackReply,
                    sum(case when i.type = 'ANNOUNCEMENT' then 1 else 0 end) as announcement
