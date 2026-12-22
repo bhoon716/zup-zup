@@ -20,8 +20,16 @@ const formatDate = (value: string) => {
   }).format(date);
 };
 
-export function DashboardAnnouncements({ announcements }: { announcements?: AnnouncementListItemResponse[] } = {}) {
-  const { data: fetchedAnnouncements, isLoading } = useAnnouncements({ enabled: announcements === undefined });
+export function DashboardAnnouncements({
+  announcements,
+  hasLoadError = false,
+}: {
+  announcements?: AnnouncementListItemResponse[];
+  hasLoadError?: boolean;
+} = {}) {
+  const { data: fetchedAnnouncements, isLoading } = useAnnouncements({
+    enabled: announcements === undefined && !hasLoadError,
+  });
   const latestAnnouncements = (announcements ?? fetchedAnnouncements ?? []).slice(0, 4);
   const loading = announcements ? false : isLoading;
 
@@ -39,7 +47,9 @@ export function DashboardAnnouncements({ announcements }: { announcements?: Anno
         </Button>
       </div>
 
-      {loading ? (
+      {hasLoadError ? (
+        <p className={styles.empty} role="status">공지사항을 불러오지 못했습니다.</p>
+      ) : loading ? (
         <div className="flex h-36 items-center justify-center text-sm text-slate-500">
           <Loader2 className="mr-2 h-4 w-4 animate-spin" />
           공지사항 불러오는 중...

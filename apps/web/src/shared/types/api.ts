@@ -284,6 +284,7 @@ export interface DashboardSnapshotResponse {
   primaryTimetable: TimetableDetailResponse | null;
   upcomingSchedules: ScheduleResponse[];
   announcements: AnnouncementListItemResponse[];
+  failedSections?: ("UPCOMING_SCHEDULES" | "ANNOUNCEMENTS")[];
 }
 
 export interface WishlistResponse {

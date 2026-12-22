@@ -8,7 +8,7 @@ import { DashboardCountdown } from "./dashboard-countdown";
 import type { DashboardSnapshotResponse } from "@/shared/types/api";
 
 export function Dashboard({ snapshot }: { snapshot: DashboardSnapshotResponse }) {
-  const { user, primaryTimetable, upcomingSchedules, announcements } = snapshot;
+  const { user, primaryTimetable, upcomingSchedules, announcements, failedSections } = snapshot;
 
   if (!user) {
     return null;
@@ -38,9 +38,15 @@ export function Dashboard({ snapshot }: { snapshot: DashboardSnapshotResponse })
         </div>
 
         <div className="flex min-w-0 flex-col gap-4 lg:col-span-5">
-          <DashboardDDayBlock upcomingSchedules={upcomingSchedules} />
+          <DashboardDDayBlock
+            upcomingSchedules={upcomingSchedules}
+            hasLoadError={failedSections?.includes("UPCOMING_SCHEDULES")}
+          />
 
-          <DashboardAnnouncements announcements={announcements} />
+          <DashboardAnnouncements
+            announcements={announcements}
+            hasLoadError={failedSections?.includes("ANNOUNCEMENTS")}
+          />
         </div>
       </div>
     </main>
