@@ -131,3 +131,103 @@ API_HOST=<api-duckdns-fqdn> bash scripts/test-uptime-contract.sh
 ## 배포
 
 DB·Redis의 준비 상태를 확인한 뒤 앱만 중지하고, 실제 중지 확인 → Flyway migration → 새 앱 시작 순서로 배포한다.
+
+## MySQL 8.4 전환
+
+일반 CD는 실행 중인 MySQL과 대상 이미지의 버전 계열 또는 데이터 볼륨이 다르면 중단한다. 기존 볼륨 없이 시작하는 최초 설치는 허용한다. MySQL 8.0에서 8.4로 전환할 때는 [지원 경로](https://dev.mysql.com/doc/refman/8.4/en/upgrade-paths.html)를 확인하고 아래 절차를 승인된 점검 시간에 수행한다.
+
+1. CD와 모든 쓰기 작업을 일시 중지한다. 최신 전체 백업과 외부 사본의 복원 가능 여부, 새 볼륨을 위한 디스크 여유 공간을 확인한다.
+2. 실행 중인 DB 버전과 볼륨을 기록한다. 대상은 공식 MySQL 8.4 이미지의 검증한 다이제스트로 지정한다.
+
+```bash
+set -Eeuo pipefail
+set +x
+umask 077
+DB_CONTAINER=sugang-helper-mysql
+APP_CONTAINER=sugang-helper-app
+: "${MYSQL_IMAGE:?공식 mysql@sha256 다이제스트를 지정하세요}"
+[[ "$MYSQL_IMAGE" =~ ^mysql@sha256:[a-f0-9]{64}$ ]]
+docker pull "$MYSQL_IMAGE"
+TARGET_VERSION="$(docker run --rm --network none --read-only --entrypoint mysqld "$MYSQL_IMAGE" --version)"
+[[ "$TARGET_VERSION" =~ [[:space:]]Ver[[:space:]]8\.4\.[0-9]+ ]]
+mysql_query() {
+  docker exec "$1" sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql --protocol=socket -uroot --batch --skip-column-names -e "$1"' sh "$2"
+}
+OLD_VERSION="$(mysql_query "$DB_CONTAINER" 'SELECT VERSION()')"
+[[ "$OLD_VERSION" == 8.0.* ]]
+OLD_VOLUME="$(docker container inspect --format '{{range .Mounts}}{{if eq .Destination "/var/lib/mysql"}}{{.Name}}{{end}}{{end}}' "$DB_CONTAINER")"
+OLD_IMAGE="$(docker container inspect --format '{{.Image}}' "$DB_CONTAINER")"
+test -n "$OLD_VOLUME"
+ROLLBACK_IMAGE="sugang-helper-mysql:rollback-$(date -u +%Y%m%dT%H%M%SZ)"
+docker tag "$OLD_IMAGE" "$ROLLBACK_IMAGE"
+```
+
+3. 앱과 다른 쓰기 작업이 모두 멈췄는지 확인한 뒤 최종 논리 백업을 만든다. 아래 명령은 `sugang_helper` 데이터베이스를 대상으로 한다. 다른 업무 데이터베이스나 별도 계정·권한이 있으면 전환 전에 별도로 보존한다.
+
+```bash
+docker stop "$APP_CONTAINER"
+test "$(docker container inspect --format '{{.State.Running}}' "$APP_CONTAINER")" = false
+mkdir -p backups
+BACKUP_DIR="$(mktemp -d "$PWD/backups/mysql-upgrade.XXXXXXXX")"
+cp .env "$BACKUP_DIR/runtime.env"
+chmod 600 "$BACKUP_DIR/runtime.env"
+DUMP="$BACKUP_DIR/sugang_helper.sql.gz"
+docker exec "$DB_CONTAINER" sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysqldump --single-transaction --set-gtid-purged=OFF --no-tablespaces --routines --events --triggers -uroot sugang_helper' | gzip > "$DUMP"
+gzip -t "$DUMP"
+sha256sum "$DUMP" > "$DUMP.sha256"
+sha256sum -c "$DUMP.sha256"
+```
+
+4. 새 볼륨에 격리된 8.4를 만들고 복원한다. 기존 볼륨은 그대로 보존한다.
+
+```bash
+NEW_CONTAINER="sugang-helper-mysql-upgrade-$(date -u +%Y%m%dT%H%M%SZ)"
+NEW_VOLUME="${OLD_VOLUME}-84-$(date -u +%Y%m%dT%H%M%SZ)"
+if docker container inspect "$NEW_CONTAINER" >/dev/null 2>&1 || docker volume inspect "$NEW_VOLUME" >/dev/null 2>&1; then
+  exit 1
+fi
+docker volume create --label com.docker.compose.project=sugang-helper --label com.docker.compose.volume=db_data "$NEW_VOLUME"
+MYSQL_ROOT_PASSWORD="$(docker exec "$DB_CONTAINER" sh -c 'printf %s "$MYSQL_ROOT_PASSWORD"')"
+test -n "$MYSQL_ROOT_PASSWORD"
+export MYSQL_ROOT_PASSWORD
+docker run -d --network none --name "$NEW_CONTAINER" --mount "type=volume,source=$NEW_VOLUME,target=/var/lib/mysql" -e MYSQL_ROOT_PASSWORD -e MYSQL_DATABASE=sugang_helper "$MYSQL_IMAGE" --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci --binlog-expire-logs-seconds=172800
+unset MYSQL_ROOT_PASSWORD
+```
+
+대상에서 `SELECT VERSION()`이 8.4이고 준비가 끝난 뒤 아래를 실행한다. 버전, 스키마, Flyway 이력과 주요 테이블 행 수를 원본과 대조한다.
+
+```bash
+for attempt in $(seq 1 120); do
+  if mysql_query "$NEW_CONTAINER" 'SELECT 1' >/dev/null 2>&1; then break; fi
+  sleep 1
+done
+NEW_VERSION="$(mysql_query "$NEW_CONTAINER" 'SELECT VERSION()')"
+[[ "$NEW_VERSION" == 8.4.* ]]
+gzip -dc "$DUMP" | docker exec -i "$NEW_CONTAINER" sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql --protocol=socket -uroot sugang_helper'
+CHECK_SQL='SELECT COUNT(*) FROM sugang_helper.flyway_schema_history; SELECT COUNT(*) FROM sugang_helper.users'
+OLD_COUNTS="$(mysql_query "$DB_CONTAINER" "$CHECK_SQL")"
+NEW_COUNTS="$(mysql_query "$NEW_CONTAINER" "$CHECK_SQL")"
+test -n "$OLD_COUNTS"
+test "$OLD_COUNTS" = "$NEW_COUNTS"
+```
+
+5. 점검 결과가 일치하면 임시 컨테이너를 중지·제거한다. 앱의 외부 쓰기를 차단한 상태에서 기존 DB 컨테이너를 중지·제거하고 운영 `.env`의 `DB_IMAGE`와 `DB_VOLUME_NAME`을 각각 `MYSQL_IMAGE`와 `NEW_VOLUME` 값으로 변경한다. 데이터 볼륨은 삭제하지 않는다.
+
+```bash
+docker stop "$NEW_CONTAINER"
+docker container rm "$NEW_CONTAINER"
+docker stop "$DB_CONTAINER"
+docker container rm "$DB_CONTAINER"
+```
+
+설정 변경 후 운영 릴리스 디렉터리에서 DB만 시작하고 Flyway를 검증한다. 검증에 실패하면 앱을 시작하지 않는다.
+
+```bash
+export APP_BUILD_CONTEXT="$PWD"
+export APP_ENV_FILE="$PWD/apps/server/.env"
+export APP_PROD_CONFIG_PATH="$PWD/application-prod.yml"
+docker compose -p sugang-helper --env-file .env -f docker-compose.yml up -d --no-deps --wait --wait-timeout 180 db
+docker compose -p sugang-helper --env-file .env -f docker-compose.yml --profile migration run --rm --no-deps migrate validate
+```
+
+앱을 시작해 readiness와 핵심 조회를 확인한 뒤 외부 쓰기를 재개한다. 쓰기를 재개하기 전 복구가 필요하면 새 볼륨을 보존하고 DB 컨테이너를 중지·제거한 뒤 `DB_IMAGE`를 `ROLLBACK_IMAGE`, `DB_VOLUME_NAME`을 `OLD_VOLUME`으로 되돌려 DB를 시작한다. 기존 버전과 Flyway 검증 후 앱을 시작한다. 쓰기 재개 이후에는 새 데이터 보존과 대조가 필요하다.
