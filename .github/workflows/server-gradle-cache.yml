@@ -1,0 +1,32 @@
+name: Server Gradle 캐시 갱신
+
+on:
+  push:
+    branches: [dev]
+    paths:
+      - "apps/server/**"
+      - ".github/workflows/server-gradle-cache.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  cache:
+    name: Gradle 컴파일 캐시 갱신
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          java-version: "21"
+          distribution: temurin
+
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-read-only: false
+
+      - name: 컴파일 출력 캐시 생성
+        working-directory: apps/server
+        run: ./gradlew classes testClasses modulithIntegrationTestClasses --build-cache --no-daemon
