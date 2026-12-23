@@ -93,7 +93,57 @@ jobs:
           npm run build
 
   server:
-    name: Server 검증
+    name: Server 기본 검증
+    needs: changes
+    if: needs.changes.outputs.server == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          java-version: "21"
+          distribution: temurin
+
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-read-only: true
+
+      - name: Test·PMD·JAR
+        working-directory: apps/server
+        env:
+          AWS_ACCESS_KEY_ID: ci-access-key
+          AWS_SECRET_ACCESS_KEY: ci-secret-key
+          AWS_REGION: us-east-1
+          SPRING_FLYWAY_ENABLED: "false"
+          SPRING_REDIS_HOST: 127.0.0.1
+          SPRING_REDIS_PORT: "6379"
+          SPRING_REDIS_PASSWORD: ""
+          REDIS_HOST: 127.0.0.1
+          REDIS_PORT: "6379"
+          REDIS_PASSWORD: ""
+          APP_CORS_ALLOWED_ORIGINS: http://localhost:3000
+          APP_CORS_REQUIRE_HTTPS: "false"
+          APP_AUTH_REFRESH_COOKIE_SECURE: "false"
+          JWT_SECRET: ci-only-jwt-secret-change-me-32-bytes
+          GOOGLE_CLIENT_ID: ci-google-client
+          GOOGLE_CLIENT_SECRET: ci-google-secret
+          GOOGLE_REDIRECT_URI: http://localhost:8080/login/oauth2/code/google
+          APP_OAUTH2_SUCCESS_REDIRECT_URI: http://localhost:3000
+          APP_OAUTH2_FAILURE_REDIRECT_URI: http://localhost:3000/login?error=true
+          APP_OAUTH2_AUTHORIZED_REDIRECT_URI: http://localhost:3000
+          WEBPUSH_PUBLIC_KEY: ci-webpush-public
+          WEBPUSH_PRIVATE_KEY: ci-webpush-private
+          WEBPUSH_SUBJECT: mailto:ci@example.test
+          DISCORD_BOT_TOKEN: ""
+          DISCORD_CLIENT_ID: ""
+          DISCORD_CLIENT_SECRET: ""
+          DISCORD_REDIRECT_URI: http://localhost:8080/api/v1/users/discord/callback
+        run: ./gradlew check bootJar -x checkstyleMain -x checkstyleTest -x checkstyleModulithIntegrationTest --build-cache --no-daemon
+
+  server_migration:
+    name: Server MySQL·Flyway 검증
     needs: changes
     if: needs.changes.outputs.server == 'true'
     runs-on: ubuntu-latest
@@ -102,7 +152,6 @@ jobs:
       MYSQL_DATABASE: sugang_helper
       MYSQL_ROOT_PASSWORD: ci-root-password
       FLYWAY_IMAGE: flyway/flyway@sha256:8ace7d9825bb3ad1d6e14ee27b3a830b638ac841ba424b99b2d92aa65a99d484
-      IMAGE_NAME: ghcr.io/${{ github.repository_owner }}/jbnu-sugang-helper/server
     services:
       mysql:
         image: mysql:8.4
@@ -116,15 +165,6 @@ jobs:
           --health-interval=10s
           --health-timeout=5s
           --health-retries=20
-      redis:
-        image: redis:6-alpine
-        ports:
-          - 6379:6379
-        options: >-
-          --health-cmd="redis-cli ping"
-          --health-interval=10s
-          --health-timeout=5s
-          --health-retries=20
     steps:
       - uses: actions/checkout@v5
 
@@ -132,8 +172,10 @@ jobs:
         with:
           java-version: "21"
           distribution: temurin
-          cache: gradle
-          cache-dependency-path: apps/server/gradle/wrapper/gradle-wrapper.properties
+
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-read-only: true
 
       - name: Flyway 변경 시 복구 계약 검증
         if: needs.changes.outputs.restore_contract == 'true' && needs.changes.outputs.infra != 'true'
@@ -174,15 +216,12 @@ jobs:
             > "$contract/actual-version"
           diff -u "$contract/expected-version" "$contract/actual-version"
 
-      - name: Test·PMD·migration regression·HTTP 통합 테스트·JAR
+      - name: MySQL migration regression
         working-directory: apps/server
         env:
           AWS_ACCESS_KEY_ID: ci-access-key
           AWS_SECRET_ACCESS_KEY: ci-secret-key
           AWS_REGION: us-east-1
-          SPRING_DATASOURCE_URL: jdbc:mysql://127.0.0.1:3306/sugang_helper?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Seoul&characterEncoding=UTF-8
-          SPRING_DATASOURCE_USERNAME: root
-          SPRING_DATASOURCE_PASSWORD: ci-root-password
           SPRING_FLYWAY_ENABLED: "false"
           SPRING_REDIS_HOST: 127.0.0.1
           SPRING_REDIS_PORT: "6379"
@@ -207,19 +246,76 @@ jobs:
           DISCORD_CLIENT_ID: ""
           DISCORD_CLIENT_SECRET: ""
           DISCORD_REDIRECT_URI: http://localhost:8080/api/v1/users/discord/callback
-        run: |
-          ./gradlew clean check migrationTest modulithIntegrationTest sessionTest bootJar -x checkstyleMain -x checkstyleTest -x checkstyleModulithIntegrationTest --no-daemon
+        run: ./gradlew migrationTest --build-cache --no-daemon
+
+  server_http:
+    name: Server HTTP·세션 통합 검증
+    needs: changes
+    if: needs.changes.outputs.server == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          java-version: "21"
+          distribution: temurin
+
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-read-only: true
+
+      - name: HTTP·세션 통합 테스트
+        working-directory: apps/server
+        env:
+          AWS_ACCESS_KEY_ID: ci-access-key
+          AWS_SECRET_ACCESS_KEY: ci-secret-key
+          AWS_REGION: us-east-1
+          SPRING_FLYWAY_ENABLED: "false"
+          SPRING_REDIS_HOST: 127.0.0.1
+          SPRING_REDIS_PORT: "6379"
+          SPRING_REDIS_PASSWORD: ""
+          REDIS_HOST: 127.0.0.1
+          REDIS_PORT: "6379"
+          REDIS_PASSWORD: ""
+          APP_CORS_ALLOWED_ORIGINS: http://localhost:3000
+          APP_CORS_REQUIRE_HTTPS: "false"
+          APP_AUTH_REFRESH_COOKIE_SECURE: "false"
+          JWT_SECRET: ci-only-jwt-secret-change-me-32-bytes
+          GOOGLE_CLIENT_ID: ci-google-client
+          GOOGLE_CLIENT_SECRET: ci-google-secret
+          GOOGLE_REDIRECT_URI: http://localhost:8080/login/oauth2/code/google
+          APP_OAUTH2_SUCCESS_REDIRECT_URI: http://localhost:3000
+          APP_OAUTH2_FAILURE_REDIRECT_URI: http://localhost:3000/login?error=true
+          APP_OAUTH2_AUTHORIZED_REDIRECT_URI: http://localhost:3000
+          WEBPUSH_PUBLIC_KEY: ci-webpush-public
+          WEBPUSH_PRIVATE_KEY: ci-webpush-private
+          WEBPUSH_SUBJECT: mailto:ci@example.test
+          DISCORD_BOT_TOKEN: ""
+          DISCORD_CLIENT_ID: ""
+          DISCORD_CLIENT_SECRET: ""
+          DISCORD_REDIRECT_URI: http://localhost:8080/api/v1/users/discord/callback
+        run: ./gradlew modulithIntegrationTest sessionTest --build-cache --no-daemon
+
+  server_image:
+    name: Server ARM64 이미지 검증
+    needs: changes
+    if: needs.changes.outputs.docker_image == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      IMAGE_NAME: ghcr.io/${{ github.repository_owner }}/jbnu-sugang-helper/server
+    steps:
+      - uses: actions/checkout@v5
 
       - name: QEMU 설정
-        if: needs.changes.outputs.docker_image == 'true'
         uses: docker/setup-qemu-action@v3
 
       - name: Buildx 설정
-        if: needs.changes.outputs.docker_image == 'true'
         uses: docker/setup-buildx-action@v3
 
       - name: ARM64 이미지 빌드 검증
-        if: needs.changes.outputs.docker_image == 'true'
         uses: docker/build-push-action@v6
         with:
           context: apps/server
@@ -233,7 +329,7 @@ jobs:
   result:
     name: CI
     if: always()
-    needs: [changes, infra, web, server]
+    needs: [changes, infra, web, server, server_migration, server_http, server_image]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -243,10 +339,25 @@ jobs:
           INFRA_RESULT: ${{ needs.infra.result }}
           WEB_RESULT: ${{ needs.web.result }}
           SERVER_RESULT: ${{ needs.server.result }}
+          MIGRATION_RESULT: ${{ needs.server_migration.result }}
+          HTTP_RESULT: ${{ needs.server_http.result }}
+          IMAGE_RESULT: ${{ needs.server_image.result }}
+          INFRA_REQUIRED: ${{ needs.changes.outputs.infra }}
+          WEB_REQUIRED: ${{ needs.changes.outputs.web }}
+          SERVER_REQUIRED: ${{ needs.changes.outputs.server }}
+          IMAGE_REQUIRED: ${{ needs.changes.outputs.docker_image }}
         run: |
-          for result in "${CHANGES_RESULT}" "${INFRA_RESULT}" "${WEB_RESULT}" "${SERVER_RESULT}"; do
-            case "${result}" in
-              success|skipped) ;;
-              *) exit 1 ;;
+          test "${CHANGES_RESULT}" = success
+          check_result() {
+            local required="$1" result="$2"
+            case "${required}:${result}" in
+              true:success|false:success|false:skipped) ;;
+              *) return 1 ;;
             esac
-          done
+          }
+          check_result "${INFRA_REQUIRED}" "${INFRA_RESULT}"
+          check_result "${WEB_REQUIRED}" "${WEB_RESULT}"
+          check_result "${SERVER_REQUIRED}" "${SERVER_RESULT}"
+          check_result "${SERVER_REQUIRED}" "${MIGRATION_RESULT}"
+          check_result "${SERVER_REQUIRED}" "${HTTP_RESULT}"
+          check_result "${IMAGE_REQUIRED}" "${IMAGE_RESULT}"

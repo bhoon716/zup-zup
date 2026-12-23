@@ -16,6 +16,7 @@ while IFS= read -r -d '' changed_file; do
   case "${changed_file}" in
     apps/web/*) web=true ;;
     apps/server/*) server=true ;;
+    infra/README.md|docs/operations/*.md|docs/decisions/*.md) ;;
     infra/*|docs/operations/*|docs/decisions/*) infra=true ;;
     .github/workflows/ci.yml)
       infra=true
