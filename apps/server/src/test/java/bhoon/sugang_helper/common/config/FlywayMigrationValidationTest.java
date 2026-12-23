@@ -227,13 +227,18 @@ class FlywayMigrationValidationTest {
             String deliveryReadyIndex = "inbox_channel_deliveries.idx_inbox_delivery_ready";
             String deliveryLeaseIndex = "inbox_channel_deliveries.idx_inbox_delivery_lease";
             String deliveryFinishedIndex = "inbox_channel_deliveries.idx_inbox_delivery_finished";
+            String seatDeliveryUserStatusIndex = "seat_notification_deliveries.idx_seat_delivery_user_status";
+            String seatDeliveryCancelledAtIndex = "seat_notification_deliveries.idx_seat_delivery_cancelled_at";
             assertThat(optionalNonUniqueIndexes(jdbcTemplate))
                     .containsExactlyInAnyOrder(wishlistCourseKeyIndex, seatInboxIndex, inboxTargetIndex, inboxSourceIndex,
-                            deliveryOwnerIndex, deliveryReadyIndex, deliveryLeaseIndex, deliveryFinishedIndex);
+                            deliveryOwnerIndex, deliveryReadyIndex, deliveryLeaseIndex, deliveryFinishedIndex,
+                            seatDeliveryUserStatusIndex, seatDeliveryCancelledAtIndex);
             assertThat(nonUniqueIndexes(jdbcTemplate)).containsEntry(wishlistCourseKeyIndex, "`course_key`")
                     .containsEntry(seatInboxIndex, "`user_id`, `deleted_at`, `occurred_at` DESC, `id` DESC")
                     .containsEntry(inboxTargetIndex, "`type`, `target_id`")
-                    .containsEntry(inboxSourceIndex, "`type`, `source_key`");
+                    .containsEntry(inboxSourceIndex, "`type`, `source_key`")
+                    .containsEntry(seatDeliveryUserStatusIndex, "`user_id`, `status`")
+                    .containsEntry(seatDeliveryCancelledAtIndex, "`cancelled_at`");
             assertThat(columnCollation(jdbcTemplate, "course_emoji_reviews", "emoji"))
                     .isEqualTo("utf8mb4_0900_bin");
             jdbcTemplate.update("""
