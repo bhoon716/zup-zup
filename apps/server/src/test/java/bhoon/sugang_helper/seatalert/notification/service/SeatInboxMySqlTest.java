@@ -1,10 +1,18 @@
 package bhoon.sugang_helper.seatalert.notification.service;
 
 import static bhoon.sugang_helper.seatalert.notification.enums.SeatInboxView.SEAT_ALERTS;
+import static bhoon.sugang_helper.seatalert.notification.enums.SeatNotificationDeliveryStatus.CANCELLED;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
+import bhoon.sugang_helper.academic.api.catalog.CourseCatalog;
+import bhoon.sugang_helper.academic.api.catalog.TrackedSemesterQuery;
 import bhoon.sugang_helper.common.api.notifications.NotificationProperties;
 import bhoon.sugang_helper.identity.auth.service.SessionInvalidator;
 import bhoon.sugang_helper.identity.user.entity.User;
@@ -14,24 +22,32 @@ import bhoon.sugang_helper.identity.user.service.EmailVerificationService;
 import bhoon.sugang_helper.identity.user.service.UserIdentityQueryService;
 import bhoon.sugang_helper.identity.user.service.UserNotificationQueryService;
 import bhoon.sugang_helper.identity.user.service.UserService;
+import bhoon.sugang_helper.seatalert.api.NotificationChannel;
 import bhoon.sugang_helper.seatalert.notification.dto.response.SeatInboxItemResponse;
+import bhoon.sugang_helper.seatalert.notification.dto.result.SeatNotificationDeliveryClaim;
 import bhoon.sugang_helper.seatalert.notification.entity.SeatNotificationOutbox;
 import bhoon.sugang_helper.seatalert.notification.enums.SeatInboxReadFilter;
 import bhoon.sugang_helper.seatalert.notification.enums.SeatInboxSort;
+import bhoon.sugang_helper.seatalert.notification.repository.SeatNotificationDeliveryRepository;
 import bhoon.sugang_helper.seatalert.notification.repository.SeatNotificationOutboxRepository;
 import bhoon.sugang_helper.seatalert.subscription.entity.Subscription;
 import bhoon.sugang_helper.seatalert.subscription.repository.SubscriptionRepository;
 import bhoon.sugang_helper.seatalert.subscription.service.SubscriptionAccountLifecycleService;
 import bhoon.sugang_helper.seatalert.subscription.service.SubscriptionQueryService;
+import bhoon.sugang_helper.seatalert.subscription.service.SubscriptionService;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
@@ -45,8 +61,11 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.containers.MySQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -62,18 +81,24 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @Import({SeatInboxService.class, SeatNotificationOutboxProcessor.class, SeatNotificationDeliveryStateService.class,
         NotificationChannelPolicy.class, UserIdentityQueryService.class, UserNotificationQueryService.class,
         UserService.class, SubscriptionQueryService.class, SubscriptionAccountLifecycleService.class,
-        SeatInboxMySqlTest.TestConfig.class})
+        SubscriptionService.class, SeatInboxMySqlTest.TestConfig.class})
 @MockitoBean(types = {NotificationService.class, InboxWebPushNotices.class,
-    SessionInvalidator.class, EmailVerificationService.class})
+    SessionInvalidator.class, EmailVerificationService.class, CourseCatalog.class, TrackedSemesterQuery.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 class SeatInboxMySqlTest {
 
+    private static final String CANCEL_OWNER = "cancel-inbox-owner@example.invalid";
+    private static final String STARTED_OWNER = "started-inbox-owner@example.invalid";
+    private static final String RECLAIM_OWNER = "reclaim-inbox-owner@example.invalid";
+    private static final String LOCK_OWNER = "lock-inbox-owner@example.invalid";
+    private static final String RACING_OWNER = "racing-inbox-owner@example.invalid";
     private static final String OWNER = "inbox-owner@example.invalid";
     private static final String WITHDRAWING_OWNER = "withdrawing-inbox-owner@example.invalid";
     private static final String SEARCH_NAME = "SQL%_! 분석";
     private static final String DECOY_NAME = "SQLXYZ! 분석";
     private static final String SEARCH_TERM = "sql%_!";
     private static final String SEARCH_KEY = "seat-inbox-search";
+    private static final String UNEXPECTED_FAILURE = "UNEXPECTED";
 
     @Container
     static final MySQLContainer<?> MYSQL = new MySQLContainer<>("mysql:8.4");
@@ -84,7 +109,17 @@ class SeatInboxMySqlTest {
 
     @Autowired private SubscriptionRepository subscriptions;
 
+    @Autowired private SubscriptionService subscriptionService;
+
+    @Autowired private SeatNotificationDeliveryStateService deliveryStateService;
+
+    @Autowired private NotificationService notificationService;
+
     @Autowired private SeatNotificationOutboxRepository outboxes;
+
+    @Autowired private SeatNotificationDeliveryRepository deliveries;
+
+    @Autowired private PlatformTransactionManager transactionManager;
 
     @Autowired private SeatNotificationOutboxProcessor processor;
 
@@ -178,10 +213,247 @@ class SeatInboxMySqlTest {
                 .containsExactly(activeOwner);
     }
 
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    @WithMockUser(username = CANCEL_OWNER)
+    @DisplayName("단건과 전체 해제는 해당 구독의 대기·재시도·선점 작업만 취소한다")
+    void unsubscribeCancelsOnlyMatchingUnstartedDeliveries(boolean all) {
+        String course = "cancel-course-" + all;
+        String otherCourse = "cancel-other-course-" + all;
+        Long owner = users.findByEmail(CANCEL_OWNER).map(User::getId)
+                .orElseGet(() -> createUser(CANCEL_OWNER, true));
+        Long subscriptionId = subscribeUser(owner, course);
+        subscribeUser(owner, otherCourse);
+        Long otherUser = createUser("cancel-other-" + all + "@example.invalid", true);
+        subscribeUser(otherUser, course);
+        Long event = saveOutbox(course, "취소 범위 검증");
+        Long retryEvent = saveOutbox(course, "재시도 취소 검증");
+        Long pendingEvent = saveOutbox(course, "대기 취소 검증");
+        Long sentEvent = saveOutbox(course, "발송 성공 보존");
+        Long deadEvent = saveOutbox(course, "최종 실패 보존");
+        Long otherEvent = saveOutbox(otherCourse, "다른 과목 검증");
+        processor.materializePendingOutboxes();
+        Long claimedId = deliveryId(event, owner);
+        Long retryId = deliveryId(retryEvent, owner);
+        Long pendingId = deliveryId(pendingEvent, owner);
+        Long sentId = deliveryId(sentEvent, owner);
+        Long deadId = deliveryId(deadEvent, owner);
+        jdbc.update("update seat_notification_deliveries set status = 'SENT' where id = ?", sentId);
+        jdbc.update("update seat_notification_deliveries set status = 'DLQ', dead_lettered_at = now(6) where id = ?", deadId);
+        jdbc.update("update seat_notification_deliveries set attempts = 1, next_attempt_at = now(6) + interval 1 hour where id = ?",
+                retryId);
+        SeatNotificationDeliveryClaim claim = deliveryStateService.claimReadyDeliveries(100).stream()
+                .filter(candidate -> candidate.deliveryId().equals(claimedId)).findFirst().orElseThrow();
+        jdbc.update("update seat_notification_deliveries set status = 'PENDING', claim_token = null, locked_until = null where id = ?",
+                pendingId);
+
+        if (all) {
+            subscriptionService.unsubscribeAll();
+        } else {
+            subscriptionService.unsubscribe(subscriptionId);
+        }
+        processor.processDelivery(claim);
+
+        verifyNoInteractions(notificationService);
+        assertThat(List.of(status(claimedId), status(retryId), status(pendingId))).containsOnly(CANCELLED.name());
+        assertThat(status(sentId)).isEqualTo("SENT");
+        assertThat(status(deadId)).isEqualTo("DLQ");
+        assertThat(status(deliveryId(event, otherUser))).isIn("PENDING", "PROCESSING");
+        assertThat(status(deliveryId(otherEvent, owner))).isEqualTo(all ? CANCELLED.name() : "PROCESSING");
+        assertThat(jdbc.queryForObject("select count(*) from seat_inbox_items where outbox_id = ? and user_id = ?",
+                Long.class, event, owner)).isEqualTo(1L);
+
+        jdbc.update("update seat_notification_deliveries set next_attempt_at = now(6), locked_until = now(6) - interval 1 second "
+                + "where id in (?, ?, ?)", claimedId, retryId, pendingId);
+        subscribeUser(owner, course);
+        jdbc.update("update subscriptions set created_at = now(6) - interval 1 second where user_id = ? and course_key = ?",
+                owner, course);
+        Long newEvent = saveOutbox(course, "재구독 후 새 여석");
+        processor.materializePendingOutboxes();
+
+        assertThat(status(deliveryId(newEvent, owner))).isEqualTo("PENDING");
+        assertThat(deliveryStateService.claimReadyDeliveries(100)).extracting(SeatNotificationDeliveryClaim::deliveryId)
+                .doesNotContain(claimedId, retryId, pendingId);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    @WithMockUser(username = STARTED_OWNER)
+    @DisplayName("발송 시작 후 해제되면 이미 시작한 응답을 기록하고 추가 시도는 종료한다")
+    void unsubscribeDuringStartedAttemptPreservesResult(boolean sent) {
+        String course = "started-course-" + sent;
+        Long owner = users.findByEmail(STARTED_OWNER).map(User::getId)
+                .orElseGet(() -> createUser(STARTED_OWNER, true));
+        Long subscriptionId = subscribeUser(owner, course);
+        Long event = saveOutbox(course, "발송 시작 경합 검증");
+        processor.materializePendingOutboxes();
+        Long id = deliveryId(event, owner);
+        SeatNotificationDeliveryClaim claim = deliveryStateService.claimReadyDeliveries(100).stream()
+                .filter(candidate -> candidate.deliveryId().equals(id)).findFirst().orElseThrow();
+        when(notificationService.attemptSeatOpening(anyLong(), any(NotificationChannel.class), any(), anyString()))
+                .thenAnswer(invocation -> {
+                    assertThat(jdbc.queryForObject("select attempt_started from seat_notification_deliveries where id = ?",
+                            Boolean.class, id)).isTrue();
+                    subscriptionService.unsubscribe(subscriptionId);
+                    return sent ? new SeatDeliveryAttempt("빈자리", "발송 완료", List.of(), null, false)
+                            : new SeatDeliveryAttempt(null, null, List.of(), new IllegalStateException(), false);
+                });
+
+        processor.processDelivery(claim);
+        processor.processDelivery(claim);
+
+        assertThat(status(id)).isEqualTo(CANCELLED.name());
+        assertThat(jdbc.queryForObject("select last_error from seat_notification_deliveries where id = ?", String.class, id))
+                .isEqualTo(sent ? null : UNEXPECTED_FAILURE);
+        assertThat(jdbc.queryForObject("select count(*) from notification_histories where course_key = ?", Long.class, course))
+                .isEqualTo(sent ? 1L : 0L);
+        assertThat(jdbc.queryForObject("select status from seat_notification_outbox where id = ?", String.class, event))
+                .isEqualTo("COMPLETED");
+    }
+
+    @Test
+    @WithMockUser(username = LOCK_OWNER)
+    @DisplayName("다른 대기 행이 잠겨 있어도 워커가 우선순위 작업을 선점하고 구독 해제도 완료한다")
+    void workerClaimDoesNotLockOtherReadyRows() {
+        String course = "lock-order-course";
+        Long owner = createUser(LOCK_OWNER, true);
+        Long subscriptionId = subscribeUser(owner, course);
+        Long firstEvent = saveOutbox(course, "낮은 ID");
+        Long secondEvent = saveOutbox(course, "높은 ID");
+        processor.materializePendingOutboxes();
+        Long firstId = deliveryId(firstEvent, owner);
+        Long secondId = deliveryId(secondEvent, owner);
+        jdbc.update("update seat_notification_deliveries set next_attempt_at = '2000-01-02' where id = ?", firstId);
+        jdbc.update("update seat_notification_deliveries set next_attempt_at = '2000-01-01' where id = ?", secondId);
+        TransactionTemplate cancellation = new TransactionTemplate(transactionManager);
+        cancellation.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
+
+        try (var executor = Executors.newSingleThreadExecutor()) {
+            cancellation.executeWithoutResult(status -> {
+                assertThat(deliveries.findByIdForUpdate(firstId)).isPresent();
+                var claimed = executor.submit(() -> deliveryStateService.claimReadyDeliveries(1));
+                assertThat(claimed).succeedsWithin(Duration.ofSeconds(5))
+                        .satisfies(result -> assertThat(result).extracting(SeatNotificationDeliveryClaim::deliveryId)
+                                .containsExactly(secondId));
+                subscriptionService.unsubscribe(subscriptionId);
+            });
+        }
+
+        assertThat(List.of(status(firstId), status(secondId))).containsOnly(CANCELLED.name());
+        assertThat(subscriptions.findById(subscriptionId)).isEmpty();
+    }
+
+    @Test
+    @WithMockUser(username = RECLAIM_OWNER)
+    @DisplayName("재선점과 구독 해제가 일어나도 이전에 시작한 발송은 모두 한 번씩 정산된다")
+    void unsubscribeAfterLeaseReclaimsPreservesStartedAttempts() {
+        String course = "reclaim-attempt-course";
+        Long owner = createUser(RECLAIM_OWNER, true);
+        Long subscriptionId = subscribeUser(owner, course);
+        Long event = saveOutbox(course, "만료된 리스의 발송 결과");
+        processor.materializePendingOutboxes();
+        Long id = deliveryId(event, owner);
+
+        SeatNotificationDeliveryClaim first = claimDelivery(id);
+        assertThat(deliveryStateService.startAttempt(first)).isNotNull();
+        expireLease(id);
+        SeatNotificationDeliveryClaim second = claimDelivery(id);
+        assertThat(deliveryStateService.startAttempt(second)).isNotNull();
+        expireLease(id);
+        SeatNotificationDeliveryClaim third = claimDelivery(id);
+
+        subscriptionService.unsubscribe(subscriptionId);
+
+        assertThat(deliveryStateService.startAttempt(third)).isNull();
+        var sent = new SeatDeliveryAttempt("빈자리", "발송 완료", List.of(), null, false);
+        assertThat(deliveryStateService.settleAttempt(first, owner, sent, null, 5).settled()).isTrue();
+        assertThat(deliveryStateService.settleAttempt(first, owner, sent, null, 5).settled()).isFalse();
+        var failure = new SeatDeliveryAttempt(null, null, List.of(), new IllegalStateException(), false);
+        assertThat(deliveryStateService.settleAttempt(second, owner, failure, UNEXPECTED_FAILURE, 5).cancelled()).isTrue();
+        assertThat(deliveryStateService.settleAttempt(second, owner, failure, UNEXPECTED_FAILURE, 5).settled()).isFalse();
+        assertThat(deliveryStateService.settleAttempt(third, owner, sent, null, 5).settled()).isFalse();
+
+        assertThat(status(id)).isEqualTo(CANCELLED.name());
+        assertThat(jdbc.queryForObject("select attempts from seat_notification_deliveries where id = ?", Integer.class, id))
+                .isEqualTo(1);
+        assertThat(jdbc.queryForObject("select last_error from seat_notification_deliveries where id = ?", String.class, id))
+                .isEqualTo(UNEXPECTED_FAILURE);
+        assertThat(jdbc.queryForObject("select count(*) from notification_histories where course_key = ?", Long.class, course))
+                .isEqualTo(1L);
+        assertThat(deliveryStateService.claimReadyDeliveries(100)).extracting(SeatNotificationDeliveryClaim::deliveryId)
+                .doesNotContain(id);
+    }
+
+    private SeatNotificationDeliveryClaim claimDelivery(Long id) {
+        return deliveryStateService.claimReadyDeliveries(100).stream()
+                .filter(candidate -> candidate.deliveryId().equals(id)).findFirst().orElseThrow();
+    }
+
+    private void expireLease(Long id) {
+        jdbc.update("update seat_notification_deliveries set locked_until = '2000-01-01' where id = ?", id);
+    }
+
+    @Test
+    @WithMockUser(username = RACING_OWNER)
+    @DisplayName("수신자 조회 뒤 해제가 먼저 커밋되면 알림 작업을 뒤늦게 만들지 않는다")
+    void unsubscribeAfterRecipientSnapshotPreventsMaterialization() throws Exception {
+        String course = "racing-course";
+        Long owner = createUser(RACING_OWNER, true);
+        Long subscriptionId = subscribeUser(owner, course);
+        Long otherOwner = createUser("racing-other@example.invalid", true);
+        subscribeUser(otherOwner, course);
+        Long event = saveOutbox(course, "수신자 재확인");
+        CountDownLatch selected = new CountDownLatch(1);
+        CountDownLatch unsubscribed = new CountDownLatch(1);
+        AtomicBoolean first = new AtomicBoolean(true);
+        doAnswer(invocation -> {
+            Object candidates = invocation.callRealMethod();
+            if (first.getAndSet(false)) {
+                selected.countDown();
+                assertThat(unsubscribed.await(10, TimeUnit.SECONDS)).isTrue();
+            }
+            return candidates;
+        }).when(subscriptionQuery).findActiveRecipientIdsByOutboxId(List.of(event));
+
+        try (var executor = Executors.newSingleThreadExecutor()) {
+            var materialized = executor.submit(processor::materializePendingOutboxes);
+            try {
+                assertThat(selected.await(10, TimeUnit.SECONDS)).isTrue();
+                subscriptionService.unsubscribe(subscriptionId);
+            } finally {
+                unsubscribed.countDown();
+            }
+            materialized.get(10, TimeUnit.SECONDS);
+        }
+
+        assertThat(jdbc.queryForList("select user_id from seat_notification_deliveries where outbox_id = ?", Long.class, event))
+                .containsExactly(otherOwner);
+        assertThat(jdbc.queryForList("select user_id from seat_inbox_items where outbox_id = ?", Long.class, event))
+                .containsExactly(otherOwner);
+    }
+
+    private Long createUser(String email, boolean emailEnabled) {
+        return users.save(User.builder().name("알림함 사용자").email(email).role(Role.USER)
+                .emailEnabled(emailEnabled).build()).getId();
+    }
+
+    private Long subscribeUser(Long userId, String courseKey) {
+        return subscriptions.save(Subscription.builder().userId(userId).courseKey(courseKey).isActive(true).build()).getId();
+    }
+
+    private Long deliveryId(Long outboxId, Long userId) {
+        return jdbc.queryForObject("select id from seat_notification_deliveries where outbox_id = ? and user_id = ?",
+                Long.class, outboxId, userId);
+    }
+
+    private String status(Long id) {
+        return jdbc.queryForObject("select status from seat_notification_deliveries where id = ?", String.class, id);
+    }
+
     private Long subscribe(String email, String courseKey) {
-        User user = users.save(User.builder().name("알림함 사용자").email(email).role(Role.USER).build());
-        subscriptions.save(Subscription.builder().userId(user.getId()).courseKey(courseKey).isActive(true).build());
-        return user.getId();
+        Long userId = createUser(email, false);
+        subscribeUser(userId, courseKey);
+        return userId;
     }
 
     private Long saveOutbox(String courseKey, String courseName) {
@@ -194,7 +466,7 @@ class SeatInboxMySqlTest {
 
         @Bean
         NotificationProperties notificationProperties() {
-            return new NotificationProperties(false, false, false);
+            return new NotificationProperties(true, false, false);
         }
 
         @Bean

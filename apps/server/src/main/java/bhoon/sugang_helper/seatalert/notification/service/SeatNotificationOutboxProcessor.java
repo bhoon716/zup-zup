@@ -34,6 +34,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -67,23 +68,31 @@ public class SeatNotificationOutboxProcessor {
     @Value("${app.notification.outbox.max-attempts:5}")
     private int maximumAttempts;
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public void materializePendingOutboxes() {
-        List<SeatNotificationOutbox> outboxes = outboxRepository.findByStatusForUpdate(
+        List<Long> outboxIds = outboxRepository.findIdsByStatus(
                 SeatNotificationOutboxStatus.PENDING, PageRequest.of(0, batchSize));
+        if (outboxIds.isEmpty()) {
+            return;
+        }
+
+        Map<Long, List<Long>> candidates = subscriptionQueryService.findActiveRecipientIdsByOutboxId(outboxIds);
+        RecipientData recipients = loadRecipientData(candidates.values().stream()
+                .flatMap(List::stream).distinct().sorted().toList());
+        List<SeatNotificationOutbox> outboxes = outboxRepository.findByIdsAndStatusForUpdate(
+                outboxIds, SeatNotificationOutboxStatus.PENDING);
         if (outboxes.isEmpty()) {
             return;
         }
 
-        List<Long> outboxIds = outboxes.stream().map(SeatNotificationOutbox::getId).toList();
-        Map<Long, List<Long>> userIdsByOutbox = subscriptionQueryService.findActiveRecipientIdsByOutboxId(outboxIds);
+        Map<Long, List<Long>> userIdsByOutbox = recipients.usersById().isEmpty() ? Map.of()
+                : subscriptionQueryService.findActiveRecipientIdsByOutboxId(
+                        outboxes.stream().map(SeatNotificationOutbox::getId).toList());
         if (userIdsByOutbox.isEmpty()) {
             outboxes.forEach(SeatNotificationOutbox::markCompleted);
             return;
         }
 
-        RecipientData recipients = loadRecipientData(userIdsByOutbox.values().stream()
-                .flatMap(List::stream).distinct().sorted().toList());
         List<Long> outboxesWithRecipients = List.copyOf(userIdsByOutbox.keySet());
         Map<Long, Set<Long>> existingInboxUsersByOutbox = inboxRepository.findExistingRecipients(outboxesWithRecipients)
                 .stream()
@@ -102,7 +111,7 @@ public class SeatNotificationOutboxProcessor {
     }
 
     public void processDelivery(SeatNotificationDeliveryClaim claim) {
-        SeatNotificationDeliveryDispatch dispatch = deliveryStateService.loadForDispatch(claim);
+        SeatNotificationDeliveryDispatch dispatch = deliveryStateService.startAttempt(claim);
         if (dispatch == null) {
             return;
         }
@@ -136,8 +145,10 @@ public class SeatNotificationOutboxProcessor {
             logDeadLetteredDelivery(claim, dispatch, failureCode, failure);
             return;
         }
-        meterRegistry.counter("notification.outbox.retry", CHANNEL_TAG, dispatch.channel().name()).increment();
-        logRetryScheduled(claim, dispatch, result.attempts(), failureCode, failure);
+        if (!result.cancelled()) {
+            meterRegistry.counter("notification.outbox.retry", CHANNEL_TAG, dispatch.channel().name()).increment();
+            logRetryScheduled(claim, dispatch, result.attempts(), failureCode, failure);
+        }
     }
 
     private void logDeadLetteredDelivery(SeatNotificationDeliveryClaim claim, SeatNotificationDeliveryDispatch dispatch,

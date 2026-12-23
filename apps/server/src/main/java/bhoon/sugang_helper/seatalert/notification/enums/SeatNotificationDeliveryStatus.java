@@ -6,7 +6,8 @@ public enum SeatNotificationDeliveryStatus {
     PENDING,
     PROCESSING,
     SENT,
-    DLQ;
+    DLQ,
+    CANCELLED;
 
     public static final List<SeatNotificationDeliveryStatus> ACTIVE_STATUSES = List.of(PENDING, PROCESSING);
 }

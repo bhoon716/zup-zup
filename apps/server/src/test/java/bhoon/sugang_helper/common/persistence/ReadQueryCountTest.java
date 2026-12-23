@@ -267,7 +267,7 @@ class ReadQueryCountTest {
         Statistics statistics = startCounting();
         processor.materializePendingOutboxes();
         entityManager.flush();
-        assertQueryCount(statistics, "outbox-batch", 12);
+        assertQueryCount(statistics, "outbox-batch", 14);
 
 
         assertThat(outboxRepository.findAll()).extracting(SeatNotificationOutbox::getId, SeatNotificationOutbox::getStatus)

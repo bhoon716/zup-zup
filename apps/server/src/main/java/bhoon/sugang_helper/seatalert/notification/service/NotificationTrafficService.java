@@ -47,10 +47,13 @@ public class NotificationTrafficService implements NotificationTraffic {
         double bucketSeconds = window.unit().getDuration().toSeconds();
 
         long[] seatOpened = new long[window.size()];
+        long[] seatCancelled = new long[window.size()];
         long[] feedbackReply = new long[window.size()];
         long[] announcement = new long[window.size()];
         repository.countSeatDeliveries(storedStart, storedNow, bucketSeconds)
                 .forEach(row -> seatOpened[row.getBucket()] = row.getDeliveryCount());
+        repository.countCancelledSeatDeliveries(storedStart, storedNow, bucketSeconds)
+                .forEach(row -> seatCancelled[row.getBucket()] = row.getDeliveryCount());
         for (var row : repository.countInboxDeliveries(storedStart, storedNow, bucketSeconds)) {
             feedbackReply[row.getBucket()] = row.getFeedbackReply();
             announcement[row.getBucket()] = row.getAnnouncement();
@@ -60,7 +63,7 @@ public class NotificationTrafficService implements NotificationTraffic {
                 .mapToObj(index -> {
                     var start = firstBucket.plus(index, window.unit());
                     return new Bucket(start.format(window.label()), start.toOffsetDateTime(),
-                            seatOpened[index], feedbackReply[index], announcement[index]);
+                            seatOpened[index], feedbackReply[index], announcement[index], seatCancelled[index]);
                 })
                 .toList();
     }

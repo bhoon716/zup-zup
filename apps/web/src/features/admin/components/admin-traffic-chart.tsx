@@ -33,6 +33,7 @@ interface AdminTrafficChartProps {
 
 export function AdminTrafficChart({ range, onRangeChange, traffic, isLoading, isError, onRetry }: AdminTrafficChartProps) {
   const periodTotal = traffic?.reduce((total, point) => total + getBucketTotal(point), 0);
+  const cancelledTotal = traffic?.reduce((total, point) => total + (point.seatCancelled ?? 0), 0);
 
   return (
     <section className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
@@ -71,6 +72,11 @@ export function AdminTrafficChart({ range, onRangeChange, traffic, isLoading, is
         {periodTotal !== undefined && (
           <p className="whitespace-nowrap text-sm text-slate-600">
             기간 합계 <strong className="font-semibold tabular-nums text-slate-900">{periodTotal.toLocaleString("ko-KR")}건</strong>
+            {cancelledTotal !== undefined && (
+              <span className="ml-3">
+                빈자리 작업 취소 <strong className="font-semibold tabular-nums text-slate-900">{cancelledTotal.toLocaleString("ko-KR")}건</strong>
+              </span>
+            )}
           </p>
         )}
       </div>
