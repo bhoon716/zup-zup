@@ -1,44 +1,50 @@
 package bhoon.sugang_helper.dashboard.service;
 
 import bhoon.sugang_helper.campus.api.AnnouncementPreview;
-import bhoon.sugang_helper.campus.api.Announcements;
 import bhoon.sugang_helper.campus.api.ScheduleSummary;
-import bhoon.sugang_helper.campus.api.AcademicSchedules;
 import bhoon.sugang_helper.dashboard.dto.response.DashboardNotificationResult;
 import bhoon.sugang_helper.dashboard.dto.response.DashboardPrimaryTimetableResult;
-import bhoon.sugang_helper.dashboard.dto.response.DashboardUserResult;
+import bhoon.sugang_helper.dashboard.dto.response.DashboardSection;
 import bhoon.sugang_helper.dashboard.dto.response.DashboardSnapshotResponse;
+import bhoon.sugang_helper.dashboard.dto.response.DashboardUserResult;
 import bhoon.sugang_helper.identity.api.users.UserDashboardProfile;
 import bhoon.sugang_helper.identity.api.users.UserDashboardProfiles;
 import bhoon.sugang_helper.planning.api.Timetables;
 import bhoon.sugang_helper.seatalert.api.NotificationHistoryQueries;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.function.Supplier;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
-@Transactional(readOnly = true)
+@Slf4j
 public class DashboardService {
-
-    private static final int DASHBOARD_ANNOUNCEMENT_LIMIT = 4;
 
     private final UserDashboardProfiles userDashboardQuery;
     private final NotificationHistoryQueries notificationHistoryQuery;
     private final Timetables primaryTimetableQuery;
-    private final AcademicSchedules upcomingScheduleQuery;
-    private final Announcements dashboardAnnouncementQuery;
+    private final DashboardSectionQueries sectionQueries;
 
     public DashboardSnapshotResponse getDashboardSnapshot() {
-        List<ScheduleSummary> upcomingSchedules = upcomingScheduleQuery.findUpcomingSchedules();
-        List<AnnouncementPreview> announcements = dashboardAnnouncementQuery
-                .findDashboardAnnouncements(DASHBOARD_ANNOUNCEMENT_LIMIT);
-
         Optional<UserDashboardProfile> currentUser = userDashboardQuery.findCurrentUser();
+        Map<DashboardSection, DataAccessException> failures = new EnumMap<>(DashboardSection.class);
+        List<ScheduleSummary> upcomingSchedules = readSection(
+                DashboardSection.UPCOMING_SCHEDULES, sectionQueries::findUpcomingSchedules, failures);
+        List<AnnouncementPreview> announcements = readSection(
+                DashboardSection.ANNOUNCEMENTS, sectionQueries::findAnnouncements, failures);
+        List<DashboardSection> failedSections = List.copyOf(failures.keySet());
+
         if (currentUser.isEmpty()) {
-            return DashboardSnapshotResponse.forGuest(upcomingSchedules, announcements);
+            if (failures.size() == DashboardSection.values().length) {
+                throw failures.get(DashboardSection.UPCOMING_SCHEDULES);
+            }
+            return DashboardSnapshotResponse.forGuest(upcomingSchedules, announcements, failedSections);
         }
 
         UserDashboardProfile user = currentUser.get();
@@ -56,6 +62,17 @@ public class DashboardService {
                 .orElse(null);
 
         return DashboardSnapshotResponse.forSignedInUser(
-                userResponse, notifications, primaryTimetable, upcomingSchedules, announcements);
+                userResponse, notifications, primaryTimetable, upcomingSchedules, announcements, failedSections);
+    }
+
+    private <T> List<T> readSection(DashboardSection section, Supplier<List<T>> query,
+                                    Map<DashboardSection, DataAccessException> failures) {
+        try {
+            return query.get();
+        } catch (DataAccessException exception) {
+            log.warn("대시보드 영역 조회 실패: {}", section, exception);
+            failures.put(section, exception);
+            return List.of();
+        }
     }
 }

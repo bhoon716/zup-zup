@@ -2,6 +2,7 @@ package bhoon.sugang_helper.dashboard.dto.response;
 
 import bhoon.sugang_helper.campus.api.AnnouncementPreview;
 import bhoon.sugang_helper.campus.api.ScheduleSummary;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import java.util.List;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
@@ -21,16 +22,22 @@ public class DashboardSnapshotResponse {
 
     private final List<AnnouncementPreview> announcements;
 
+    @JsonInclude(JsonInclude.Include.NON_EMPTY)
+    private final List<DashboardSection> failedSections;
+
     public static DashboardSnapshotResponse forGuest(List<ScheduleSummary> upcomingSchedules,
-                                                     List<AnnouncementPreview> announcements) {
-        return new DashboardSnapshotResponse(null, List.of(), null, upcomingSchedules, announcements);
+                                                     List<AnnouncementPreview> announcements,
+                                                     List<DashboardSection> failedSections) {
+        return new DashboardSnapshotResponse(null, List.of(), null, upcomingSchedules, announcements, failedSections);
     }
 
     public static DashboardSnapshotResponse forSignedInUser(DashboardUserResult user,
                                                             List<DashboardNotificationResult> notifications,
                                                             DashboardPrimaryTimetableResult primaryTimetable,
                                                             List<ScheduleSummary> upcomingSchedules,
-                                                            List<AnnouncementPreview> announcements) {
-        return new DashboardSnapshotResponse(user, notifications, primaryTimetable, upcomingSchedules, announcements);
+                                                            List<AnnouncementPreview> announcements,
+                                                            List<DashboardSection> failedSections) {
+        return new DashboardSnapshotResponse(
+                user, notifications, primaryTimetable, upcomingSchedules, announcements, failedSections);
     }
 }

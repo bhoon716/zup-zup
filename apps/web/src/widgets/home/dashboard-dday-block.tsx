@@ -3,7 +3,13 @@ import { cn } from "@/shared/lib/utils";
 import type { ScheduleResponse } from "@/shared/types/api";
 import { dashboardListStyles as styles } from "./dashboard-list-styles";
 
-export function DashboardDDayBlock({ upcomingSchedules }: { upcomingSchedules: ScheduleResponse[] }) {
+export function DashboardDDayBlock({
+  upcomingSchedules,
+  hasLoadError = false,
+}: {
+  upcomingSchedules: ScheduleResponse[];
+  hasLoadError?: boolean;
+}) {
   return (
     <div className={styles.card}>
       <h3 className={styles.header}>
@@ -13,7 +19,9 @@ export function DashboardDDayBlock({ upcomingSchedules }: { upcomingSchedules: S
         주요 일정
       </h3>
 
-      {upcomingSchedules.length === 0 ? (
+      {hasLoadError ? (
+        <p className={styles.empty} role="status">주요 일정을 불러오지 못했습니다.</p>
+      ) : upcomingSchedules.length === 0 ? (
         <p className={styles.empty}>현재 등록된 주요 일정이 없습니다.</p>
       ) : (
         <ul
