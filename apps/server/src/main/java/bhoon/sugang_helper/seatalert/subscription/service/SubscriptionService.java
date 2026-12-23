@@ -44,9 +44,9 @@ public class SubscriptionService {
     @Value("${app.subscription.max-limit:3}")
     private int maxLimit;
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public SubscriptionResponse subscribe(SubscriptionRequest request) {
-        UserIdentity user = currentUserQuery.requireCurrentUser();
+        UserIdentity user = currentUserQuery.requireCurrentUserForUpdate();
         CourseSummary course = courseCatalogQuery.findWithoutSchedulesByCourseKey(request.getCourseKey())
                 .orElseThrow(() -> new CustomException(ErrorCode.NOT_FOUND, "과목을 찾을 수 없습니다."));
 

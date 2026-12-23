@@ -70,7 +70,7 @@ class SubscriptionServiceTest {
 
         SubscriptionRequest request = new SubscriptionRequest(COURSE_KEY);
 
-        given(userIdentityQuery.requireCurrentUser()).willReturn(user);
+        given(userIdentityQuery.requireCurrentUserForUpdate()).willReturn(user);
         given(courseCatalogQuery.findWithoutSchedulesByCourseKey(request.getCourseKey())).willReturn(Optional.of(course));
         given(subscriptionRepository.findByUserIdAndCourseKey(user.id(), course.courseKey()))
                 .willReturn(Optional.empty());
@@ -100,7 +100,7 @@ class SubscriptionServiceTest {
 
         SubscriptionRequest request = new SubscriptionRequest(COURSE_KEY);
 
-        given(userIdentityQuery.requireCurrentUser()).willReturn(user);
+        given(userIdentityQuery.requireCurrentUserForUpdate()).willReturn(user);
         given(courseCatalogQuery.findWithoutSchedulesByCourseKey(request.getCourseKey())).willReturn(Optional.of(course));
         given(subscriptionRepository.findByUserIdAndCourseKey(user.id(), course.courseKey()))
                 .willReturn(Optional.of(Subscription.builder().build()));
@@ -117,7 +117,7 @@ class SubscriptionServiceTest {
 
         SubscriptionRequest request = new SubscriptionRequest(COURSE_KEY);
 
-        given(userIdentityQuery.requireCurrentUser()).willReturn(user);
+        given(userIdentityQuery.requireCurrentUserForUpdate()).willReturn(user);
         given(courseCatalogQuery.findWithoutSchedulesByCourseKey(request.getCourseKey())).willReturn(Optional.of(course));
         given(subscriptionRepository.findByUserIdAndCourseKey(user.id(), course.courseKey()))
                 .willReturn(Optional.empty());

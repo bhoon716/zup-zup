@@ -102,6 +102,7 @@ class SubscriptionQueryServiceTest {
         CourseSummary course = new CourseSummary(COURSE_KEY, COURSE_KEY, "1", "자료구조", "교수", 30, 0,
                 trackedSemester.year(), trackedSemester.semesterCode(), null, "3", "", "", List.of());
         given(currentUserQuery.requireCurrentUser()).willReturn(new UserIdentity(userId, false));
+        given(currentUserQuery.requireCurrentUserForUpdate()).willReturn(new UserIdentity(userId, false));
         given(courseCatalog.findWithoutSchedulesByCourseKey(COURSE_KEY)).willReturn(Optional.of(course));
         given(trackedSemesterQuery.currentTarget()).willReturn(trackedSemester);
 
