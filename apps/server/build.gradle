@@ -81,7 +81,7 @@ dependencies {
             }
             because 'CVE-2025-48924: uncontrolled recursion fixed upstream in 3.18.0'
         }
-        implementation('io.grpc:grpc-netty-shaded:1.75.0') {
+        implementation('io.grpc:grpc-netty-shaded:1.86.0') {
             because 'CVE-2025-55163: MadeYouReset HTTP/2 DDoS'
         }
     }
