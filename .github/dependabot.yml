@@ -4,7 +4,7 @@ updates:
     directory: /apps/web
     schedule:
       interval: weekly
-    open-pull-requests-limit: 3
+    open-pull-requests-limit: 0
     labels: ["type:chore", "area:web", dependencies]
     commit-message:
       prefix: build
@@ -13,7 +13,7 @@ updates:
     directory: /apps/server
     schedule:
       interval: weekly
-    open-pull-requests-limit: 3
+    open-pull-requests-limit: 0
     labels: ["type:chore", "area:server", dependencies]
     commit-message:
       prefix: build
@@ -22,7 +22,7 @@ updates:
     directory: /apps/server
     schedule:
       interval: weekly
-    open-pull-requests-limit: 1
+    open-pull-requests-limit: 0
     labels: ["type:chore", "area:infra", dependencies]
     commit-message:
       prefix: build
@@ -31,7 +31,7 @@ updates:
     directory: /
     schedule:
       interval: weekly
-    open-pull-requests-limit: 2
+    open-pull-requests-limit: 0
     labels: ["type:chore", "area:ci", dependencies]
     commit-message:
       prefix: ci
