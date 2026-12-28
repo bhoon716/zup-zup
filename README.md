@@ -1,119 +1,69 @@
-# 줍줍
-
 <p align="center">
-  전북대학교 수강신청을 위해 설계한 실시간 여석 알림, 강의 탐색, 시간표 관리 서비스
+  <img src="docs/images/hero.svg" alt="줍줍 · Zup-zup" width="100%" />
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Next.js-16.4.5-black?logo=nextdotjs" alt="Next.js" />
-  <img src="https://img.shields.io/badge/React-19.2.7-61DAFB?logo=react&logoColor=black" alt="React" />
-  <img src="https://img.shields.io/badge/Spring%20Boot-3.5.16-6DB33F?logo=springboot&logoColor=white" alt="Spring Boot" />
-  <img src="https://img.shields.io/badge/Docker%20Compose-2496ED?logo=docker&logoColor=white" alt="Docker Compose" />
+  <strong>듣고 싶은 강의, 놓치지 않도록.</strong><br />
+  전북대학교 학생을 위한 수강신청 빈자리 알림 · 강의 검색 · 시간표 서비스
 </p>
 
 <p align="center">
-  <a href="https://zup-zup.com">운영 사이트</a> ·
-  <a href="./docs/performance">성능 측정</a>
+  <a href="https://zup-zup.com"><strong>줍줍 바로가기 ↗</strong></a>
 </p>
 
-줍줍은 수강신청 과정에서 반복 새로고침, 늦은 대응, 흩어진 정보를 줄이기 위해 만든 서비스입니다.  
-이 저장소는 사용자 화면, 백엔드 API, 운영 인프라를 하나의 모노레포로 묶어 제품과 운영을 함께 관리합니다.
+---
 
-## 프로젝트 개요
+## 서비스 소개
 
-| 항목 | 내용 |
-| --- | --- |
-| 프로젝트 | 줍줍 |
-| 목적 | 전북대 수강신청 경험 개선 |
-| 초점 | 실시간성, 명확한 정보, 운영 단순성 |
-| 운영 사이트 | [zup-zup.com](https://zup-zup.com) |
-| 배포 | Web: Vercel / Server, Infra: OCI A1 ARM64 + Docker |
+줍줍은 전북대학교 학생들이 원하는 강의를 찾고 수강 계획을 세울 수 있도록 만든 수강신청 도우미 서비스입니다. 전북대학교 오아시스의 강의 정보를 주기적으로 동기화하여 강의별 신청 인원과 빈자리 현황을 제공합니다.
 
-## 핵심 기능
+학생들은 강의명·교수명·학과 등으로 강의를 검색하고, 원하는 강의를 찜하거나 시간표에 담을 수 있습니다. 마감된 강의도 알림을 신청해 두면 빈자리가 감지될 때 이메일·웹 푸시·Discord DM으로 확인할 수 있습니다.
 
-- 실시간 여석 확인과 알림 흐름
-- 강의 검색과 필터링 중심의 UI
-- 시간표 기반 판단과 반복 탐색 최소화
-- 강의 리뷰와 운영 API 제공
+강의 리뷰, 학사 일정, 공지 및 알림함까지 제공하여 수강신청 준비에 필요한 정보와 기능을 한곳에서 이용할 수 있습니다.
 
-## 아키텍처
+## 주요 기능
 
-```mermaid
-flowchart LR
-  U[사용자] --> W[apps/web]
-  W --> S[apps/server]
-  S --> I[infra]
-  W -. 배포 .-> V[Vercel]
-  S -. 운영 .-> O[OCI A1 ARM64]
-  I -. 운영 .-> O
-```
+### 🔔 빈자리 알림
 
-## 저장소 구조
+원하는 강의의 알림을 신청하면 빈자리가 감지될 때 이메일·웹 푸시·Discord DM으로 받아볼 수 있습니다.
 
-| 영역 | 역할 | 위치 |
-| --- | --- | --- |
-| Web | 검색, 시간표, 리뷰, 알림 UI | [`apps/web`](./apps/web) |
-| Server | 강의 수집, 인증, 알림, 운영 API | [`apps/server`](./apps/server) |
-| Infra | Docker, 배포, 운영 자원 | [`infra`](./infra) |
-| Docs | 의사결정·운영 절차·성능 측정 | [`docs`](./docs) |
-| Internal | 작업 메모와 내부 맥락 | [`.agents`](./.agents) |
+<p align="center">
+  <img src="docs/images/feature-alert.gif" alt="강의 검색부터 알림 구독, 빈자리 발생까지의 이용 방법" width="100%" />
+</p>
+
+### 🔍 강의 탐색
+
+강의명·교수명·학과와 다양한 필터로 검색하고, 강의 상세 정보와 리뷰를 확인할 수 있습니다.
+
+<p align="center">
+  <img src="docs/images/feature-search.png" alt="줍줍 강의 검색 및 필터와 강의 목록 화면" width="100%" />
+</p>
+
+### 📅 시간표 관리
+
+검색 결과에서 강의를 시간표에 바로 추가하고, 개인 일정과 함께 수강 계획을 세울 수 있습니다.
+
+<p align="center">
+  <img src="docs/images/feature-timetable.png" alt="줍줍 내 시간표 화면" width="100%" />
+</p>
+
+학사 일정과 공지, 수신한 알림도 한 곳에서 확인할 수 있습니다. 줍줍은 전북대학교 학생을 위한 비영리 서비스이며 수강신청 자체를 대행하지 않습니다.
+
+## 시스템 아키텍처
+
+<p align="center">
+  <img src="docs/images/system-architecture.png" alt="줍줍 시스템 아키텍처: Vercel의 Next.js, OCI의 Nginx·Spring Boot·MySQL·Redis, 알림 채널 및 관측 도구" width="100%" />
+</p>
+
 
 ## 기술 스택
 
 | 구분 | 기술 |
-| --- | --- |
-| Frontend | Next.js, React, TanStack Query, Zustand, React Hook Form, Zod |
-| Backend | Spring Boot, JPA, Security, Redis, Flyway |
-| Infra | Docker Compose, MySQL, Redis, Nginx Proxy Manager, DuckDNS |
-| 운영 | Vercel, OCI A1 ARM64 |
-
-## 실행 방법
-
-### Web
-
-`apps/web/package-lock.json`을 기준으로 실행합니다.
-
-```bash
-cd apps/web
-npm ci --legacy-peer-deps
-npm run dev
-```
-
-### Server
-
-```bash
-cd apps/server
-./gradlew bootRun
-```
-
-### Infra
-
-```bash
-cd infra
-docker compose up -d
-```
-
-## 배포 및 운영
-
-- Web은 Vercel에서 배포합니다.
-- Server와 MySQL·Redis는 OCI A1 ARM64 인스턴스의 Docker Compose에서 운영합니다.
-- 기존 Nginx Proxy Manager가 80/443 reverse proxy와 HTTPS termination을 담당합니다. NPM 설정·인증서는 저장소와 앱 CD에서 관리하지 않습니다.
-- 앱은 호스트의 루프백 포트에 공개합니다. DB와 Redis는 Compose 네트워크에서 연결합니다.
-- 배포·롤백 세부 절차는 [운영 배포 문서](./docs/operations/deployment.md)를 따릅니다.
-
-알림은 EMAIL·WEB·DISCORD를 지원하며 웹 푸시는 표준 Push API·VAPID를 사용합니다.
-
-## 테스트와 검증
-
-- Web은 `cd apps/web && npm run test -- --run`으로 Vitest 기반 검증을 수행합니다.
-- Server는 `./gradlew check`와 필요 시 별도 `./gradlew migrationTest`, `./gradlew manualTest`, `./gradlew performanceTest`로 검증합니다. `migrationTest`는 Docker의 MySQL Testcontainer를 사용합니다.
-- Infra는 `infra/scripts/test-runtime-contract.sh`, `test-local-compose.sh`, CI/CD·rollback contract scripts로 정책을 확인합니다.
-
-## 관련 문서
-
-- [Web README](./apps/web/README.md)
-- [Server README](./apps/server/README.md)
-- [Infra README](./infra/README.md)
-- [운영 절차](./docs/operations)
-- [의사결정 기록](./docs/decisions)
-- [성능 측정](./docs/performance)
+| :--- | :--- |
+| **Frontend** | <img src="docs/images/tech/nextjs.svg" width="18" alt="" /> Next.js 16 &nbsp;&nbsp; <img src="docs/images/tech/react.svg" width="18" alt="" /> React 19 &nbsp;&nbsp; <img src="docs/images/tech/typescript.svg" width="18" alt="" /> TypeScript 5 &nbsp;&nbsp; <img src="docs/images/tech/tailwind.svg" width="18" alt="" /> Tailwind CSS 4 &nbsp;&nbsp; <img src="docs/images/tech/react-query.svg" width="18" alt="" /> TanStack Query &nbsp;&nbsp; <img src="docs/images/tech/axios.svg" width="18" alt="" /> Axios &nbsp;&nbsp; <img src="docs/images/tech/zustand.svg" width="18" alt="" /> Zustand &nbsp;&nbsp; <img src="docs/images/tech/react-hook-form.svg" width="18" alt="" /> React Hook Form &nbsp;&nbsp; <img src="docs/images/tech/zod.svg" width="18" alt="" /> Zod |
+| **Backend** | <img src="docs/images/tech/java.svg" width="18" alt="" /> Java 21 &nbsp;&nbsp; <img src="docs/images/tech/spring-boot.svg" width="18" alt="" /> Spring Boot 3 &nbsp;&nbsp; <img src="docs/images/tech/spring.svg" width="18" alt="" /> Spring Modulith &nbsp;&nbsp; <img src="docs/images/tech/spring-security.svg" width="18" alt="" /> Spring Security &nbsp;&nbsp; <img src="docs/images/tech/spring.svg" width="18" alt="" /> Spring Data JPA &nbsp;&nbsp; <img src="docs/images/tech/spring.svg" width="18" alt="" /> Spring Session &nbsp;&nbsp; <img src="docs/images/tech/querydsl.svg" width="18" alt="" /> Querydsl |
+| **Data** | <img src="docs/images/tech/mysql.svg" width="18" alt="" /> MySQL 8 &nbsp;&nbsp; <img src="docs/images/tech/redis.svg" width="18" alt="" /> Redis 6 &nbsp;&nbsp; <img src="docs/images/tech/flyway.svg" width="18" alt="" /> Flyway |
+| **Infrastructure** | <img src="docs/images/tech/docker.svg" width="18" alt="" /> Docker Compose &nbsp;&nbsp; <img src="docs/images/tech/nginx-proxy-manager.svg" width="18" alt="" /> Nginx Proxy Manager |
+| **Observability** | <img src="docs/images/tech/prometheus.svg" width="18" alt="" /> Prometheus &nbsp;&nbsp; <img src="docs/images/tech/grafana.svg" width="18" alt="" /> Grafana &nbsp;&nbsp; <img src="docs/images/tech/grafana.svg" width="18" alt="" /> Loki &nbsp;&nbsp; <img src="docs/images/tech/grafana.svg" width="18" alt="" /> Grafana Alloy &nbsp;&nbsp; <img src="docs/images/tech/micrometer.svg" width="18" alt="" /> Micrometer &nbsp;&nbsp; <img src="docs/images/tech/prometheus.svg" width="18" alt="" /> Alertmanager |
+| **Test & CI** | <img src="docs/images/tech/junit.svg" width="18" alt="" /> JUnit &nbsp;&nbsp; <img src="docs/images/tech/testcontainers.png" width="18" alt="" /> Testcontainers &nbsp;&nbsp; <img src="docs/images/tech/vitest.svg" width="18" alt="" /> Vitest &nbsp;&nbsp; <img src="docs/images/tech/playwright.svg" width="18" alt="" /> Playwright &nbsp;&nbsp; <img src="docs/images/tech/github-actions.svg" width="18" alt="" /> GitHub Actions |
+| **Notification** | <img src="docs/images/tech/amazon-ses.png" width="18" alt="" /> Amazon SES &nbsp;&nbsp; <img src="docs/images/tech/web-push.svg" width="18" alt="" /> Web Push (VAPID) &nbsp;&nbsp; <img src="docs/images/tech/discord.svg" width="18" alt="" /> Discord API |
