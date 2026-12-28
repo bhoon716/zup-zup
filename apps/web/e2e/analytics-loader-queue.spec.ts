@@ -45,7 +45,7 @@ test("분석 스크립트 요청이 지연되어도 태그 설정과 초기 이�
     await page.goto("/login?token=local-test-only", { waitUntil: "domcontentloaded" });
     await expect.poll(() => [...requests].sort()).toEqual(["clarity", "ga"]);
     await expect.poll(() => page.evaluate(() =>
-      window.dataLayer.some((entry) => entry[0] === "event" && entry[1] === "page_view"),
+      window.dataLayer?.some((entry) => entry[0] === "event" && entry[1] === "page_view"),
     )).toBe(true);
 
     await page.evaluate(() => {

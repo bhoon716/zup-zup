@@ -8,7 +8,7 @@ cd "$tmp"
 git init --bare -q
 
 python3 - "${CI_WORKFLOW:-$root/.github/workflows/ci.yml}" "$root/.github/workflows/cd.yml" <<'PYWORKFLOW'
-import pathlib, re, sys
+import itertools, pathlib, re, subprocess, sys, textwrap
 
 def content(path):
     return '\n'.join(line for line in pathlib.Path(path).read_text().splitlines()
@@ -37,12 +37,41 @@ require(steps('changes')['id: filter'][1],
 require(head('infra'), "if: needs.changes.outputs.infra == 'true'")
 require(steps('infra')['name: Infra 계약 검증'][1], 'bash infra/scripts/test-verify-mac-restore.sh')
 require(head('server'), "if: needs.changes.outputs.server == 'true'")
+require(head('migration'), 'needs: changes', "if: needs.changes.outputs.server == 'true'")
+require(jobs['migration'], 'run: ./gradlew migrationTest --no-daemon')
+require(head('web'), "if: needs.changes.outputs.web == 'true'", 'uses: ./.github/workflows/e2e.yml')
+require(head('result'), 'if: always()', 'needs: [changes, infra, web, server, migration]')
+result = steps('result')['name: 필수 검증 결과 확인'][1]
+for job in ('changes', 'infra', 'web', 'server', 'migration'):
+    require(result, job.upper() + '_RESULT: ${{ needs.' + job + '.result }}')
+for area in ('infra', 'web', 'server'):
+    require(result, area.upper() + '_REQUIRED: ${{ needs.changes.outputs.' + area + ' }}')
+script = textwrap.dedent(result.split('run: |', 1)[1])
+
+def check_gate(env, expected):
+    run = subprocess.run(['bash', '-e', '-c', script], env=env, capture_output=True)
+    if (run.returncode == 0) != expected:
+        raise SystemExit(f'Unexpected CI gate result for {env}: {run.stdout} {run.stderr}')
+
+for flags in itertools.product(('true', 'false'), repeat=3):
+    env = {'CHANGES_RESULT': 'success'}
+    for area, flag in zip(('INFRA', 'WEB', 'SERVER'), flags):
+        env[area + '_REQUIRED'] = flag
+        env[area + '_RESULT'] = 'success' if flag == 'true' else 'skipped'
+    env['MIGRATION_RESULT'] = env['SERVER_RESULT']
+    check_gate(env, True)
+    for key, value in env.items():
+        if key.endswith('_RESULT') and value == 'success':
+            for error in ('skipped', 'failure', 'cancelled'):
+                check_gate({**env, key: error}, False)
+check_gate({**env, 'SERVER_REQUIRED': ''}, False)
+
 server = steps('server')
 stub_idx, stub = server['name: Flyway 변경 시 복구 계약 검증']
 preflight_idx, preflight = server['name: 릴리스 Flyway 파일 검증']
 migrate_idx, migrate = server['name: Fresh database migration']
 compare_idx, compare = server['name: Flyway 스키마와 복구 계약 비교']
-test_idx, _ = server['name: Test·PMD·migration regression·HTTP 통합 테스트·JAR']
+test_idx, _ = server['name: Test·PMD·HTTP 통합 테스트·JAR']
 if not stub_idx < preflight_idx < migrate_idx < compare_idx < test_idx:
     raise SystemExit('Restore contract checks must surround the fresh migration before other server tests')
 
@@ -136,6 +165,11 @@ expect_route "$empty" "$web" false false false true
 expect_route "$web" "$(tree 'README.md=web')" false false false true
 infra_only="$(tree 'infra/사용자 설정=infra')"
 expect_route "$infra_only" "$empty" true false false
+expect_route "$empty" "$(tree 'docs/decisions/INDEX.md=doc' 'docs/operations/run.md=doc')" false false false
+expect_route "$empty" "$(tree 'docs/decisions/INDEX.md=doc' 'infra/compose.yml=edit')" true false false
+expect_route "$empty" "$(tree 'docs/operations/run.sh=script')" true false false
+expect_route "$empty" "$(tree 'apps/server/Dockerfile.local=local')" true true false
+expect_route "$empty" "$(tree 'apps/server/.env.example=config')" true true false
 image="$(tree 'apps/server/Dockerfile=docker')"
 expect_route "$image" "$empty" false true false false true
 helper="$(tree 'infra/scripts/restore-schema-contract.py=contract')"
@@ -143,6 +177,7 @@ expect_route "$empty" "$helper" true true true
 expect_route "$helper" "$empty" true true true
 workflow="$(tree '.github/workflows/ci.yml=workflow')"
 expect_route "$empty" "$workflow" true true true true true
+expect_route "$empty" "$(tree '.github/workflows/e2e.yml=browser')" false false false true
 classifier="$(tree 'infra/scripts/classify-pr-changes.sh=workflow logic')"
 expect_route "$empty" "$classifier" true true true
 metadata="$(tree "$migration/V1__base.sql=base-only SQL" "$migration/V1__base.sql.conf=metadata")"
