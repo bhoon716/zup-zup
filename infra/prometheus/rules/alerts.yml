@@ -43,38 +43,95 @@ groups:
           severity: warning
         annotations:
           summary: "Prometheus 설정 재적용이 실패했습니다."
+      - record: zupzup:outbox_monitor:fresh
+        expr: |
+          (notification_outbox_monitor_last_success_timestamp_seconds{job="sugang-helper-app"} > 0 and notification_outbox_monitor_last_success_timestamp_seconds{job="sugang-helper-app"} <= time() and time() - notification_outbox_monitor_last_success_timestamp_seconds{job="sugang-helper-app"} <= 180)
+          and on(job,instance) (notification_outbox_monitor_healthy{job="sugang-helper-app"} == 1)
+          and on(job,instance) (up{job="sugang-helper-app"} == 1)
       - alert: OutboxMonitorStale
-        expr: "(time() - notification_outbox_monitor_last_success_timestamp_seconds{job=\"sugang-helper-app\"} > 180 or notification_outbox_monitor_healthy{job=\"sugang-helper-app\"} == 0 or absent(notification_outbox_monitor_last_success_timestamp_seconds{job=\"sugang-helper-app\"})) and on(job) (up{job=\"sugang-helper-app\"} == 1)"
+        expr: |
+          up{job="sugang-helper-app"} == 1 unless on(job,instance) zupzup:outbox_monitor:fresh
         for: 2m
         labels:
           severity: warning
         annotations:
           summary: "알림 대기열 점검이 실패했거나 3분 이상 갱신되지 않았습니다."
+      - record: zupzup:crawler_freshness:known
+        expr: |
+          (crawler_data_freshness_check_last_success_timestamp_seconds{job="sugang-helper-app"} > 0 and crawler_data_freshness_check_last_success_timestamp_seconds{job="sugang-helper-app"} <= time() and time() - crawler_data_freshness_check_last_success_timestamp_seconds{job="sugang-helper-app"} <= 180)
+          and on(job,instance) (crawler_data_freshness_check_healthy{job="sugang-helper-app"} == 1)
+          and on(job,instance) (up{job="sugang-helper-app"} == 1)
+          and on(job,instance) (crawler_data_last_success_timestamp_seconds{job="sugang-helper-app"} > 0 and crawler_data_last_success_timestamp_seconds{job="sugang-helper-app"} <= time())
       - alert: CrawlerFreshnessCheckStale
-        expr: "(time() - crawler_data_freshness_check_last_success_timestamp_seconds{job=\"sugang-helper-app\"} > 180 or crawler_data_freshness_check_healthy{job=\"sugang-helper-app\"} == 0 or absent(crawler_data_freshness_check_last_success_timestamp_seconds{job=\"sugang-helper-app\"})) and on(job) (up{job=\"sugang-helper-app\"} == 1)"
+        expr: |
+          up{job="sugang-helper-app"} == 1 unless on(job,instance) zupzup:crawler_freshness:known
         for: 2m
         labels:
           severity: warning
         annotations:
-          summary: "강의 최신성 점검이 실패했거나 3분 이상 갱신되지 않았습니다."
+          summary: "강의 최신성을 확인할 수 없습니다. 점검 실패·미수집 또는 성공 기록 누락입니다."
       - alert: NotificationReadyBacklogOld
-        expr: "(time() - notification_outbox_oldest_ready_timestamp_seconds{job=\"sugang-helper-app\"} > 300) and (notification_outbox_queue_depth{job=\"sugang-helper-app\"} > 0)"
-        for: 5m
+        expr: |
+          (time() - notification_outbox_oldest_ready_timestamp_seconds{job="sugang-helper-app"} > 60) and (notification_outbox_oldest_ready_timestamp_seconds{job="sugang-helper-app"} > 0)
+          and (notification_outbox_queue_depth{job="sugang-helper-app"} > 0)
+          and on(job,instance) zupzup:outbox_monitor:fresh
+        for: 1m
         labels:
           severity: warning
         annotations:
-          summary: "전송 가능한 알림이 5분 이상 밀려 있습니다."
+          summary: "전송 가능한 알림이 60초 넘게 밀려 있습니다."
+      - alert: NotificationReadyBacklogCritical
+        expr: |
+          (time() - notification_outbox_oldest_ready_timestamp_seconds{job="sugang-helper-app"} > 300) and (notification_outbox_oldest_ready_timestamp_seconds{job="sugang-helper-app"} > 0)
+          and (notification_outbox_queue_depth{job="sugang-helper-app"} > 0)
+          and on(job,instance) zupzup:outbox_monitor:fresh
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "전송 가능한 알림이 300초 넘게 밀려 있습니다."
       - alert: NotificationMaterializationBacklog
-        expr: "notification_outbox_materialization_pending{job=\"sugang-helper-app\"} > 0"
-        for: 10m
+        expr: |
+          (time() - notification_outbox_materialization_oldest_pending_timestamp_seconds{job="sugang-helper-app"} > 60) and (notification_outbox_materialization_oldest_pending_timestamp_seconds{job="sugang-helper-app"} > 0)
+          and (notification_outbox_materialization_pending{job="sugang-helper-app"} > 0)
+          and on(job,instance) zupzup:outbox_monitor:fresh
+        for: 1m
         labels:
           severity: warning
         annotations:
-          summary: "알림 대상 생성 대기가 10분 이상 지속됩니다."
+          summary: "알림 대상 생성 대기가 60초를 넘었습니다."
+      - alert: NotificationDeadLettered
+        expr: |
+          (increase(notification_outbox_dlq_total{job="sugang-helper-app"}[5m]) > 0)
+          or ((notification_outbox_dlq_unresolved{job="sugang-helper-app"} > 0) and on(job,instance) zupzup:outbox_monitor:fresh)
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "채널에 최종 실패한 알림이 있습니다."
+      - alert: NotificationProviderSustainedFailure
+        expr: |
+          (notification_provider_failure_sustained{job="sugang-helper-app"} == 1) and on(job,instance) (up{job="sugang-helper-app"} == 1)
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "알림 제공자의 연속 오류가 지속되고 있습니다."
       - alert: CrawlerDataStale
-        expr: "((time() - crawler_data_last_success_timestamp_seconds{job=\"sugang-helper-app\"} > crawler_data_freshness_threshold_seconds{job=\"sugang-helper-app\"}) or crawler_data_last_success_timestamp_seconds{job=\"sugang-helper-app\"} <= 0 or absent(crawler_data_last_success_timestamp_seconds{job=\"sugang-helper-app\"}) or absent(crawler_data_freshness_threshold_seconds{job=\"sugang-helper-app\"}) or crawler_data_freshness_threshold_seconds{job=\"sugang-helper-app\"} <= 0) and on(job) (up{job=\"sugang-helper-app\"} == 1)"
-        for: 5m
+        expr: |
+          (time() - crawler_data_last_success_timestamp_seconds{job="sugang-helper-app"} > 900)
+          and on(job,instance) zupzup:crawler_freshness:known
+        for: 1m
         labels:
           severity: warning
         annotations:
-          summary: "강의 수집 데이터가 허용 시간을 넘었습니다."
+          summary: "강의 데이터가 15분 넘게 갱신되지 않았습니다."
+      - alert: CrawlerDataStaleCritical
+        expr: |
+          (time() - crawler_data_last_success_timestamp_seconds{job="sugang-helper-app"} > 1800)
+          and on(job,instance) zupzup:crawler_freshness:known
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "강의 데이터가 30분 넘게 갱신되지 않았습니다."

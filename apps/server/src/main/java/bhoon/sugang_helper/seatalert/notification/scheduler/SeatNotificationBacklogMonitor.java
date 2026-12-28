@@ -27,6 +27,8 @@ public class SeatNotificationBacklogMonitor {
     private final SeatNotificationOutboxRepository outboxRepository;
     private final Map<NotificationChannel, AtomicLong> depths = new EnumMap<>(NotificationChannel.class);
     private final Map<NotificationChannel, AtomicLong> oldestReadyTimestamps = new EnumMap<>(NotificationChannel.class);
+    private final Map<NotificationChannel, AtomicLong> unresolvedDlq = new EnumMap<>(NotificationChannel.class);
+    private final AtomicLong oldestPendingTimestamp = new AtomicLong();
     private final AtomicLong materializationPending = new AtomicLong(-1);
     private final AtomicLong lastSuccessTimestamp = new AtomicLong();
     private final AtomicLong healthy = new AtomicLong();
@@ -39,13 +41,18 @@ public class SeatNotificationBacklogMonitor {
         for (NotificationChannel channel : NotificationChannel.values()) {
             AtomicLong depth = new AtomicLong(-1);
             AtomicLong oldestReady = new AtomicLong();
+            AtomicLong dlq = new AtomicLong(-1);
+            unresolvedDlq.put(channel, dlq);
             depths.put(channel, depth);
             oldestReadyTimestamps.put(channel, oldestReady);
             Tags tags = Tags.of("channel", channel.name());
+            registry.counter("notification.outbox.dlq", tags);
+            registry.gauge("notification.outbox.dlq.unresolved", tags, dlq);
             registry.gauge("notification.outbox.queue.depth", tags, depth);
             registry.gauge("notification.outbox.oldest.ready.timestamp.seconds", tags, oldestReady);
         }
         registry.gauge("notification.outbox.materialization.pending", materializationPending);
+        registry.gauge("notification.outbox.materialization.oldest.pending.timestamp.seconds", oldestPendingTimestamp);
         registry.gauge("notification.outbox.monitor.last.success.timestamp.seconds", lastSuccessTimestamp);
         registry.gauge("notification.outbox.monitor.healthy", healthy);
     }
@@ -55,16 +62,18 @@ public class SeatNotificationBacklogMonitor {
         try {
             List<SeatNotificationDeliveryRepository.ReadyBacklog> backlogs = deliveryRepository.findReadyBacklog(
                     SeatNotificationDeliveryStatus.PENDING, SeatNotificationDeliveryStatus.PROCESSING,
-                    LocalDateTime.now());
-            long pending = outboxRepository.countByStatus(SeatNotificationOutboxStatus.PENDING);
+                    SeatNotificationDeliveryStatus.DLQ, LocalDateTime.now());
+            var pending = outboxRepository.findPendingBacklog(SeatNotificationOutboxStatus.PENDING);
             depths.values().forEach(value -> value.set(0));
+            unresolvedDlq.values().forEach(value -> value.set(0));
             oldestReadyTimestamps.values().forEach(value -> value.set(0));
             for (SeatNotificationDeliveryRepository.ReadyBacklog backlog : backlogs) {
                 depths.get(backlog.getChannel()).set(backlog.getDepth());
-                oldestReadyTimestamps.get(backlog.getChannel()).set(
-                        backlog.getOldestReadyAt().atZone(ZoneId.systemDefault()).toEpochSecond());
+                unresolvedDlq.get(backlog.getChannel()).set(backlog.getDeadLettered());
+                oldestReadyTimestamps.get(backlog.getChannel()).set(epochSeconds(backlog.getOldestReadyAt()));
             }
-            materializationPending.set(pending);
+            materializationPending.set(pending.getDepth());
+            oldestPendingTimestamp.set(epochSeconds(pending.getOldestPendingAt()));
             lastSuccessTimestamp.set(Instant.now().getEpochSecond());
             healthy.set(1);
         } catch (RuntimeException exception) {
@@ -72,8 +81,14 @@ public class SeatNotificationBacklogMonitor {
             depths.values().forEach(value -> value.set(-1));
             oldestReadyTimestamps.values().forEach(value -> value.set(0));
             materializationPending.set(-1);
+            unresolvedDlq.values().forEach(value -> value.set(-1));
+            oldestPendingTimestamp.set(0);
             logBacklogCheckFailed(exception);
         }
+    }
+
+    private long epochSeconds(LocalDateTime value) {
+        return value == null ? 0 : value.atZone(ZoneId.systemDefault()).toEpochSecond();
     }
 
     private void logBacklogCheckFailed(RuntimeException exception) {

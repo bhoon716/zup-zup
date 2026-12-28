@@ -25,7 +25,7 @@ public class CrawlerFreshnessMonitor {
     private final CrawlerRunStateService crawlerRunStateService;
     private final MeterRegistry meterRegistry;
     private final AtomicLong freshnessAgeSeconds = new AtomicLong(-1);
-    private final AtomicLong staleGauge = new AtomicLong(1);
+    private final AtomicLong staleGauge = new AtomicLong(-1);
     private final AtomicLong lastSuccessTimestamp = new AtomicLong();
     private final AtomicLong freshnessCheckTimestamp = new AtomicLong();
     private final AtomicLong freshnessCheckHealthy = new AtomicLong();
@@ -60,7 +60,7 @@ public class CrawlerFreshnessMonitor {
         } catch (RuntimeException exception) {
             freshnessCheckHealthy.set(0);
             freshnessAgeSeconds.set(-1);
-            staleGauge.set(1);
+            staleGauge.set(-1);
             logFreshnessCheckFailed(exception);
         }
     }
@@ -68,10 +68,14 @@ public class CrawlerFreshnessMonitor {
     private void refreshDataFreshness() {
         Optional<LocalDateTime> latest = crawlerRunStateService.findLastSuccessAt();
         lastSuccessTimestamp.set(latest.map(value -> value.atZone(ZoneId.systemDefault()).toEpochSecond()).orElse(0L));
-        long ageSeconds = latest.map(value -> Math.max(0, Duration.between(value, LocalDateTime.now()).toSeconds()))
+        long ageSeconds = latest.map(value -> Duration.between(value, LocalDateTime.now()).toSeconds())
                 .orElse(-1L);
         freshnessAgeSeconds.set(ageSeconds);
-        boolean stale = ageSeconds < 0 || ageSeconds > Duration.ofMinutes(staleThresholdMinutes).toSeconds();
+        if (ageSeconds < 0) {
+            staleGauge.set(-1);
+            return;
+        }
+        boolean stale = ageSeconds > Duration.ofMinutes(staleThresholdMinutes).toSeconds();
         if (!stale) {
             staleGauge.set(0);
             staleAlertActive.set(false);

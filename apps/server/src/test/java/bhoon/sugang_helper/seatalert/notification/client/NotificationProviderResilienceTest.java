@@ -85,6 +85,7 @@ class NotificationProviderResilienceTest {
                 .isEqualTo("CIRCUIT_OPEN");
 
         assertThat(invocations).hasValue(2);
+        assertThat(meterRegistry.get("notification.provider.failure.sustained").tag("provider", "EMAIL").gauge().value()).isEqualTo(1);
         assertThat(meterRegistry.get("notification.provider.circuit.open")
                 .tag("provider", "EMAIL").counter().count()).isEqualTo(1);
     }
@@ -106,6 +107,7 @@ class NotificationProviderResilienceTest {
 
         assertThat(meterRegistry.get("notification.provider.circuit.open")
                 .tag("provider", "WEB").counter().count()).isZero();
+        assertThat(meterRegistry.get("notification.provider.failure.sustained").tag("provider", "WEB").gauge().value()).isZero();
         assertThat(meterRegistry.get("notification.provider.http.status")
                 .tag("provider", "WEB").tag("status", "404").counter().count()).isEqualTo(2);
         assertThat(meterRegistry.get("notification.provider.failures")

@@ -8,6 +8,7 @@ import bhoon.sugang_helper.seatalert.notification.exception.NotificationProvider
 import bhoon.sugang_helper.seatalert.notification.service.NotificationFailureClassifier;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Tags;
 import io.micrometer.core.instrument.Timer;
 import jakarta.annotation.PreDestroy;
 import java.time.Duration;
@@ -74,6 +75,12 @@ public class NotificationProviderResilience implements AutoCloseable {
         this.openDuration = openDuration;
         this.executor = executor;
         this.mdcTaskDecorator = mdcTaskDecorator;
+        for (NotificationChannel provider : NotificationChannel.values()) {
+            Circuit circuit = new Circuit();
+            circuits.put(provider, circuit);
+            meterRegistry.gauge("notification.provider.failure.sustained", Tags.of(PROVIDER_TAG, provider.name()),
+                    circuit, Circuit::failureSustained);
+        }
     }
 
     public void execute(NotificationChannel provider, Runnable operation) {
@@ -174,6 +181,10 @@ public class NotificationProviderResilience implements AutoCloseable {
         private int consecutiveFailures;
         private Instant openUntil;
         private boolean probeInFlight;
+
+        synchronized int failureSustained() {
+            return openUntil == null ? 0 : 1;
+        }
 
         synchronized boolean tryAcquire(Instant now) {
             if (openUntil == null) {

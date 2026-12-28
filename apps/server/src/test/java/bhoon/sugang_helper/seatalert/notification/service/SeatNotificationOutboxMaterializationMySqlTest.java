@@ -7,6 +7,10 @@ import bhoon.sugang_helper.common.config.TestContainerFixtures;
 import bhoon.sugang_helper.identity.user.repository.UserRepository;
 import bhoon.sugang_helper.identity.user.service.UserNotificationQueryService;
 import bhoon.sugang_helper.seatalert.notification.repository.SeatNotificationOutboxRepository;
+import bhoon.sugang_helper.seatalert.notification.repository.SeatNotificationDeliveryRepository;
+import bhoon.sugang_helper.seatalert.notification.enums.SeatNotificationDeliveryStatus;
+import bhoon.sugang_helper.seatalert.notification.enums.SeatNotificationOutboxStatus;
+import java.time.LocalDateTime;
 import bhoon.sugang_helper.seatalert.subscription.repository.SubscriptionRepository;
 import bhoon.sugang_helper.seatalert.subscription.service.SubscriptionQueryService;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -58,6 +62,12 @@ class SeatNotificationOutboxMaterializationMySqlTest {
     @Autowired
     private SeatNotificationOutboxProcessor processor;
 
+    @Autowired
+    private SeatNotificationDeliveryRepository deliveryRepository;
+
+    @Autowired
+    private SeatNotificationOutboxRepository outboxRepository;
+
     @DynamicPropertySource
     static void dataSource(DynamicPropertyRegistry properties) {
         TestContainerFixtures.registerMySql(properties, MYSQL);
@@ -68,6 +78,8 @@ class SeatNotificationOutboxMaterializationMySqlTest {
     void preservesExistingDeliveriesAndChannelPolicy() {
 
         Long outboxId = seedOutboxAndSubscribers();
+        assertThat(outboxRepository.findPendingBacklog(SeatNotificationOutboxStatus.PENDING).getDepth()).isEqualTo(1);
+        assertThat(outboxRepository.findPendingBacklog(SeatNotificationOutboxStatus.PENDING).getOldestPendingAt()).isNotNull();
         jdbc.update("""
                 insert into seat_notification_deliveries (outbox_id, user_id, channel, status, attempts,
                     next_attempt_at, idempotency_key)
@@ -101,6 +113,16 @@ class SeatNotificationOutboxMaterializationMySqlTest {
         assertThat(jdbc.queryForList("""
                 select channel from seat_notification_deliveries where outbox_id = ? and user_id = 2
                 """, String.class, outboxId)).containsExactlyInAnyOrder("WEB", "DISCORD");
+
+        jdbc.update("update seat_notification_deliveries set status = 'DLQ' where outbox_id = ? and channel = 'EMAIL'", outboxId);
+        var backlog = deliveryRepository.findReadyBacklog(SeatNotificationDeliveryStatus.PENDING,
+                SeatNotificationDeliveryStatus.PROCESSING, SeatNotificationDeliveryStatus.DLQ, LocalDateTime.now());
+        assertThat(backlog).anySatisfy(row -> {
+            assertThat(row.getChannel().name()).isEqualTo("EMAIL");
+            assertThat(row.getDepth()).isZero();
+            assertThat(row.getDeadLettered()).isEqualTo(1);
+            assertThat(row.getOldestReadyAt()).isNull();
+        });
     }
 
     private Long seedOutboxAndSubscribers() {

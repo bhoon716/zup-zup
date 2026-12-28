@@ -90,7 +90,7 @@ class CrawlerFreshnessMonitorTest {
 
 
         assertThat(registry.get(CHECK_HEALTH_METRIC).gauge().value()).isZero();
-        assertThat(registry.get(STALE_METRIC).gauge().value()).isEqualTo(1);
+        assertThat(registry.get(STALE_METRIC).gauge().value()).isEqualTo(-1);
         assertThat(registry.get(FRESHNESS_AGE_METRIC).gauge().value()).isEqualTo(-1);
         assertThat(registry.get(LAST_SUCCESSFUL_CHECK_METRIC).gauge().value())
                 .isEqualTo(checkedAt);

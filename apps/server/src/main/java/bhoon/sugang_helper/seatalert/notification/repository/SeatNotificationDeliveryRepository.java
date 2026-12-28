@@ -56,15 +56,21 @@ public interface SeatNotificationDeliveryRepository extends JpaRepository<SeatNo
     @Transactional(readOnly = true, timeout = 10)
     @QueryHints(@QueryHint(name = "jakarta.persistence.query.timeout", value = "5000"))
     @Query("""
-            select d.channel as channel, count(d) as depth, min(d.nextAttemptAt) as oldestReadyAt
+            select d.channel as channel,
+                   sum(case when d.status = :dlq then 0 else 1 end) as depth,
+                   min(case when d.status = :pending then d.nextAttemptAt
+                            when d.status = :processing then d.lockedUntil else null end) as oldestReadyAt,
+                   sum(case when d.status = :dlq then 1 else 0 end) as deadLettered
             from SeatNotificationDelivery d
             where (d.status = :pending and d.nextAttemptAt <= :now)
                or (d.status = :processing and d.lockedUntil < :now)
+               or d.status = :dlq
             group by d.channel
             """)
     List<ReadyBacklog> findReadyBacklog(
             @Param("pending") SeatNotificationDeliveryStatus pending,
             @Param("processing") SeatNotificationDeliveryStatus processing,
+            @Param("dlq") SeatNotificationDeliveryStatus dlq,
             @Param("now") LocalDateTime now);
 
     interface ReadyBacklog {
@@ -74,6 +80,8 @@ public interface SeatNotificationDeliveryRepository extends JpaRepository<SeatNo
         long getDepth();
 
         LocalDateTime getOldestReadyAt();
+
+        long getDeadLettered();
     }
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
