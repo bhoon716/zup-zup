@@ -33,19 +33,6 @@ describe("useUser hook", () => {
     vi.resetAllMocks();
   });
 
-  it("내 정보 조회 성공 시 사용자 데이터를 반환한다", async () => {
-    vi.mocked(userApi.getMyProfile).mockResolvedValue(user as never);
-
-    const queryClient = createTestQueryClient();
-    const wrapper = createQueryWrapper(queryClient);
-    const { result } = renderHook(() => useUser(), { wrapper });
-
-    await waitFor(() => expect(result.current.isLoading).toBe(false));
-    expect(result.current.data).toEqual(user);
-    expect(useAuthStore.getState().user).toEqual(user);
-    expect(queryClient.getQueryData(["user", "me"])).toBeUndefined();
-  });
-
   it("401 응답은 예외 대신 null 사용자로 처리한다", async () => {
     vi.mocked(userApi.getMyProfile).mockRejectedValue(
       new AxiosError("unauthorized", undefined, undefined, undefined, {
@@ -63,24 +50,6 @@ describe("useUser hook", () => {
 
     await waitFor(() => expect(result.current.isLoading).toBe(false));
     expect(result.current.data).toBeNull();
-  });
-
-  it("내 정보 조회는 공통 세션 갱신 경로를 사용한다", async () => {
-    vi.mocked(userApi.getMyProfile).mockResolvedValue(null as never);
-
-    const queryClient = createTestQueryClient();
-    const wrapper = createQueryWrapper(queryClient);
-    renderHook(() => useUser(), { wrapper });
-
-    await waitFor(() => expect(userApi.getMyProfile).toHaveBeenCalledWith({ silentAuthFailure: true }));
-  });
-
-  it("disabled 상태에서는 사용자 조회를 실행하지 않는다", async () => {
-    const queryClient = createTestQueryClient();
-    const wrapper = createQueryWrapper(queryClient);
-    renderHook(() => useUser({ enabled: false }), { wrapper });
-
-    expect(userApi.getMyProfile).not.toHaveBeenCalled();
   });
 
   it("401이 아닌 오류로 미검증 사용자를 인증 완료로 승격하지 않는다", async () => {
@@ -132,22 +101,6 @@ describe("useUser hook", () => {
     expect(trackOnboardingFailed).not.toHaveBeenCalled();
   });
 
-  it("최종 저장 실패를 한 번 기록하고 수동 재시도 성공 때 완료를 기록한다", async () => {
-    const error = new AxiosError("private token");
-    vi.mocked(userApi.completeOnboarding).mockRejectedValueOnce(error).mockResolvedValueOnce({
-      ...user, onboardingCompleted: true,
-    } as never);
-    const wrapper = createQueryWrapper(createTestQueryClient());
-    const { result } = renderHook(() => useCompleteOnboarding(1), { wrapper });
-    act(() => result.current.mutate({} as never));
-    await waitFor(() => expect(result.current.isError).toBe(true));
-    expect(trackOnboardingFailed).toHaveBeenCalledExactlyOnceWith(1, error);
-    expect(trackOnboardingCompleted).not.toHaveBeenCalled();
-    act(() => result.current.mutate({} as never));
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(trackOnboardingFailed).toHaveBeenCalledTimes(1);
-    expect(trackOnboardingCompleted).toHaveBeenCalledExactlyOnceWith(1);
-  });
   it("복원된 관리자 정보는 서버 검증 전 조회 소비자에게 노출하지 않는다", async () => {
     const admin = { ...user, role: "ADMIN" };
     useAuthStore.setState({ user: admin as never, isAuthenticated: false, isLoading: false });

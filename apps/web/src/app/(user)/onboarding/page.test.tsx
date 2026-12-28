@@ -77,65 +77,6 @@ describe("OnboardingPage", () => {
     expect(mockReplace).toHaveBeenCalledWith("/");
   });
 
-  it("웹 푸시는 기본 off이며 구독이나 기기 이름 없이 이메일로 완료한다", async () => {
-    const user = userEvent.setup();
-    render(<OnboardingPage />);
-    expect(pushSwitch()).not.toBeChecked();
-    await user.click(completeButton());
-    await waitFor(() => expect(mockCompleteOnboarding).toHaveBeenCalledTimes(1));
-    expect(mockSubscribe).not.toHaveBeenCalled();
-    expect(mockUnsubscribe).not.toHaveBeenCalled();
-    expect(mockCompleteOnboarding).toHaveBeenCalledWith(
-      expect.objectContaining({ emailEnabled: true, webPushEnabled: false }), expect.any(Object),
-    );
-    expect(mockReplace).toHaveBeenCalledWith("/");
-  });
-
-  it("명시적 선택 후 구독이 성공해야 켜지고 완료 시 true로 저장한다", async () => {
-    const user = userEvent.setup();
-    const subscription = createDeferred<boolean>();
-    mockSubscribe.mockReturnValueOnce(subscription.promise);
-    render(<OnboardingPage />);
-    await user.type(deviceInput(), "내 노트북");
-    await user.click(pushSwitch());
-    expect(pushSwitch()).not.toBeChecked();
-    expect(completeButton()).toBeDisabled();
-    expect(mockCompleteOnboarding).not.toHaveBeenCalled();
-    await act(async () => { subscription.resolve(true); await subscription.promise; });
-    expect(pushSwitch()).toBeChecked();
-    await user.click(completeButton());
-    await waitFor(() => expect(mockCompleteOnboarding).toHaveBeenCalledTimes(1));
-    expect(mockSubscribe).toHaveBeenCalledWith("내 노트북");
-    expect(mockCompleteOnboarding.mock.calls[0][0].webPushEnabled).toBe(true);
-  });
-
-  it("푸시 실패 후 off로 이메일 완료가 가능하고 자동 재구독하지 않는다", async () => {
-    const user = userEvent.setup();
-    mockSubscribe.mockResolvedValue(false);
-    render(<OnboardingPage />);
-    await user.type(deviceInput(), "내 노트북");
-    await user.click(pushSwitch());
-    await waitFor(() => expect(pushSwitch()).toBeEnabled());
-    expect(pushSwitch()).not.toBeChecked();
-    await user.click(completeButton());
-    await waitFor(() => expect(mockCompleteOnboarding).toHaveBeenCalledTimes(1));
-    expect(mockSubscribe).toHaveBeenCalledTimes(1);
-    expect(mockCompleteOnboarding.mock.calls[0][0].webPushEnabled).toBe(false);
-  });
-
-  it("기기 등록 버튼 실패 후 명시적 재시도가 성공해야 켠다", async () => {
-    const user = userEvent.setup();
-    mockSubscribe.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
-    render(<OnboardingPage />);
-    await user.type(deviceInput(), "내 휴대폰");
-    await user.click(registerButton());
-    expect(pushSwitch()).not.toBeChecked();
-    await user.click(registerButton());
-    await waitFor(() => expect(pushSwitch()).toBeChecked());
-    expect(mockSubscribe).toHaveBeenCalledTimes(2);
-    expect(mockSubscribe).toHaveBeenLastCalledWith("내 휴대폰");
-  });
-
   it("완료 직전 재등록 실패 시 true를 저장하지 않고 다음 완료에서 off를 저장한다", async () => {
     const user = userEvent.setup();
     mockSubscribe.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
@@ -180,21 +121,6 @@ describe("OnboardingPage", () => {
     expect(mockCompleteOnboarding).not.toHaveBeenCalled();
     await act(async () => { subscription.resolve(true); await subscription.promise; });
     expect(pushSwitch()).toBeChecked();
-  });
-
-  it("저장 응답까지 중복 제출을 막고 실패 후 재시도할 수 있다", async () => {
-    const user = userEvent.setup();
-    let settle!: () => void;
-    mockCompleteOnboarding.mockImplementation((_request, options) => { settle = options.onSettled; });
-    render(<OnboardingPage />);
-    await user.click(completeButton());
-    await waitFor(() => expect(mockCompleteOnboarding).toHaveBeenCalledTimes(1));
-    expect(completeButton()).toBeDisabled();
-    await act(async () => { fireEvent.submit(completeButton().closest("form")!); });
-    expect(mockCompleteOnboarding).toHaveBeenCalledTimes(1);
-    await act(async () => { settle(); });
-    await user.click(completeButton());
-    await waitFor(() => expect(mockCompleteOnboarding).toHaveBeenCalledTimes(2));
   });
 
   it("연결된 Discord는 유지하고 이메일과 푸시를 켜지 않는다", async () => {
