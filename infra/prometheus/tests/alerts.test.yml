@@ -386,7 +386,7 @@ tests:
               summary: "채널에 최종 실패한 알림이 있습니다."
               description: "일부 알림 발송이 최종 실패했으며 재처리 여부는 운영자가 판단해야 합니다."
               first_action: "채널별 DLQ 기록과 원인을 확인하세요."
-              observed_value: "1.0건 (최근 5분 증가 또는 미해결 건수)"
+              observed_value: "최근 5분 증가량 추정 1.0건 · 현재 미해결 1건"
               threshold: "최근 5분 증가 또는 미해결 >0건, 1분"
       - eval_time: 12m
         alertname: NotificationDeadLettered
@@ -399,7 +399,7 @@ tests:
               summary: "채널에 최종 실패한 알림이 있습니다."
               description: "일부 알림 발송이 최종 실패했으며 재처리 여부는 운영자가 판단해야 합니다."
               first_action: "채널별 DLQ 기록과 원인을 확인하세요."
-              observed_value: "1.0건 (최근 5분 증가 또는 미해결 건수)"
+              observed_value: "최근 5분 증가량 추정 0.0건 · 현재 미해결 1건"
               threshold: "최근 5분 증가 또는 미해결 >0건, 1분"
       - eval_time: 17m
         alertname: NotificationDeadLettered
@@ -737,7 +737,7 @@ tests:
               summary: "채널에 최종 실패한 알림이 있습니다."
               description: "일부 알림 발송이 최종 실패했으며 재처리 여부는 운영자가 판단해야 합니다."
               first_action: "채널별 DLQ 기록과 원인을 확인하세요."
-              observed_value: "1.0건 (최근 5분 증가 또는 미해결 건수)"
+              observed_value: "최근 5분 증가량 추정 0.0건 · 현재 미해결 1건"
               threshold: "최근 5분 증가 또는 미해결 >0건, 1분"
           - exp_labels:
               job: "sugang-helper-app"
@@ -747,7 +747,7 @@ tests:
               summary: "채널에 최종 실패한 알림이 있습니다."
               description: "일부 알림 발송이 최종 실패했으며 재처리 여부는 운영자가 판단해야 합니다."
               first_action: "채널별 DLQ 기록과 원인을 확인하세요."
-              observed_value: "1.0건 (최근 5분 증가 또는 미해결 건수)"
+              observed_value: "최근 5분 증가량 추정 0.0건 · 현재 미해결 1건"
               threshold: "최근 5분 증가 또는 미해결 >0건, 1분"
       - eval_time: 5m
         alertname: NotificationProviderSustainedFailure
@@ -785,3 +785,40 @@ tests:
               first_action: "제공자 설정과 수신자 권한을 확인하세요."
               observed_value: "3.8건 (최근 5분 증가량 추정)"
               threshold: "5분간 인증·권한·설정 오류 ≥3건, 1분"
+  - name: "DLQ observations distinguish independently missing counter and gauge"
+    interval: 1m
+    input_series:
+      - series: "up{job=\"sugang-helper-app\"}"
+        values: "1x10"
+      - series: "notification_outbox_monitor_last_success_timestamp_seconds{job=\"sugang-helper-app\"}"
+        values: "0+60x10"
+      - series: "notification_outbox_monitor_healthy{job=\"sugang-helper-app\"}"
+        values: "1x10"
+      - series: "notification_outbox_dlq_total{job=\"sugang-helper-app\",channel=\"WEB\"}"
+        values: "0x2 1x7"
+      - series: "notification_outbox_dlq_unresolved{job=\"sugang-helper-app\",channel=\"EMAIL\"}"
+        values: "2x10"
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: NotificationDeadLettered
+        exp_alerts:
+          - exp_labels:
+              job: "sugang-helper-app"
+              channel: "WEB"
+              severity: "warning"
+            exp_annotations:
+              summary: "채널에 최종 실패한 알림이 있습니다."
+              description: "일부 알림 발송이 최종 실패했으며 재처리 여부는 운영자가 판단해야 합니다."
+              first_action: "채널별 DLQ 기록과 원인을 확인하세요."
+              observed_value: "최근 5분 증가량 추정 1.0건 · 현재 미해결 미확인"
+              threshold: "최근 5분 증가 또는 미해결 >0건, 1분"
+          - exp_labels:
+              job: "sugang-helper-app"
+              channel: "EMAIL"
+              severity: "warning"
+            exp_annotations:
+              summary: "채널에 최종 실패한 알림이 있습니다."
+              description: "일부 알림 발송이 최종 실패했으며 재처리 여부는 운영자가 판단해야 합니다."
+              first_action: "채널별 DLQ 기록과 원인을 확인하세요."
+              observed_value: "최근 5분 증가량 추정 미확인 · 현재 미해결 2건"
+              threshold: "최근 5분 증가 또는 미해결 >0건, 1분"

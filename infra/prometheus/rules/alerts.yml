@@ -193,7 +193,7 @@ groups:
           severity: warning
         annotations:
           summary: "채널에 최종 실패한 알림이 있습니다."
-          observed_value: "{{ printf \"%.1f\" $value }}건 (최근 5분 증가 또는 미해결 건수)"
+          observed_value: "{{ $counter := query (printf `increase(notification_outbox_dlq_total{job=\"sugang-helper-app\",instance=%q,channel=%q}[5m]) and zupzup:outbox_dlq_counter:valid and on(job,instance) (up{job=\"sugang-helper-app\"} == 1)` $labels.instance $labels.channel) }}최근 5분 증가량 추정 {{ if eq (len $counter) 1 }}{{ printf \"%.1f\" (value (first $counter)) }}건{{ else }}미확인{{ end }} · 현재 미해결 {{ $gauge := query (printf `zupzup:outbox_dlq:valid{job=\"sugang-helper-app\",instance=%q,channel=%q} and on(job,instance) zupzup:outbox_monitor:fresh` $labels.instance $labels.channel) }}{{ if eq (len $gauge) 1 }}{{ printf \"%.0f\" (value (first $gauge)) }}건{{ else }}미확인{{ end }}"
           threshold: "최근 5분 증가 또는 미해결 >0건, 1분"
           first_action: "채널별 DLQ 기록과 원인을 확인하세요."
           description: "일부 알림 발송이 최종 실패했으며 재처리 여부는 운영자가 판단해야 합니다."

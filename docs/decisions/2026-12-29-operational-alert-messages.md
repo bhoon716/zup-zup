@@ -45,10 +45,11 @@ PR에서 Prometheus 규칙, 실제 고정 이미지의 Alertmanager 템플릿 �
 실제 Slack 점검은 별도 승인 후 운영 서비스와 분리된 임시 Alertmanager에서만 진행한다. 기존 승인된 Alertmanager 고정 이미지, 검증된 새 설정과 템플릿, 기존 승인 웹훅 파일의 읽기 전용 마운트 및 기존 egress 네트워크를 사용한다. 실제 웹훅 값을 조회·출력하지 않는다. 임시 컨테이너는 별도 이름, Compose 운영 프로젝트 라벨 없음, 사용 가능한 별도 127.0.0.1 loopback 포트, 별도 임시 저장소, cluster 비활성 상태로 시작한다. 운영 컨테이너나 포트는 변경하지 않는다. 운영자 승인 후 리뷰된 커밋의 `alertmanager.yml`, `operations.tmpl`, `test-alert-receiver.py`만 운영 호스트의 별도 임시 디렉터리에 복사한다. 현재 승인 이미지와 네트워크는 읽기 전용 확인 결과 아래와 같다. 운영 수신자를 바꾸지 않고 기존 마운트 소스만 사용한다. 파일의 내용을 읽거나 출력하지 않는다. 아래는 승인 이후 운영 호스트에서 임시 디렉터리를 현재 디렉터리로 설정한 예시이며 이 작업에서는 실행하지 않았다.
 
 ```sh
+set -eu
 name="zup-ops-smoke-$(date -u +%Y%m%dT%H%M%SZ)"
 webhook_source="$(docker inspect --format '{{range .Mounts}}{{if eq .Destination "/run/secrets/alertmanager_slack_webhook"}}{{.Source}}{{end}}{{end}}' sugang-helper-alertmanager)"
 test -f "$webhook_source" || exit 1
-docker run -d --rm --pull=never --name "$name" --network sugang-helper-egress \
+cid="$(docker run -d --rm --pull=never --name "$name" --network sugang-helper-egress \
   --user 65534:65534 --read-only --cap-drop ALL --security-opt no-new-privileges:true \
   --tmpfs /alertmanager:rw,uid=65534,gid=65534 --tmpfs /tmp:mode=1777 \
   -p 127.0.0.1:19093:9093 \
@@ -56,14 +57,16 @@ docker run -d --rm --pull=never --name "$name" --network sugang-helper-egress \
   -v "$PWD/operations.tmpl:/etc/alertmanager/operations.tmpl:ro" \
   -v "$webhook_source:/run/secrets/alertmanager_slack_webhook:ro" \
   prom/alertmanager@sha256:39d8bb3966c694a124428a3a88fbcffd40bd069129ecd47c059f8a3f17c55f3b \
-  --config.file=/etc/alertmanager/alertmanager.yml --storage.path=/alertmanager --cluster.listen-address=
-curl --fail --silent --show-error http://127.0.0.1:19093/-/ready
+  --config.file=/etc/alertmanager/alertmanager.yml --storage.path=/alertmanager --cluster.listen-address=)" || exit 1
+test "$(docker inspect --type container --format '{{.Id}}' "$cid")" = "$cid" || exit 1
+test "$(docker port "$cid" 9093/tcp)" = "127.0.0.1:19093" || exit 1
+docker exec "$cid" wget -qO /dev/null -T 3 http://127.0.0.1:9093/-/ready || exit 1
 ```
 
-포트가 이미 사용 중이라면 기존 서비스를 중단하지 않고 점검을 중단한다. 준비 확인 이후 검증된 임시 Alertmanager에만 다음 도구를 사용한다(임시 디렉터리에 복사한 파일 경로 기준):
+위 명령은 별도 셸에서 실패 즉시 중단한다. 포트가 이미 사용 중이거나 컨테이너 ID·포트·내부 준비 상태가 맞지 않으면 기존 서비스를 중단하지 않고 점검을 중단한다. 호스트 loopback URL의 응답만으로 격리 여부를 판단하지 않는다. 준비 확인 이후 검증된 임시 Alertmanager에만 다음 도구를 사용한다(임시 디렉터리에 복사한 파일 경로 기준):
 
 ```sh
-python3 test-alert-receiver.py --receiver http://127.0.0.1:19093 --test-id zup-ops-fixture
+python3 test-alert-receiver.py --receiver http://127.0.0.1:19093 --container-id "$cid" --test-id zup-ops-fixture
 ```
 
-위 명령은 미리보기이며 전송하지 않는다. 명시적인 승인 후 같은 명령에 `--send --confirm-send`를 추가해 TEST 경보 한 건을 제출한다. 응답의 `startsAt` 값을 기록하며 Slack에서 점검 ID를 직접 확인한다. 해제도 동일 점검 ID와 기존 `startsAt`를 사용하여 `--phase resolved --starts-at <기록한 UTC 시각> --send --confirm-send`로 제출한다. 실제 Slack에서 발생과 해제 메시지 모두 확인한 뒤 임시 컨테이너(`docker rm -f "$name"`)와 임시 설정 사본만 정리한다. API 수락 응답만으로 수신 확인을 주장하지 않는다. 이 단계는 아직 실행하지 않았다.
+위 명령은 미리보기이며 전송하지 않는다. 실제 제출 시 도구가 전체 컨테이너 ID·이름·고정 이미지·실행 상태·운영 Compose 프로젝트 미소속 및 정확한 포트 바인딩·컨테이너 내부 준비 상태를 다시 검증한다. 운영 포트 9093 또는 수신자·ID 미지정은 거부한다. HTTP 요청은 확인한 컨테이너 내부에서 직접 한 번만 보내므로 다른 호스트 포트 수신자나 리다이렉트로 전송하지 않는다. 명시적인 승인 후 같은 명령에 `--send --confirm-send`를 추가해 TEST 경보 한 건을 제출한다. 응답의 `startsAt` 값을 기록하며 Slack에서 점검 ID를 직접 확인한다. 해제도 동일 점검 ID와 기존 `startsAt`를 사용하여 `--phase resolved --starts-at <기록한 UTC 시각> --send --confirm-send`로 제출한다. 실제 Slack에서 발생과 해제 메시지 모두 확인한 뒤 임시 컨테이너(`docker rm -f "$cid"`)와 임시 설정 사본만 정리한다. API 수락 응답만으로 수신 확인을 주장하지 않는다. 이 단계는 아직 실행하지 않았다.

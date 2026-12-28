@@ -4,18 +4,12 @@ import argparse
 from datetime import datetime, timedelta, timezone
 import json
 import re
-from urllib.error import HTTPError, URLError
-from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
+import subprocess
 
 
 class SafeParser(argparse.ArgumentParser):
     def error(self, message):
         self.exit(2, "알림 점검 인자가 올바르지 않습니다. --help를 확인하세요.\n")
-
-
-class NoRedirect(HTTPRedirectHandler):
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        return None
 
 
 def test_identifier(value):
@@ -37,12 +31,22 @@ def start_timestamp(value):
     return datetime.fromisoformat(value.replace("Z", "+00:00"))
 
 
+IMAGE = "prom/alertmanager@sha256:39d8bb3966c694a124428a3a88fbcffd40bd069129ecd47c059f8a3f17c55f3b"
+
+
+def container_identifier(value):
+    if not re.fullmatch(r"[a-f0-9]{64}", value):
+        raise ValueError("full container ID required")
+    return value
+
+
 def parser():
     result = SafeParser(description="합성 TEST/RESOLVED 알림. 기본값은 전송하지 않는 미리보기입니다.")
     result.add_argument("--test-id", required=True, type=test_identifier)
     result.add_argument("--starts-at", type=start_timestamp, help="해제 시 최초 전송의 startsAt UTC 시각")
     result.add_argument("--phase", choices=("firing", "resolved"), default="firing")
-    result.add_argument("--receiver", type=validate_receiver, default="http://127.0.0.1:9093")
+    result.add_argument("--receiver", type=validate_receiver, help="격리 컨테이너의 명시적 loopback 포트")
+    result.add_argument("--container-id", type=container_identifier, help="격리 점검 컨테이너의 전체 ID")
     result.add_argument("--send", action="store_true", help="실제 Alertmanager API에 1회 제출")
     result.add_argument("--confirm-send", action="store_true", help="승인된 수신처의 외부 알림 발생을 확인")
     return result
@@ -72,13 +76,41 @@ def build_alert(test_id, phase, now, starts_at=None):
     }
 
 
-def send_alert(receiver, alert):
+def request_in_container(container_id, method, path, body=b""):
+    container_identifier(container_id)
+    request = (f"{method} {path} HTTP/1.1\r\nHost: 127.0.0.1:9093\r\n"
+               f"Connection: close\r\nContent-Type: application/json\r\n"
+               f"Content-Length: {len(body)}\r\n\r\n").encode("ascii") + body
+    result = subprocess.run(["docker", "exec", "-i", container_id, "/bin/nc", "-w", "5", "127.0.0.1", "9093"],
+                            input=request, capture_output=True, check=True, timeout=10)
+    status = re.match(rb"^HTTP/1\.[01] ([0-9]{3})(?: |\r\n)", result.stdout)
+    if status is None:
+        raise ValueError("unconfirmed HTTP response")
+    return int(status.group(1))
+
+
+def verify_isolated_receiver(receiver, container_id):
     validate_receiver(receiver)
-    opener = build_opener(ProxyHandler({}), NoRedirect())
-    request = Request(receiver + "/api/v2/alerts", data=json.dumps([alert]).encode("utf-8"),
-                      headers={"Content-Type": "application/json"}, method="POST")
-    with opener.open(request, timeout=10) as response:
-        return response.status
+    container_identifier(container_id)
+    port = receiver.rsplit(":", 1)[1]
+    if port == "9093":
+        raise ValueError("operational port prohibited")
+    fields = (".Id", ".Name", ".State.Running", ".Config.Image", ".NetworkSettings.Ports",
+              '(index .Config.Labels "com.docker.compose.project")')
+    result = subprocess.run(["docker", "inspect", "--type", "container", "--format",
+                             "\n".join("{{json " + field + "}}" for field in fields), container_id],
+                            text=True, capture_output=True, check=True, timeout=5)
+    identity, name, running, image, ports, project = (json.loads(line) for line in result.stdout.splitlines())
+    if (identity != container_id or not re.fullmatch(r"/zup-ops-smoke-\d{8}T\d{6}Z", name)
+            or running is not True or image != IMAGE or project
+            or ports.get("9093/tcp") != [{"HostIp": "127.0.0.1", "HostPort": port}]):
+        raise ValueError("isolated receiver identity or binding mismatch")
+    if request_in_container(container_id, "GET", "/-/ready") != 200:
+        raise ValueError("isolated receiver not ready")
+
+
+def send_alert(container_id, alert):
+    return request_in_container(container_id, "POST", "/api/v2/alerts", json.dumps([alert]).encode("utf-8"))
 
 
 def emit_delivery_result(test_id, phase, status, reason, starts_at=None):
@@ -103,9 +135,17 @@ def main(argv=None):
     if not options.send:
         emit_delivery_result(options.test_id, options.phase, "preview", "no_request_sent", alert["startsAt"])
         return 0
+    if options.receiver is None or options.container_id is None:
+        emit_delivery_result(options.test_id, options.phase, "blocked", "isolated_receiver_required")
+        return 2
     try:
-        status = send_alert(options.receiver, alert)
-    except (HTTPError, URLError, OSError):
+        verify_isolated_receiver(options.receiver, options.container_id)
+    except (OSError, subprocess.SubprocessError, ValueError, TypeError, KeyError, AttributeError):
+        emit_delivery_result(options.test_id, options.phase, "blocked", "isolated_receiver_unverified")
+        return 2
+    try:
+        status = send_alert(options.container_id, alert)
+    except (OSError, subprocess.SubprocessError, ValueError):
         emit_delivery_result(options.test_id, options.phase, "unconfirmed", "request_not_confirmed")
         return 1
     if status != 200:

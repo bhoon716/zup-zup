@@ -8,13 +8,15 @@ import json
 from pathlib import Path
 import unittest
 from unittest.mock import MagicMock, patch
-from urllib.error import HTTPError, URLError
+from subprocess import TimeoutExpired, CalledProcessError
 
 SPEC = importlib.util.spec_from_file_location("alert_delivery", Path(__file__).with_name("test-alert-receiver.py"))
 DELIVERY = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(DELIVERY)
 TEST_ID = "fixture-20261108"
 PRIVATE_VALUE = "private-response-never-log"
+CID = "a"*64
+RECEIVER = "http://127.0.0.1:19093"
 NOW = datetime(2026, 11, 8, 12, 0, tzinfo=timezone.utc)
 
 
@@ -57,27 +59,48 @@ class AlertDeliveryTest(unittest.TestCase):
             self.assertEqual(event["reason"], "original_start_required")
             send.assert_not_called()
 
-    def test_post_is_json_and_uses_no_proxy_or_redirects(self):
-        response = MagicMock()
-        response.status = 200
-        response.__enter__.return_value = response
-        opener = MagicMock()
-        opener.open.return_value = response
+    def test_post_is_json_inside_exact_container_without_redirects(self):
+        response = MagicMock(stdout=b"HTTP/1.1 200 OK\r\n")
         payload = DELIVERY.build_alert(TEST_ID, "firing", NOW)
-        with patch.object(DELIVERY, "build_opener", return_value=opener) as build:
-            status = DELIVERY.send_alert("http://127.0.0.1:9093", payload)
+        with patch.object(DELIVERY.subprocess, "run", return_value=response) as run:
+            status = DELIVERY.send_alert(CID, payload)
         self.assertEqual(status, 200)
-        self.assertEqual(build.call_args.args[0].proxies, {})
-        self.assertIsInstance(build.call_args.args[1], DELIVERY.NoRedirect)
-        request = opener.open.call_args.args[0]
-        self.assertEqual(request.full_url, "http://127.0.0.1:9093/api/v2/alerts")
-        self.assertEqual(request.method, "POST")
-        self.assertEqual(json.loads(request.data), [payload])
-        self.assertEqual(opener.open.call_args.kwargs["timeout"], 10)
-        response.read.assert_not_called()
+        self.assertEqual(run.call_args.args[0], ["docker", "exec", "-i", CID, "/bin/nc", "-w", "5", "127.0.0.1", "9093"])
+        self.assertEqual(json.loads(run.call_args.kwargs["input"].split(b"\r\n\r\n")[1]), [payload])
+        with patch.object(DELIVERY.subprocess, "run", return_value=MagicMock(stdout=b"HTTP/1.1 302 Found\r\n")) as run:
+            self.assertEqual(DELIVERY.send_alert(CID, payload), 302)
+            self.assertEqual(run.call_count, 1)
 
-    def test_redirect_is_rejected_without_following_it(self):
-        self.assertIsNone(DELIVERY.NoRedirect().redirect_request(None, None, 302, "", {}, "https://example.test"))
+    def test_send_requires_explicit_isolated_receiver_and_exact_container(self):
+        with patch.object(DELIVERY, "send_alert") as send:
+            code, event = self.invoke("--send", "--confirm-send")
+            self.assertEqual((code, event["reason"]), (2, "isolated_receiver_required"))
+            code, event = self.invoke("--send", "--confirm-send", "--receiver", "http://127.0.0.1:9093", "--container-id", CID)
+            self.assertEqual((code, event["reason"]), (2, "isolated_receiver_unverified"))
+            send.assert_not_called()
+
+    def test_container_identity_binding_and_readiness_fail_closed(self):
+        good = [CID, "/zup-ops-smoke-20261229T010203Z", True, DELIVERY.IMAGE,
+                {"9093/tcp": [{"HostIp": "127.0.0.1", "HostPort": "19093"}]}, None]
+        for index, value in ((0, "b"*64), (1, "/sugang-helper-alertmanager"), (2, False),
+                             (3, "different-image"), (4, {"9093/tcp": [{"HostIp": "0.0.0.0", "HostPort": "19093"}]}),
+                             (5, "sugang-helper")):
+            bad = good.copy()
+            bad[index] = value
+            inspect = MagicMock(stdout="\n".join(json.dumps(v) for v in bad))
+            with patch.object(DELIVERY.subprocess, "run", return_value=inspect), patch.object(DELIVERY, "send_alert") as send:
+                code, event = self.invoke("--send", "--confirm-send", "--receiver", RECEIVER, "--container-id", CID)
+                self.assertEqual((code, event["reason"]), (2, "isolated_receiver_unverified"))
+                send.assert_not_called()
+        inspect = MagicMock(stdout="\n".join(json.dumps(v) for v in good))
+        with patch.object(DELIVERY.subprocess, "run", return_value=inspect), patch.object(DELIVERY, "request_in_container", return_value=503), patch.object(DELIVERY, "send_alert") as send:
+            code, event = self.invoke("--send", "--confirm-send", "--receiver", RECEIVER, "--container-id", CID)
+            self.assertEqual((code, event["reason"]), (2, "isolated_receiver_unverified"))
+            send.assert_not_called()
+        with patch.object(DELIVERY.subprocess, "run", return_value=inspect), patch.object(DELIVERY, "request_in_container", return_value=200), patch.object(DELIVERY, "send_alert", return_value=200) as send:
+            code, event = self.invoke("--send", "--confirm-send", "--receiver", RECEIVER, "--container-id", CID)
+            self.assertEqual((code, event["status"]), (0, "accepted"))
+            self.assertEqual(send.call_args.args[0], CID)
 
     def test_only_explicit_ipv4_loopback_receiver_is_accepted(self):
         for address in ("https://example.test", "http://localhost:9093", "http://127.0.0.2:9093",
@@ -90,11 +113,11 @@ class AlertDeliveryTest(unittest.TestCase):
         self.assertEqual(DELIVERY.validate_receiver("http://127.0.0.1:19093"), "http://127.0.0.1:19093")
 
     def test_errors_are_redacted_uncertain_and_never_retried(self):
-        errors = (URLError(PRIVATE_VALUE), TimeoutError(PRIVATE_VALUE), OSError(PRIVATE_VALUE),
-                  HTTPError("http://127.0.0.1:9093", 500, PRIVATE_VALUE, {}, None))
+        errors = (TimeoutExpired(PRIVATE_VALUE, 10), OSError(PRIVATE_VALUE),
+                  CalledProcessError(1, PRIVATE_VALUE), ValueError(PRIVATE_VALUE))
         for error in errors:
-            with self.subTest(error=type(error).__name__), patch.object(DELIVERY, "send_alert", side_effect=error) as send:
-                code, event = self.invoke("--send", "--confirm-send")
+            with self.subTest(error=type(error).__name__), patch.object(DELIVERY, "verify_isolated_receiver"), patch.object(DELIVERY, "send_alert", side_effect=error) as send:
+                code, event = self.invoke("--send", "--confirm-send", "--receiver", RECEIVER, "--container-id", CID)
             self.assertEqual(code, 1)
             self.assertEqual(event["status"], "unconfirmed")
             self.assertNotIn(PRIVATE_VALUE, json.dumps(event))

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import importlib.util
 import json
 from pathlib import Path
 import re
@@ -10,6 +11,9 @@ import uuid
 
 CONFIG = Path(__file__).resolve().parents[1] / "alertmanager" / "alertmanager.yml"
 IMAGE = "prom/alertmanager@sha256:39d8bb3966c694a124428a3a88fbcffd40bd069129ecd47c059f8a3f17c55f3b"
+SPEC = importlib.util.spec_from_file_location("isolated_sender", Path(__file__).with_name("test-alert-receiver.py"))
+SENDER = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(SENDER)
 
 
 class AlertMessageTest(unittest.TestCase):
@@ -76,7 +80,6 @@ class AlertMessageTest(unittest.TestCase):
                                "--read-only", "--tmpfs", "/alertmanager:rw,uid=65534,gid=65534",
                                "-v", f"{CONFIG}:/etc/alertmanager/alertmanager.yml:ro",
                                "-v", f"{CONFIG.with_name('operations.tmpl')}:/etc/alertmanager/operations.tmpl:ro",
-            "-v", f"{CONFIG.with_name('operations.tmpl')}:/etc/alertmanager/operations.tmpl:ro",
                                "-v", f"{self.directory / 'webhook'}:/run/secrets/alertmanager_slack_webhook:ro",
                                IMAGE, "--config.file=/etc/alertmanager/alertmanager.yml",
                                "--storage.path=/alertmanager", "--cluster.listen-address="],
@@ -102,8 +105,9 @@ class AlertMessageTest(unittest.TestCase):
             payload = [{"labels": {"alertname": alert, "severity": severity, "job": job,
                                     "instance": instance, **({"channel": channel} if channel else {})}}
                        for alert, severity, job, instance, channel in alerts]
-            self.assertEqual(request("/api/v2/alerts", "--header", "Content-Type: application/json",
-                                     "--post-data", json.dumps(payload)).returncode, 0)
+            container_id = subprocess.check_output(["docker", "inspect", "--format", "{{.Id}}", name], text=True).strip()
+            self.assertEqual(SENDER.request_in_container(container_id, "POST", "/api/v2/alerts",
+                                                         json.dumps(payload).encode("utf-8")), 200)
             expected = {("AlloyLogTelemetryUnavailable", "one", ""),
                         ("NotificationReadyBacklogOld", "one", "WEB")}
             deadline = time.monotonic() + 10
