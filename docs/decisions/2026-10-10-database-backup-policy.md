@@ -159,6 +159,10 @@ DB와 첨부 파일 사이의 복구 시점 일치 방법, 묶음 파일 형식�
 - 작업별 마지막 실행 시작/종료/검증 성공, 검사 결과, 지연 및 OCI 사용량을 고정 태스크 라벨의 숫자 지표로 게시한다. 원문 로그, 파일명, 개인정보 또는 인증 정보를 지표에 담지 않는다.
 - 저장소 사용량은 기존 업로드 작업에서 실제 확인한 목록의 사용량을 활용한다. 18GB 내부 한도의 70% 경고·85% 긴급으로 판단하고, 26시간 내 사용량 기록이 없으면 미확인 경보를 보낸다. 한도·보존 기간 자체를 변경하지 않는다.
 - 기존 systemd 백업 실행 및 맥북 감시를 유지한다. 새 감시의 실제 예약 실행과 원격 검증이 확인되기 전 기존 감시를 제거하지 않는다.
+- 회차 내 중요 로그의 전날 파일에 대한 과거 원격 검증 기록과 현재 실행의 용량 기록을 함께 확인할 수 있지만, 과거 검증 기록은 현재 원격 객체의 존재를 보증하지 않는다. 검사기는 추가 OCI 조회를 하지 않는다.
+- 백업 실행의 성공 증거와 별개로 해당 실행 중 실제 목록에서 확인한 용량 기록을 게시한다. 실패·중단된 실행에서도 용량 증거는 유효하며 백업 성공으로 계산하지 않는다.
+- 이전 부팅에서 시작 후 종료 기록이 없는 실행은 진행 중이 아닌 중단으로 처리한다. 이 경우 종료 지표는 실제 종료 시각이 아니라 마지막 관측 시각이며 검증 성공 지표는 갱신하지 않는다.
+- 새 Slack 경보는 현재 관측되는 이상 상태를 알리는 기존 운영 경보와 동일한 반복 주기(4시간)를 사용한다. 기존 실패 발생·후속 검증 성공에 대한 Discord 안내 정책을 대체하지 않는다. 지표 누락·이력 만료로 경보가 해제될 수 있으므로 해제는 백업 복구 성공을 의미하지 않는다. 지연 경보는 현재 해당 회차의 검증 성공이 미확인인 상태만 나타내며 과거 마감 준수 이력을 보증하지 않는다. 이전 실행 실패 경보는 새 회차의 지연 경보를 억제하지 않는다.
 
 ### 운영 적용
 
@@ -167,6 +171,7 @@ DB와 첨부 파일 사이의 복구 시점 일치 방법, 묶음 파일 형식�
 운영 적용 승인 후 릴리스의 `systemd/zupzup-backup-monitor.py`, `.service`, `.timer`를 다음 경로에 설치한다.
 
 ```sh
+sudo install -d -m 0755 /usr/local/libexec
 sudo install -m 0755 systemd/zupzup-backup-monitor.py /usr/local/libexec/zupzup-backup-monitor.py
 sudo install -m 0644 systemd/zupzup-backup-monitor.service /etc/systemd/system/zupzup-backup-monitor.service
 sudo install -m 0644 systemd/zupzup-backup-monitor.timer /etc/systemd/system/zupzup-backup-monitor.timer
@@ -175,4 +180,21 @@ sudo systemctl start zupzup-backup-monitor.service
 sudo systemctl enable --now zupzup-backup-monitor.timer
 ```
 
-네 작업의 마지막 성공 및 사용량을 실제 Prometheus에서 확인한 후 새 경보 규칙을 적용한다. 실패·누락·재시작·KST 날짜 경계·저장소 임계값은 별도 테스트로 검증한다. 최초 정상 예약 주기를 확인할 때까지 완료를 단정하지 않는다. 이상 발생 시 기존 경보 설정을 복구한 후 새 상태 검사 타이머만 비활성화한다. 백업 서비스, 기존 backup 원본, OCI 보존 정책은 건드리지 않는다.
+공용 지표 디렉터리는 root:root 0750으로 관리한다. Alloy는 0:0 사용자로 읽기 전용 마운트에 접근한다. 같은 디렉터리를 사용하는 기존 host probe의 systemd 유닛도 저장소의 갱신된 0750 설정과 일치시킨다.
+
+릴리스에는 실제 백업 경보 규칙을 포함하지만 기본 Compose 마운트는 빈 규칙 파일을 사용한다. 네 작업의 마지막 성공 및 사용량과 7종 작업별 지표를 실제 Prometheus에서 확인하고 최초 정상 예약 주기 성공을 확인한 후에만 승인된 운영자가 실행 환경의 `.env`에 다음 설정을 추가한다. 후속 배포에도 적용되는 경로를 사용하며 일회성 셸 환경변수만 설정하지 않는다.
+
+```dotenv
+PROMETHEUS_BACKUP_RULES_FILE=/home/ubuntu/jbnu-sugang-helper/prometheus/rules/backup-alerts.yml
+```
+
+릴리스 디렉터리에서 기존 운영 Compose 환경으로 Prometheus만 재생성한다. 알림을 활성화한 운영 환경은 기존 Alertmanager Compose 오버라이드도 유지한다. 예시는 알림이 활성화된 환경이다.
+
+```sh
+cd /home/ubuntu/jbnu-sugang-helper
+APP_BUILD_CONTEXT="$PWD" APP_ENV_FILE="$PWD/apps/server/.env" APP_PROD_CONFIG_PATH="$PWD/application-prod.yml" \
+  docker compose --project-name sugang-helper --env-file .env -f docker-compose.yml -f docker-compose.alerting.yml \
+  --profile observability up -d --no-deps --force-recreate --wait --wait-timeout 180 prometheus
+```
+
+실패·누락·재시작·KST 날짜 경계·저장소 임계값은 별도 테스트로 검증한다. 경보 활성화 후 실제 Prometheus 규칙과 알림 전달 경로를 확인한다. 이상 발생 시 `.env`의 위 설정을 제거하고 같은 명령으로 Prometheus만 재생성하여 빈 규칙 마운트를 복원한다. 그 후 새 상태 검사 타이머만 비활성화한다. 이전 릴리스로 복구하기 전에도 위 설정을 제거한다. 백업 서비스, 기존 backup 원본, OCI 보존 정책은 건드리지 않는다.

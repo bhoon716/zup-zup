@@ -17,14 +17,18 @@ def epoch(day, hour, minute=0):
     return int(datetime(2026, 12, day, hour, minute, tzinfo=monitor.KST).timestamp())
 
 
-def run(task, start, finish, invocation, messages=(), ok=True):
+BOOT = "1"*32
+PREVIOUS_BOOT = "2"*32
+
+
+def run(task, start, finish, invocation, messages=(), ok=True, boot=BOOT):
     unit = monitor.TASKS[task][0]
     def manager(timestamp, marker, **fields):
         return dict(_PID="1", _SYSTEMD_UNIT="init.scope", UNIT=unit,
-                    INVOCATION_ID=invocation, MESSAGE_ID=marker,
+                    INVOCATION_ID=invocation, MESSAGE_ID=marker, JOB_TYPE="start", _BOOT_ID=boot,
                     __REALTIME_TIMESTAMP=str(timestamp * 1_000_000), **fields)
     rows = [manager(start, monitor.START)]
-    rows.extend({"_SYSTEMD_UNIT": unit, "_SYSTEMD_INVOCATION_ID": invocation,
+    rows.extend({"_SYSTEMD_UNIT": unit, "_SYSTEMD_INVOCATION_ID": invocation, "_BOOT_ID": boot,
                  "__REALTIME_TIMESTAMP": str((start + 1) * 1_000_000),
                  "MESSAGE": message} for message in messages)
     if finish:
@@ -34,7 +38,7 @@ def run(task, start, finish, invocation, messages=(), ok=True):
 
 
 def values(rows, now):
-    return dict(line.rsplit(" ", 1) for line in monitor.metrics(rows, now))
+    return dict(line.rsplit(" ", 1) for line in monitor.metrics(rows, now, BOOT))
 
 
 def job(name, field):
@@ -88,6 +92,35 @@ class BackupMonitorTest(unittest.TestCase):
         self.assertEqual(result[job("db","last_success_timestamp_seconds")], str(epoch(29,4,1)))
         self.assertEqual(result[job("db","running")], "1")
 
+    def test_previous_boot_interruption_is_failed_not_running(self):
+        proof = json.dumps({"event": "backup_export", "stage": "complete", "status": "success",
+                            "bundle": "full_backup_20261228T190000Z_abc123"})
+        rows = run("db", epoch(29,4), 0, "a"*32, [proof], boot=PREVIOUS_BOOT)
+        result = values(rows, epoch(29,7))
+        self.assertEqual(result[job("db","running")], "0")
+        self.assertEqual(result[job("db","last_result_success")], "0")
+        self.assertGreater(int(result[job("db","last_completed_timestamp_seconds")]), 0)
+        self.assertEqual(result[job("db","last_success_timestamp_seconds")], "0")
+        rows += run("db", epoch(29,6), epoch(29,6,1), "b"*32, [proof])
+        result = values(rows, epoch(29,7))
+        self.assertEqual(result[job("db","last_result_success")], "1")
+        self.assertEqual(result[job("db","last_success_timestamp_seconds")], str(epoch(29,6,1)))
+
+    def test_failed_or_unfinished_upload_retains_verified_usage_not_success(self):
+        rows = run("offhost", epoch(29,5), epoch(29,5,1), "c"*32, [
+            "VERIFIED db/full_backup_20261228T190000Z_abc123.tar bytes=1",
+            "VERIFIED observability/obs_backup_20261228T192000Z.tar.gz bytes=2",
+            "Bucket usage after upload: 16000000000 / 18000000000 bytes"], ok=False)
+        self.assertEqual(values(rows, epoch(29,7))["zupzup_backup_bucket_used_bytes"], "16000000000")
+        rows += run("important", epoch(29,5,15), 0, "d"*32, [
+            "VERIFIED important-logs/events/2026-12-28.jsonl.gz bytes=3",
+            "IMPORTANT_USAGE 3/12000000000 total=17000000000/18000000000"])
+        result = values(rows, epoch(29,7))
+        self.assertEqual(result["zupzup_backup_bucket_used_bytes"], "17000000000")
+        self.assertEqual(result[job("offhost","last_success_timestamp_seconds")], "0")
+        self.assertEqual(result[job("important","last_success_timestamp_seconds")], "0")
+        self.assertEqual(result[job("important","running")], "1")
+
     def test_important_requires_yesterday_and_prior_verified_receipt(self):
         missing = run("important", epoch(29,5,15), epoch(29,5,16), "d"*32, [
             "VERIFIED important-logs/events/2026-12-26.jsonl.gz bytes=1",
@@ -109,6 +142,9 @@ class BackupMonitorTest(unittest.TestCase):
             "VERIFIED db/full_backup_20261228T190000Z_abc123.tar bytes=1",
             "VERIFIED observability/obs_backup_20261228T192000Z.tar.gz bytes=2",
             "Bucket usage after upload: 3 / 18000000000 bytes"])
+        rows[1]["_BOOT_ID"] = PREVIOUS_BOOT
+        self.assertEqual(values(rows,epoch(29,7))[job("offhost","last_result_success")],"0")
+        rows[1]["_BOOT_ID"] = BOOT
         rows[1]["_SYSTEMD_INVOCATION_ID"] = "b"*32
         self.assertEqual(values(rows,epoch(29,7))[job("offhost","last_result_success")],"0")
         rows[-1]["_PID"] = "42"

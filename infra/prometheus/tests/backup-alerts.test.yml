@@ -19,6 +19,26 @@ tests:
       - {series: "zupzup_backup_bucket_used_bytes{job=\"host-jobs\",instance=\"alloy:12345\"}", values: "1000000000x100"}
       - {series: "zupzup_backup_bucket_capacity_bytes{job=\"host-jobs\",instance=\"alloy:12345\"}", values: "18000000000x100"}
       - {series: "zupzup_backup_bucket_measured_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\"}", values: "0+15x100"}
+      - {series: "zupzup_backup_job_last_result_success{job=\"host-jobs\",instance=\"alloy:12345\",task=\"db\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_completed_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"db\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_started_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"db\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_running{job=\"host-jobs\",instance=\"alloy:12345\",task=\"db\"}", values: "0x100"}
+      - {series: "zupzup_backup_job_timeout_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"db\"}", values: "900x100"}
+      - {series: "zupzup_backup_job_last_result_success{job=\"host-jobs\",instance=\"alloy:12345\",task=\"observability\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_completed_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"observability\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_started_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"observability\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_running{job=\"host-jobs\",instance=\"alloy:12345\",task=\"observability\"}", values: "0x100"}
+      - {series: "zupzup_backup_job_timeout_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"observability\"}", values: "900x100"}
+      - {series: "zupzup_backup_job_last_result_success{job=\"host-jobs\",instance=\"alloy:12345\",task=\"offhost\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_completed_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"offhost\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_started_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"offhost\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_running{job=\"host-jobs\",instance=\"alloy:12345\",task=\"offhost\"}", values: "0x100"}
+      - {series: "zupzup_backup_job_timeout_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"offhost\"}", values: "900x100"}
+      - {series: "zupzup_backup_job_last_result_success{job=\"host-jobs\",instance=\"alloy:12345\",task=\"important\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_completed_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"important\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_started_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"important\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_running{job=\"host-jobs\",instance=\"alloy:12345\",task=\"important\"}", values: "0x100"}
+      - {series: "zupzup_backup_job_timeout_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"important\"}", values: "900x100"}
     alert_rule_test:
       - eval_time: 10m
         alertname: BackupMonitorUnavailable
@@ -60,6 +80,24 @@ tests:
       - {series: "zupzup_backup_bucket_measured_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\"}", values: "0+15x100"}
       - {series: "zupzup_backup_job_last_result_success{job=\"host-jobs\",instance=\"alloy:12345\",task=\"offhost\"}", values: "0x20 1x79"}
       - {series: "zupzup_backup_job_last_completed_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"offhost\"}", values: "20x20 400x79"}
+      - {series: "zupzup_backup_job_last_result_success{job=\"host-jobs\",instance=\"alloy:12345\",task=\"db\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_completed_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"db\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_started_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"db\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_running{job=\"host-jobs\",instance=\"alloy:12345\",task=\"db\"}", values: "0x100"}
+      - {series: "zupzup_backup_job_timeout_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"db\"}", values: "900x100"}
+      - {series: "zupzup_backup_job_last_result_success{job=\"host-jobs\",instance=\"alloy:12345\",task=\"observability\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_completed_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"observability\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_started_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"observability\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_running{job=\"host-jobs\",instance=\"alloy:12345\",task=\"observability\"}", values: "0x100"}
+      - {series: "zupzup_backup_job_timeout_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"observability\"}", values: "900x100"}
+      - {series: "zupzup_backup_job_last_started_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"offhost\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_running{job=\"host-jobs\",instance=\"alloy:12345\",task=\"offhost\"}", values: "0x100"}
+      - {series: "zupzup_backup_job_timeout_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"offhost\"}", values: "900x100"}
+      - {series: "zupzup_backup_job_last_result_success{job=\"host-jobs\",instance=\"alloy:12345\",task=\"important\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_completed_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"important\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_started_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"important\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_running{job=\"host-jobs\",instance=\"alloy:12345\",task=\"important\"}", values: "0x100"}
+      - {series: "zupzup_backup_job_timeout_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"important\"}", values: "900x100"}
     alert_rule_test:
       - eval_time: 3m
         alertname: BackupDeadlineMissed
@@ -76,8 +114,8 @@ tests:
           - exp_labels: {job: "host-jobs", instance: "alloy:12345", severity: "warning", task: "offhost"}
             exp_annotations:
               summary: "백업 offhost 실행 또는 검증이 실패했습니다."
-              description: "완료된 작업에 성공 증거가 없습니다. 이전 정상 백업은 보존합니다."
-              threshold: "최근 완료된 백업의 실행 실패 또는 검증 누락"
+              description: "완료 또는 중단된 작업에 성공 증거가 없습니다. 이전 정상 백업은 보존합니다."
+              threshold: "최근 종료된 백업의 실행 실패·중단 또는 검증 누락"
               first_action: "실패한 서비스와 체크섬·원격 검증 기록을 확인하세요."
       - eval_time: 8m
         alertname: BackupDeadlineMissed
@@ -105,6 +143,23 @@ tests:
       - {series: "zupzup_backup_job_last_started_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"db\"}", values: "1x100"}
       - {series: "zupzup_backup_job_timeout_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"db\"}", values: "60x100"}
       - {series: "zupzup_backup_job_running{job=\"host-jobs\",instance=\"alloy:12345\",task=\"db\"}", values: "1x30 0x69"}
+      - {series: "zupzup_backup_job_last_result_success{job=\"host-jobs\",instance=\"alloy:12345\",task=\"db\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_completed_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"db\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_result_success{job=\"host-jobs\",instance=\"alloy:12345\",task=\"observability\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_completed_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"observability\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_started_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"observability\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_running{job=\"host-jobs\",instance=\"alloy:12345\",task=\"observability\"}", values: "0x100"}
+      - {series: "zupzup_backup_job_timeout_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"observability\"}", values: "900x100"}
+      - {series: "zupzup_backup_job_last_result_success{job=\"host-jobs\",instance=\"alloy:12345\",task=\"offhost\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_completed_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"offhost\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_started_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"offhost\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_running{job=\"host-jobs\",instance=\"alloy:12345\",task=\"offhost\"}", values: "0x100"}
+      - {series: "zupzup_backup_job_timeout_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"offhost\"}", values: "900x100"}
+      - {series: "zupzup_backup_job_last_result_success{job=\"host-jobs\",instance=\"alloy:12345\",task=\"important\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_completed_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"important\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_started_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"important\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_running{job=\"host-jobs\",instance=\"alloy:12345\",task=\"important\"}", values: "0x100"}
+      - {series: "zupzup_backup_job_timeout_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"important\"}", values: "900x100"}
     alert_rule_test:
       - eval_time: 3m
         alertname: BackupExecutionStuck
@@ -138,6 +193,26 @@ tests:
       - {series: "zupzup_backup_bucket_used_bytes{job=\"host-jobs\",instance=\"alloy:12345\"}", values: "17000000000x100"}
       - {series: "zupzup_backup_bucket_capacity_bytes{job=\"host-jobs\",instance=\"alloy:12345\"}", values: "18000000000x100"}
       - {series: "zupzup_backup_bucket_measured_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_result_success{job=\"host-jobs\",instance=\"alloy:12345\",task=\"db\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_completed_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"db\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_started_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"db\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_running{job=\"host-jobs\",instance=\"alloy:12345\",task=\"db\"}", values: "0x100"}
+      - {series: "zupzup_backup_job_timeout_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"db\"}", values: "900x100"}
+      - {series: "zupzup_backup_job_last_result_success{job=\"host-jobs\",instance=\"alloy:12345\",task=\"observability\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_completed_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"observability\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_started_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"observability\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_running{job=\"host-jobs\",instance=\"alloy:12345\",task=\"observability\"}", values: "0x100"}
+      - {series: "zupzup_backup_job_timeout_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"observability\"}", values: "900x100"}
+      - {series: "zupzup_backup_job_last_result_success{job=\"host-jobs\",instance=\"alloy:12345\",task=\"offhost\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_completed_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"offhost\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_started_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"offhost\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_running{job=\"host-jobs\",instance=\"alloy:12345\",task=\"offhost\"}", values: "0x100"}
+      - {series: "zupzup_backup_job_timeout_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"offhost\"}", values: "900x100"}
+      - {series: "zupzup_backup_job_last_result_success{job=\"host-jobs\",instance=\"alloy:12345\",task=\"important\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_completed_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"important\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_started_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"important\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_running{job=\"host-jobs\",instance=\"alloy:12345\",task=\"important\"}", values: "0x100"}
+      - {series: "zupzup_backup_job_timeout_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"important\"}", values: "900x100"}
     alert_rule_test:
       - eval_time: 9m
         alertname: BackupMonitorUnavailable
@@ -145,7 +220,7 @@ tests:
           - exp_labels: {job: "host-jobs", instance: "alloy:12345", severity: "warning"}
             exp_annotations:
               summary: "백업 상태를 확인할 수 없습니다."
-              description: "검사 기록이 없거나 5분 이상 갱신되지 않았습니다. 백업 성공 여부는 미확인입니다."
+              description: "검사 기록 또는 필수 지표가 없거나 유효하지 않거나 5분 이상 갱신되지 않았습니다. 백업 성공 여부는 미확인입니다."
               threshold: "백업 검사 지표 무효 2분 지속"
               first_action: "백업 상태 검사 timer/service와 systemd 기록을 확인하세요."
       - eval_time: 9m
@@ -154,7 +229,7 @@ tests:
       - eval_time: 9m
         alertname: BackupBucketUsageCritical
         exp_alerts: []
-  - name: "missing task contract is not a healthy collector"
+  - name: "missing or invalid running series is not a healthy collector"
     interval: 15s
     input_series:
       - {series: "up{job=\"host-jobs\",instance=\"alloy:12345\"}", values: "1x100"}
@@ -169,6 +244,28 @@ tests:
       - {series: "zupzup_backup_bucket_used_bytes{job=\"host-jobs\",instance=\"alloy:12345\"}", values: "1000000000x100"}
       - {series: "zupzup_backup_bucket_capacity_bytes{job=\"host-jobs\",instance=\"alloy:12345\"}", values: "18000000000x100"}
       - {series: "zupzup_backup_bucket_measured_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\"}", values: "0+15x100"}
+      - {series: "zupzup_backup_job_last_result_success{job=\"host-jobs\",instance=\"alloy:12345\",task=\"db\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_completed_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"db\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_started_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"db\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_running{job=\"host-jobs\",instance=\"alloy:12345\",task=\"db\"}", values: "0x100"}
+      - {series: "zupzup_backup_job_timeout_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"db\"}", values: "900x100"}
+      - {series: "zupzup_backup_job_last_result_success{job=\"host-jobs\",instance=\"alloy:12345\",task=\"observability\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_completed_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"observability\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_started_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"observability\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_running{job=\"host-jobs\",instance=\"alloy:12345\",task=\"observability\"}", values: "0x100"}
+      - {series: "zupzup_backup_job_timeout_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"observability\"}", values: "900x100"}
+      - {series: "zupzup_backup_job_last_result_success{job=\"host-jobs\",instance=\"alloy:12345\",task=\"offhost\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_completed_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"offhost\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_started_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"offhost\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_timeout_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"offhost\"}", values: "900x100"}
+      - {series: "zupzup_backup_job_last_result_success{job=\"host-jobs\",instance=\"alloy:12345\",task=\"important\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_completed_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"important\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_started_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"important\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_running{job=\"host-jobs\",instance=\"alloy:12345\",task=\"important\"}", values: "0x100"}
+      - {series: "zupzup_backup_job_timeout_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"important\"}", values: "900x100"}
+      - {series: "zupzup_backup_job_last_success_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"important\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_expected_start_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"important\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_running{job=\"host-jobs\",instance=\"alloy:12345\",task=\"offhost\"}", values: "_x12 2x20 0x66"}
     alert_rule_test:
       - eval_time: 3m
         alertname: BackupMonitorUnavailable
@@ -176,9 +273,21 @@ tests:
           - exp_labels: {job: "host-jobs", instance: "alloy:12345", severity: "warning"}
             exp_annotations:
               summary: "백업 상태를 확인할 수 없습니다."
-              description: "검사 기록이 없거나 5분 이상 갱신되지 않았습니다. 백업 성공 여부는 미확인입니다."
+              description: "검사 기록 또는 필수 지표가 없거나 유효하지 않거나 5분 이상 갱신되지 않았습니다. 백업 성공 여부는 미확인입니다."
               threshold: "백업 검사 지표 무효 2분 지속"
               first_action: "백업 상태 검사 timer/service와 systemd 기록을 확인하세요."
+      - eval_time: 5m
+        alertname: BackupMonitorUnavailable
+        exp_alerts:
+          - exp_labels: {job: "host-jobs", instance: "alloy:12345", severity: "warning"}
+            exp_annotations:
+              summary: "백업 상태를 확인할 수 없습니다."
+              description: "검사 기록 또는 필수 지표가 없거나 유효하지 않거나 5분 이상 갱신되지 않았습니다. 백업 성공 여부는 미확인입니다."
+              threshold: "백업 검사 지표 무효 2분 지속"
+              first_action: "백업 상태 검사 timer/service와 systemd 기록을 확인하세요."
+      - eval_time: 9m
+        alertname: BackupMonitorUnavailable
+        exp_alerts: []
       - eval_time: 5m
         alertname: BackupDeadlineMissed
         exp_alerts: []
@@ -196,6 +305,26 @@ tests:
       - {series: "zupzup_backup_job_expected_start_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"offhost\"}", values: "1x100"}
       - {series: "zupzup_backup_job_last_success_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"important\"}", values: "1x100"}
       - {series: "zupzup_backup_job_expected_start_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"important\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_result_success{job=\"host-jobs\",instance=\"alloy:12345\",task=\"db\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_completed_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"db\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_started_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"db\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_running{job=\"host-jobs\",instance=\"alloy:12345\",task=\"db\"}", values: "0x100"}
+      - {series: "zupzup_backup_job_timeout_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"db\"}", values: "900x100"}
+      - {series: "zupzup_backup_job_last_result_success{job=\"host-jobs\",instance=\"alloy:12345\",task=\"observability\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_completed_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"observability\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_started_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"observability\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_running{job=\"host-jobs\",instance=\"alloy:12345\",task=\"observability\"}", values: "0x100"}
+      - {series: "zupzup_backup_job_timeout_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"observability\"}", values: "900x100"}
+      - {series: "zupzup_backup_job_last_result_success{job=\"host-jobs\",instance=\"alloy:12345\",task=\"offhost\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_completed_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"offhost\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_started_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"offhost\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_running{job=\"host-jobs\",instance=\"alloy:12345\",task=\"offhost\"}", values: "0x100"}
+      - {series: "zupzup_backup_job_timeout_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"offhost\"}", values: "900x100"}
+      - {series: "zupzup_backup_job_last_result_success{job=\"host-jobs\",instance=\"alloy:12345\",task=\"important\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_completed_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"important\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_started_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"important\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_running{job=\"host-jobs\",instance=\"alloy:12345\",task=\"important\"}", values: "0x100"}
+      - {series: "zupzup_backup_job_timeout_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"important\"}", values: "900x100"}
     alert_rule_test:
       - eval_time: 3m
         alertname: BackupBucketUsageUnavailable
@@ -226,6 +355,26 @@ tests:
       - {series: "zupzup_backup_bucket_used_bytes{job=\"host-jobs\",instance=\"alloy:12345\"}", values: "12600000000x100"}
       - {series: "zupzup_backup_bucket_capacity_bytes{job=\"host-jobs\",instance=\"alloy:12345\"}", values: "18000000000x100"}
       - {series: "zupzup_backup_bucket_measured_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\"}", values: "0+15x100"}
+      - {series: "zupzup_backup_job_last_result_success{job=\"host-jobs\",instance=\"alloy:12345\",task=\"db\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_completed_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"db\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_started_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"db\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_running{job=\"host-jobs\",instance=\"alloy:12345\",task=\"db\"}", values: "0x100"}
+      - {series: "zupzup_backup_job_timeout_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"db\"}", values: "900x100"}
+      - {series: "zupzup_backup_job_last_result_success{job=\"host-jobs\",instance=\"alloy:12345\",task=\"observability\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_completed_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"observability\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_started_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"observability\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_running{job=\"host-jobs\",instance=\"alloy:12345\",task=\"observability\"}", values: "0x100"}
+      - {series: "zupzup_backup_job_timeout_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"observability\"}", values: "900x100"}
+      - {series: "zupzup_backup_job_last_result_success{job=\"host-jobs\",instance=\"alloy:12345\",task=\"offhost\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_completed_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"offhost\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_started_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"offhost\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_running{job=\"host-jobs\",instance=\"alloy:12345\",task=\"offhost\"}", values: "0x100"}
+      - {series: "zupzup_backup_job_timeout_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"offhost\"}", values: "900x100"}
+      - {series: "zupzup_backup_job_last_result_success{job=\"host-jobs\",instance=\"alloy:12345\",task=\"important\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_completed_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"important\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_started_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"important\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_running{job=\"host-jobs\",instance=\"alloy:12345\",task=\"important\"}", values: "0x100"}
+      - {series: "zupzup_backup_job_timeout_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"important\"}", values: "900x100"}
     alert_rule_test:
       - eval_time: 5m
         alertname: BackupBucketUsageWarning
@@ -259,6 +408,26 @@ tests:
       - {series: "zupzup_backup_bucket_used_bytes{job=\"host-jobs\",instance=\"alloy:12345\"}", values: "15300000000x24 10000000000x75"}
       - {series: "zupzup_backup_bucket_capacity_bytes{job=\"host-jobs\",instance=\"alloy:12345\"}", values: "18000000000x100"}
       - {series: "zupzup_backup_bucket_measured_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\"}", values: "0+15x100"}
+      - {series: "zupzup_backup_job_last_result_success{job=\"host-jobs\",instance=\"alloy:12345\",task=\"db\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_completed_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"db\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_started_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"db\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_running{job=\"host-jobs\",instance=\"alloy:12345\",task=\"db\"}", values: "0x100"}
+      - {series: "zupzup_backup_job_timeout_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"db\"}", values: "900x100"}
+      - {series: "zupzup_backup_job_last_result_success{job=\"host-jobs\",instance=\"alloy:12345\",task=\"observability\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_completed_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"observability\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_started_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"observability\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_running{job=\"host-jobs\",instance=\"alloy:12345\",task=\"observability\"}", values: "0x100"}
+      - {series: "zupzup_backup_job_timeout_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"observability\"}", values: "900x100"}
+      - {series: "zupzup_backup_job_last_result_success{job=\"host-jobs\",instance=\"alloy:12345\",task=\"offhost\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_completed_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"offhost\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_started_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"offhost\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_running{job=\"host-jobs\",instance=\"alloy:12345\",task=\"offhost\"}", values: "0x100"}
+      - {series: "zupzup_backup_job_timeout_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"offhost\"}", values: "900x100"}
+      - {series: "zupzup_backup_job_last_result_success{job=\"host-jobs\",instance=\"alloy:12345\",task=\"important\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_completed_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"important\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_started_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"important\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_running{job=\"host-jobs\",instance=\"alloy:12345\",task=\"important\"}", values: "0x100"}
+      - {series: "zupzup_backup_job_timeout_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"important\"}", values: "900x100"}
     alert_rule_test:
       - eval_time: 5m15s
         alertname: BackupBucketUsageCritical

@@ -32,7 +32,7 @@
 | [공개 HTTPS와 실제 호스트 저장 공간의 독립 감시](2026-10-10-health-check-policy.md#추가-결정-공개-https와-실제-호스트-저장-공간을-독립적으로-감시한다) | Accepted | 30초 probe, 지속 실패·계측 불가 및 5xx·파일시스템 경보 구분 (12/29) |
 | [DB 구조 변경의 Flyway 관리](2026-10-10-database-migration-policy.md) | Accepted | Flyway 사용 유지, 실행 시점·계정·배포 순서는 후속 논의 |
 | [DB 백업의 서버 보관·외부 수동 복사](2026-10-10-database-backup-policy.md) | Accepted | 서버에 백업을 보관하고 필요할 때 본인 PC 등으로 직접 다운로드 |
-| [백업 성공 증거와 저장소 용량 감시](2026-10-10-database-backup-policy.md#추가-결정-백업-성공-증거와-저장소-용량을-경보로-감시한다) | Accepted | 일일 백업 검증·OCI 사용량 경보 (12/29) |
+| [백업 성공 증거와 저장소 용량 감시](2026-10-10-database-backup-policy.md#추가-결정-백업-성공-증거와-저장소-용량을-경보로-감시한다) | Accepted | 일일 백업 검증·OCI 사용량 경보 및 검증 후 활성화 (12/29) |
 | [최근 로그 조회와 과거 로그 압축 보관](2026-10-10-log-retention-policy.md) | Accepted | 일반 30일·중요 사본 180일·복구 14일, Docker 로그 재전송 방지(12/29 변경) |
 | [Swagger UI 문서 화면 제외](2026-10-11-api-documentation-policy.md) | Accepted | API 문서 화면 제공 제외, 명세 생성·주석·의존성 정리는 사용 관계 확인 후 상세 설계 |
 | [성공 데이터 직접 반환과 공통 오류 응답](2026-10-12-api-response-policy.md) | Accepted | 성공 공통 포장 제거, 오류 공통 형식 유지, 서버·프론트 응답 해석 함께 전환 |

@@ -33,7 +33,7 @@ JOURNAL_LIMIT = 2048
 def read_journal():
     cmd = ["journalctl", "--since=-3d", "--no-pager", "-o", "json",
            "--lines", str(JOURNAL_LIMIT),
-           "--output-fields=MESSAGE,MESSAGE_ID,UNIT,_SYSTEMD_UNIT,_PID,INVOCATION_ID,_SYSTEMD_INVOCATION_ID,JOB_RESULT"]
+           "--output-fields=MESSAGE,MESSAGE_ID,UNIT,_SYSTEMD_UNIT,_PID,INVOCATION_ID,_SYSTEMD_INVOCATION_ID,JOB_RESULT,JOB_TYPE,_BOOT_ID"]
     for unit, _, _, _ in TASKS.values():
         cmd += ["-u", unit]
     run = subprocess.run(cmd, text=True, capture_output=True, check=True, timeout=25)
@@ -68,6 +68,13 @@ def valid_stamp(pattern, name, timestamp, day, task):
         return False
 
 
+def boot_id():
+    value = Path("/proc/sys/kernel/random/boot_id").read_text().strip().replace("-", "")
+    if not re.fullmatch(r"[0-9a-f]{32}", value):
+        raise ValueError("invalid boot ID")
+    return value
+
+
 def records(entries, now):
     units = {unit: task for task, (unit, _, _, _) in TASKS.items()}
     jobs = {task: {} for task in TASKS}
@@ -81,9 +88,17 @@ def records(entries, now):
         manager = row.get("_PID") == "1" and row.get("_SYSTEMD_UNIT") == "init.scope"
         task = units.get(row.get("UNIT") if manager else row.get("_SYSTEMD_UNIT"))
         invocation = row.get("INVOCATION_ID") if manager else row.get("_SYSTEMD_INVOCATION_ID")
+        boot = row.get("_BOOT_ID")
         if task is None or not isinstance(invocation, str) or not re.fullmatch(r"[0-9a-f]{32}", invocation):
             continue
-        run = jobs[task].setdefault(invocation, {"start": 0, "finish": 0, "ok": False, "messages": []})
+        if not isinstance(boot, str) or not re.fullmatch(r"[0-9a-f]{32}", boot):
+            continue
+        if manager and row.get("JOB_TYPE") != "start":
+            continue
+        run = jobs[task].setdefault((boot, invocation), {
+            "boot": boot, "start": 0, "finish": 0, "ok": False, "messages": [], "observed": 0,
+        })
+        run["observed"] = max(run["observed"], ts)
         if manager:
             marker = row.get("MESSAGE_ID")
             result = row.get("JOB_RESULT")
@@ -103,16 +118,17 @@ def records(entries, now):
 def evidence(task, run, previous_events):
     completed = run["finish"]
     started = run["start"]
-    if not (0 < started <= completed and run["ok"]):
+    if not started:
         return False, None
     day = local_date(started)
+    verified_run = started <= completed and run["ok"]
     db_ok = obs_ok = False
     event_dates = set()
     usage = None
     for timestamp, message in run["messages"]:
-        if not started <= timestamp <= completed:
+        if timestamp < started or (completed and timestamp > completed):
             continue
-        if task == "db":
+        if task == "db" and verified_run:
             try:
                 data = json.loads(message)
             except (TypeError, ValueError):
@@ -121,13 +137,13 @@ def evidence(task, run, previous_events):
                 "backup_export", "success", "complete"
             ) and isinstance(data.get("bundle"), str):
                 db_ok |= valid_stamp(DB, data["bundle"], timestamp, day, "db")
-        elif task == "observability":
+        elif task == "observability" and verified_run:
             prefix = "관측 백업 검증 및 저장 완료: "
             if message.startswith(prefix):
                 obs_ok |= valid_stamp(OBS, message[len(prefix):], timestamp, day, "observability")
         elif task == "offhost":
             remote = REMOTE.fullmatch(message)
-            if remote:
+            if remote and verified_run:
                 prefix, name, _ = remote.groups()
                 if prefix == "db/" and name.endswith(".tar"):
                     db_ok |= valid_stamp(DB, name[:-4], timestamp, day, "db")
@@ -135,25 +151,35 @@ def evidence(task, run, previous_events):
                     obs_ok |= valid_stamp(OBS, name, timestamp, day, "observability")
             match = USAGE.fullmatch(message)
             if match and int(match.group(2)) == CAP and int(match.group(1)) >= 0:
-                usage = (timestamp, int(match.group(1)))
+                if usage is None or timestamp >= usage[0]:
+                    usage = (timestamp, int(match.group(1)))
         elif task == "important":
             match = EVENT.fullmatch(message)
-            if match:
+            if match and verified_run:
                 event_dates.add(match.group(1))
             match = IMPORTANT_USAGE.fullmatch(message)
             if match and int(match.group(4)) == CAP and 0 <= int(match.group(1)) <= int(match.group(3)):
-                usage = (timestamp, int(match.group(3)))
+                if usage is None or timestamp >= usage[0]:
+                    usage = (timestamp, int(match.group(3)))
     if task == "important":
-        if usage is not None:
+        if verified_run and usage is not None:
             previous_events.update(event_dates)
         expected = (day - timedelta(days=1)).isoformat()
-        return expected in previous_events and usage is not None, usage
+        return verified_run and expected in previous_events and usage is not None, usage
     if task == "offhost":
-        return db_ok and obs_ok and usage is not None, usage
-    return (db_ok if task == "db" else obs_ok), None
+        return verified_run and db_ok and obs_ok and usage is not None, usage
+    return verified_run and (db_ok if task == "db" else obs_ok), None
 
 
-def metrics(entries, now):
+def outcome_time(run, current_boot):
+    if run["finish"]:
+        return run["finish"]
+    if run["start"] and run["boot"] != current_boot:
+        return run["observed"]
+    return 0
+
+
+def metrics(entries, now, current_boot):
     jobs = records(entries, now)
     result = [
         f"zupzup_backup_monitor_last_run_timestamp_seconds {now}",
@@ -163,25 +189,26 @@ def metrics(entries, now):
     for task, runs in jobs.items():
         last_success = last_completed = last_started = success = 0
         previous_events = set()
-        for run in sorted(runs.values(), key=lambda r: (r["finish"], r["start"])):
+        for run in sorted(runs.values(), key=lambda r: (outcome_time(r, current_boot), r["start"])):
             last_started = max(last_started, run["start"])
-            if run["finish"] == 0:
-                continue
             ok, usage = evidence(task, run, previous_events)
             if usage is not None and (latest_usage is None or usage[0] > latest_usage[0]):
                 latest_usage = usage
+            ended = outcome_time(run, current_boot)
             if ok:
                 last_success = max(last_success, run["finish"])
-            if run["finish"] >= last_completed:
-                last_completed = run["finish"]
+            if ended and ended >= last_completed:
+                last_completed = ended
                 success = int(ok)
+        running = any(run["start"] > last_completed and not run["finish"] and
+                      run["boot"] == current_boot for run in runs.values())
         labels = f'{{task="{task}"}}'
         values = {
             "last_started_timestamp_seconds": last_started,
             "last_completed_timestamp_seconds": last_completed,
             "last_success_timestamp_seconds": last_success,
             "last_result_success": success,
-            "running": int(last_started > last_completed),
+            "running": int(running),
             "expected_start_timestamp_seconds": scheduled_start(task, now),
             "timeout_seconds": TASKS[task][3],
         }
@@ -209,7 +236,7 @@ def publish(directory, lines):
 def main():
     now = int(datetime.now(UTC).timestamp())
     try:
-        lines = metrics(read_journal(), now)
+        lines = metrics(read_journal(), now, boot_id())
     except (OSError, subprocess.SubprocessError, ValueError, TypeError, KeyError):
         publish(STATE, [f"zupzup_backup_monitor_last_run_timestamp_seconds {now}",
                         "zupzup_backup_monitor_success 0"])

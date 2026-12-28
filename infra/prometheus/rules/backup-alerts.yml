@@ -8,8 +8,13 @@ groups:
           and on(job,instance) (zupzup_backup_monitor_last_run_timestamp_seconds{job="host-jobs"} <= time())
           and on(job,instance) (zupzup_backup_monitor_success{job="host-jobs"} == 1)
           and on(job,instance) (up{job="host-jobs"} == 1)
-          and on(job,instance) (count by(job,instance) (zupzup_backup_job_last_success_timestamp_seconds{job="host-jobs",task=~"db|observability|offhost|important"}) == 4)
-          and on(job,instance) (count by(job,instance) (zupzup_backup_job_expected_start_timestamp_seconds{job="host-jobs",task=~"db|observability|offhost|important"}) == 4)
+          and on(job,instance) (count by(job,instance) (count by(job,instance,task) ((zupzup_backup_job_last_success_timestamp_seconds{job="host-jobs",task=~"db|observability|offhost|important"} >= 0 and zupzup_backup_job_last_success_timestamp_seconds{job="host-jobs",task=~"db|observability|offhost|important"} <= time())) == 1) == 4)
+          and on(job,instance) (count by(job,instance) (count by(job,instance,task) ((zupzup_backup_job_last_completed_timestamp_seconds{job="host-jobs",task=~"db|observability|offhost|important"} >= 0 and zupzup_backup_job_last_completed_timestamp_seconds{job="host-jobs",task=~"db|observability|offhost|important"} <= time())) == 1) == 4)
+          and on(job,instance) (count by(job,instance) (count by(job,instance,task) ((zupzup_backup_job_last_started_timestamp_seconds{job="host-jobs",task=~"db|observability|offhost|important"} >= 0 and zupzup_backup_job_last_started_timestamp_seconds{job="host-jobs",task=~"db|observability|offhost|important"} <= time())) == 1) == 4)
+          and on(job,instance) (count by(job,instance) (count by(job,instance,task) ((zupzup_backup_job_expected_start_timestamp_seconds{job="host-jobs",task=~"db|observability|offhost|important"} > 0 and zupzup_backup_job_expected_start_timestamp_seconds{job="host-jobs",task=~"db|observability|offhost|important"} <= time())) == 1) == 4)
+          and on(job,instance) (count by(job,instance) (count by(job,instance,task) ((zupzup_backup_job_last_result_success{job="host-jobs",task=~"db|observability|offhost|important"} == 0 or zupzup_backup_job_last_result_success{job="host-jobs",task=~"db|observability|offhost|important"} == 1)) == 1) == 4)
+          and on(job,instance) (count by(job,instance) (count by(job,instance,task) ((zupzup_backup_job_running{job="host-jobs",task=~"db|observability|offhost|important"} == 0 or zupzup_backup_job_running{job="host-jobs",task=~"db|observability|offhost|important"} == 1)) == 1) == 4)
+          and on(job,instance) (count by(job,instance) (count by(job,instance,task) ((zupzup_backup_job_timeout_seconds{job="host-jobs",task=~"db|observability|offhost|important"} > 0 and zupzup_backup_job_timeout_seconds{job="host-jobs",task=~"db|observability|offhost|important"} <= 5400)) == 1) == 4)
       - alert: BackupMonitorUnavailable
         expr: |
           (up{job="host-jobs"} == 0 or absent(up{job="host-jobs"}))
@@ -19,7 +24,7 @@ groups:
           severity: warning
         annotations:
           summary: "백업 상태를 확인할 수 없습니다."
-          description: "검사 기록이 없거나 5분 이상 갱신되지 않았습니다. 백업 성공 여부는 미확인입니다."
+          description: "검사 기록 또는 필수 지표가 없거나 유효하지 않거나 5분 이상 갱신되지 않았습니다. 백업 성공 여부는 미확인입니다."
           threshold: "백업 검사 지표 무효 2분 지속"
           first_action: "백업 상태 검사 timer/service와 systemd 기록을 확인하세요."
       - alert: BackupDeadlineMissed
@@ -45,8 +50,8 @@ groups:
           severity: warning
         annotations:
           summary: "백업 {{ $labels.task }} 실행 또는 검증이 실패했습니다."
-          description: "완료된 작업에 성공 증거가 없습니다. 이전 정상 백업은 보존합니다."
-          threshold: "최근 완료된 백업의 실행 실패 또는 검증 누락"
+          description: "완료 또는 중단된 작업에 성공 증거가 없습니다. 이전 정상 백업은 보존합니다."
+          threshold: "최근 종료된 백업의 실행 실패·중단 또는 검증 누락"
           first_action: "실패한 서비스와 체크섬·원격 검증 기록을 확인하세요."
       - alert: BackupExecutionStuck
         expr: |
