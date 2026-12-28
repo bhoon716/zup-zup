@@ -67,3 +67,4 @@
 | --- | --- | --- |
 | [Dependabot 보안 업데이트만 유지](2026-12-28-dependabot-security-only.md) | Accepted | 일반 버전 업데이트 PR 중단, 보안 권고 및 PR 유지 |
 | [운영 배포 이력 기반 버전 관리](2026-12-28-release-versioning.md) | Accepted | 실제 운영 배포 기준 Semantic Versioning, 앱 빌드 버전 일치 |
+| [전체 앱 HTTP 회귀 테스트 중복 정리](2026-11-05-spring-modulith.md#변경-결정-전체-앱-http-회귀-테스트-중복-정리) | Accepted | 독립적인 인증·롤백·모듈 연동 유지, 중복 검증 통합 |

@@ -109,7 +109,7 @@ class CourseSearchReadRepositoryTest {
     }
 
     @Test
-    @DisplayName("인기순 정렬은 찜 수 내림차순으로 정렬하고 찜이 없는 강의도 포함한다")
+    @DisplayName("인기순 정렬의 양방향 순서와 페이지 경계는 찜이 없는 강의도 포함한다")
     void searchCourses_sortsByPopularityWithoutFilteringUnwishedCourses() {
 
         saveCourse("CK1", ALG, "김교수", CS);
@@ -125,12 +125,16 @@ class CourseSearchReadRepositoryTest {
                 .build();
 
 
-        var response = courseSearchReadRepository.searchCourses(condition, PageRequest.of(0, 10));
+        var first = courseSearchReadRepository.searchCourses(condition, PageRequest.of(0, 2));
+        var second = courseSearchReadRepository.searchCourses(condition, PageRequest.of(1, 2));
+        var ascending = courseSearchReadRepository.searchCourses(
+                baseCondition().sortBy("popular").sortOrder("asc").build(), PageRequest.of(0, 3));
 
-
-        assertThat(response.getContent())
-                .extracting(Course::getName)
-                .containsExactly(DS, ALG, OS);
+        assertThat(first.getContent()).extracting(Course::getName).containsExactly(DS, ALG);
+        assertThat(first.isLast()).isFalse();
+        assertThat(second.getContent()).extracting(Course::getName).containsExactly(OS);
+        assertThat(second.isLast()).isTrue();
+        assertThat(ascending.getContent()).extracting(Course::getName).containsExactly(OS, ALG, DS);
     }
 
     @Test

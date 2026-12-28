@@ -2,6 +2,7 @@ package bhoon.sugang_helper.academic.course.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -143,21 +144,23 @@ class CourseControllerValidationTest {
     }
 
     @ParameterizedTest
-    @DisplayName("찜 정렬 별칭은 표준 인기순 정렬로 처리한다")
+    @DisplayName("찜 정렬 별칭은 인기순으로 처리하고 두 번째 페이지는 30건으로 고정한다")
     @ValueSource(strings = {"popular", "wishlist", "wishlistCount", "wishlist_count", "wished"})
     void acceptsWishlistSortAliasesAsCanonicalPopularSort(String sortAlias) throws Exception {
 
         given(courseService.searchCourses(any(CourseSearchCondition.class), any()))
-                .willReturn(new SliceImpl<>(List.of(), PageRequest.of(0, 30), false));
+                .willReturn(new SliceImpl<>(List.of(), PageRequest.of(1, 30), false));
 
 
-        mockMvc.perform(post(SEARCH_PATH)
+        mockMvc.perform(post(SEARCH_PATH).param("page", "1").param("size", "1")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"sortBy\":\"" + sortAlias + "\"}"))
-                .andExpect(status().isOk());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.number").value(1))
+                .andExpect(jsonPath("$.size").value(30));
 
         ArgumentCaptor<CourseSearchCondition> conditionCaptor = ArgumentCaptor.forClass(CourseSearchCondition.class);
-        verify(courseService).searchCourses(conditionCaptor.capture(), any());
+        verify(courseService).searchCourses(conditionCaptor.capture(), eq(PageRequest.of(1, 30)));
         assertThat(conditionCaptor.getValue().getSortBy()).isEqualTo("popular");
     }
 
