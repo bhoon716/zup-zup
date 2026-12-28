@@ -1,0 +1,222 @@
+#!/usr/bin/env python3
+import json
+import os
+import re
+import subprocess
+import tempfile
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+KST = timezone(timedelta(hours=9))
+UTC = timezone.utc
+STATE = Path("/var/lib/sugang-helper-host-jobs")
+TASKS = {
+    "db": ("jbnu-sugang-helper-db-backup.service", 4, 0, 15 * 60),
+    "observability": ("jbnu-sugang-helper-observability-backup.service", 4, 20, 15 * 60),
+    "offhost": ("oci-offhost-backup@zupzup.service", 5, 0, 90 * 60),
+    "important": ("zup-important-archive.service", 5, 15, 30 * 60),
+}
+START = "7d4958e842da4a758f6c1cdc7b36dcc5"
+FINISH = "39f53479d3a045ac8e11786248231fbf"
+FAILED = "be02cf6855d2428ba40df7e9d022f03d"
+CAP = 18_000_000_000
+STAMP = r"(\d{8}T\d{6}Z)"
+DB = re.compile(r"full_backup_" + STAMP + r"_[A-Za-z0-9]{6}")
+OBS = re.compile(r"obs_backup_" + STAMP + r"\.tar\.gz")
+REMOTE = re.compile(r"VERIFIED (db/|observability/)([A-Za-z0-9_.-]+) bytes=([1-9]\d*)")
+EVENT = re.compile(r"VERIFIED important-logs/events/(\d{4}-\d{2}-\d{2})\.jsonl\.gz bytes=([1-9]\d*)")
+USAGE = re.compile(r"Bucket usage after upload: (\d+) / (\d+) bytes")
+IMPORTANT_USAGE = re.compile(r"IMPORTANT_USAGE (\d+)/(\d+) total=(\d+)/(\d+)")
+JOURNAL_LIMIT = 2048
+
+
+def read_journal():
+    cmd = ["journalctl", "--since=-3d", "--no-pager", "-o", "json",
+           "--lines", str(JOURNAL_LIMIT),
+           "--output-fields=MESSAGE,MESSAGE_ID,UNIT,_SYSTEMD_UNIT,_PID,INVOCATION_ID,_SYSTEMD_INVOCATION_ID,JOB_RESULT"]
+    for unit, _, _, _ in TASKS.values():
+        cmd += ["-u", unit]
+    run = subprocess.run(cmd, text=True, capture_output=True, check=True, timeout=25)
+    lines = run.stdout.splitlines()
+    if len(lines) >= JOURNAL_LIMIT or len(run.stdout) > 4 * 1024 * 1024:
+        raise ValueError("journal evidence exceeds bounded window")
+    return [json.loads(line) for line in lines]
+
+
+def local_date(epoch):
+    return datetime.fromtimestamp(epoch, KST).date()
+
+
+def scheduled_start(task, now):
+    _, hour, minute, _ = TASKS[task]
+    today = datetime.fromtimestamp(now, KST).replace(hour=hour, minute=minute, second=0, microsecond=0)
+    if now < (today + timedelta(hours=1)).timestamp():
+        today -= timedelta(days=1)
+    return int(today.timestamp())
+
+
+def valid_stamp(pattern, name, timestamp, day, task):
+    match = pattern.fullmatch(name)
+    if not match:
+        return False
+    try:
+        instant = datetime.strptime(match.group(1), "%Y%m%dT%H%M%SZ").replace(tzinfo=UTC)
+        _, hour, minute, _ = TASKS[task]
+        earliest = datetime(day.year, day.month, day.day, hour, minute, tzinfo=KST)
+        return earliest.timestamp() <= instant.timestamp() <= timestamp and instant.astimezone(KST).date() == day
+    except ValueError:
+        return False
+
+
+def records(entries, now):
+    units = {unit: task for task, (unit, _, _, _) in TASKS.items()}
+    jobs = {task: {} for task in TASKS}
+    for row in entries:
+        try:
+            ts = int(row["__REALTIME_TIMESTAMP"]) // 1_000_000
+        except (KeyError, TypeError, ValueError):
+            continue
+        if not 0 < ts <= now:
+            continue
+        manager = row.get("_PID") == "1" and row.get("_SYSTEMD_UNIT") == "init.scope"
+        task = units.get(row.get("UNIT") if manager else row.get("_SYSTEMD_UNIT"))
+        invocation = row.get("INVOCATION_ID") if manager else row.get("_SYSTEMD_INVOCATION_ID")
+        if task is None or not isinstance(invocation, str) or not re.fullmatch(r"[0-9a-f]{32}", invocation):
+            continue
+        run = jobs[task].setdefault(invocation, {"start": 0, "finish": 0, "ok": False, "messages": []})
+        if manager:
+            marker = row.get("MESSAGE_ID")
+            result = row.get("JOB_RESULT")
+            if marker == START:
+                run["start"] = ts
+            elif (marker == FINISH and result == "done") or marker == FAILED or (
+                result in {"failed", "timeout", "dependency", "canceled", "skipped"} and result != "done"
+            ):
+                if ts >= run["finish"]:
+                    run["finish"] = ts
+                    run["ok"] = marker == FINISH and result == "done"
+        elif isinstance(row.get("MESSAGE"), str):
+            run["messages"].append((ts, row["MESSAGE"]))
+    return jobs
+
+
+def evidence(task, run, previous_events):
+    completed = run["finish"]
+    started = run["start"]
+    if not (0 < started <= completed and run["ok"]):
+        return False, None
+    day = local_date(started)
+    db_ok = obs_ok = False
+    event_dates = set()
+    usage = None
+    for timestamp, message in run["messages"]:
+        if not started <= timestamp <= completed:
+            continue
+        if task == "db":
+            try:
+                data = json.loads(message)
+            except (TypeError, ValueError):
+                continue
+            if isinstance(data, dict) and (data.get("event"), data.get("status"), data.get("stage")) == (
+                "backup_export", "success", "complete"
+            ) and isinstance(data.get("bundle"), str):
+                db_ok |= valid_stamp(DB, data["bundle"], timestamp, day, "db")
+        elif task == "observability":
+            prefix = "관측 백업 검증 및 저장 완료: "
+            if message.startswith(prefix):
+                obs_ok |= valid_stamp(OBS, message[len(prefix):], timestamp, day, "observability")
+        elif task == "offhost":
+            remote = REMOTE.fullmatch(message)
+            if remote:
+                prefix, name, _ = remote.groups()
+                if prefix == "db/" and name.endswith(".tar"):
+                    db_ok |= valid_stamp(DB, name[:-4], timestamp, day, "db")
+                if prefix == "observability/":
+                    obs_ok |= valid_stamp(OBS, name, timestamp, day, "observability")
+            match = USAGE.fullmatch(message)
+            if match and int(match.group(2)) == CAP and int(match.group(1)) >= 0:
+                usage = (timestamp, int(match.group(1)))
+        elif task == "important":
+            match = EVENT.fullmatch(message)
+            if match:
+                event_dates.add(match.group(1))
+            match = IMPORTANT_USAGE.fullmatch(message)
+            if match and int(match.group(4)) == CAP and 0 <= int(match.group(1)) <= int(match.group(3)):
+                usage = (timestamp, int(match.group(3)))
+    if task == "important":
+        if usage is not None:
+            previous_events.update(event_dates)
+        expected = (day - timedelta(days=1)).isoformat()
+        return expected in previous_events and usage is not None, usage
+    if task == "offhost":
+        return db_ok and obs_ok and usage is not None, usage
+    return (db_ok if task == "db" else obs_ok), None
+
+
+def metrics(entries, now):
+    jobs = records(entries, now)
+    result = [
+        f"zupzup_backup_monitor_last_run_timestamp_seconds {now}",
+        "zupzup_backup_monitor_success 1",
+    ]
+    latest_usage = None
+    for task, runs in jobs.items():
+        last_success = last_completed = last_started = success = 0
+        previous_events = set()
+        for run in sorted(runs.values(), key=lambda r: (r["finish"], r["start"])):
+            last_started = max(last_started, run["start"])
+            if run["finish"] == 0:
+                continue
+            ok, usage = evidence(task, run, previous_events)
+            if usage is not None and (latest_usage is None or usage[0] > latest_usage[0]):
+                latest_usage = usage
+            if ok:
+                last_success = max(last_success, run["finish"])
+            if run["finish"] >= last_completed:
+                last_completed = run["finish"]
+                success = int(ok)
+        labels = f'{{task="{task}"}}'
+        values = {
+            "last_started_timestamp_seconds": last_started,
+            "last_completed_timestamp_seconds": last_completed,
+            "last_success_timestamp_seconds": last_success,
+            "last_result_success": success,
+            "running": int(last_started > last_completed),
+            "expected_start_timestamp_seconds": scheduled_start(task, now),
+            "timeout_seconds": TASKS[task][3],
+        }
+        result.extend(f"zupzup_backup_job_{name}{labels} {value}" for name, value in values.items())
+    if latest_usage is not None:
+        result += [f"zupzup_backup_bucket_used_bytes {latest_usage[1]}",
+                   f"zupzup_backup_bucket_capacity_bytes {CAP}",
+                   f"zupzup_backup_bucket_measured_timestamp_seconds {latest_usage[0]}"]
+    return result
+
+
+def publish(directory, lines):
+    descriptor, temporary = tempfile.mkstemp(prefix=".zupzup-backup-monitor.", dir=directory)
+    try:
+        with os.fdopen(descriptor, "w", encoding="utf-8") as file:
+            file.write("\n".join(lines) + "\n")
+            file.flush()
+            os.fsync(file.fileno())
+            os.fchmod(file.fileno(), 0o644)
+        os.replace(temporary, directory / "zupzup-backup-monitor.prom")
+    finally:
+        Path(temporary).unlink(missing_ok=True)
+
+
+def main():
+    now = int(datetime.now(UTC).timestamp())
+    try:
+        lines = metrics(read_journal(), now)
+    except (OSError, subprocess.SubprocessError, ValueError, TypeError, KeyError):
+        publish(STATE, [f"zupzup_backup_monitor_last_run_timestamp_seconds {now}",
+                        "zupzup_backup_monitor_success 0"])
+        return 1
+    publish(STATE, lines)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

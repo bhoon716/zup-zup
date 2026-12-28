@@ -1,0 +1,286 @@
+rule_files:
+  - ../rules/backup-alerts.yml
+evaluation_interval: 15s
+tests:
+  - name: "healthy backups and usage"
+    interval: 15s
+    input_series:
+      - {series: "up{job=\"host-jobs\",instance=\"alloy:12345\"}", values: "1x100"}
+      - {series: "zupzup_backup_monitor_success{job=\"host-jobs\",instance=\"alloy:12345\"}", values: "1x100"}
+      - {series: "zupzup_backup_monitor_last_run_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\"}", values: "0+15x100"}
+      - {series: "zupzup_backup_job_last_success_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"db\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_expected_start_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"db\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_success_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"observability\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_expected_start_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"observability\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_success_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"offhost\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_expected_start_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"offhost\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_success_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"important\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_expected_start_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"important\"}", values: "1x100"}
+      - {series: "zupzup_backup_bucket_used_bytes{job=\"host-jobs\",instance=\"alloy:12345\"}", values: "1000000000x100"}
+      - {series: "zupzup_backup_bucket_capacity_bytes{job=\"host-jobs\",instance=\"alloy:12345\"}", values: "18000000000x100"}
+      - {series: "zupzup_backup_bucket_measured_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\"}", values: "0+15x100"}
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: BackupMonitorUnavailable
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: BackupDeadlineMissed
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: BackupExecutionFailed
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: BackupExecutionStuck
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: BackupBucketUsageUnavailable
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: BackupBucketUsageWarning
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: BackupBucketUsageCritical
+        exp_alerts: []
+  - name: "one failed or late backup then verified success"
+    interval: 15s
+    input_series:
+      - {series: "up{job=\"host-jobs\",instance=\"alloy:12345\"}", values: "1x100"}
+      - {series: "zupzup_backup_monitor_success{job=\"host-jobs\",instance=\"alloy:12345\"}", values: "1x100"}
+      - {series: "zupzup_backup_monitor_last_run_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\"}", values: "0+15x100"}
+      - {series: "zupzup_backup_job_last_success_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"db\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_expected_start_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"db\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_success_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"observability\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_expected_start_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"observability\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_success_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"offhost\"}", values: "1x20 400x79"}
+      - {series: "zupzup_backup_job_expected_start_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"offhost\"}", values: "100x100"}
+      - {series: "zupzup_backup_job_last_success_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"important\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_expected_start_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"important\"}", values: "1x100"}
+      - {series: "zupzup_backup_bucket_used_bytes{job=\"host-jobs\",instance=\"alloy:12345\"}", values: "1000000000x100"}
+      - {series: "zupzup_backup_bucket_capacity_bytes{job=\"host-jobs\",instance=\"alloy:12345\"}", values: "18000000000x100"}
+      - {series: "zupzup_backup_bucket_measured_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\"}", values: "0+15x100"}
+      - {series: "zupzup_backup_job_last_result_success{job=\"host-jobs\",instance=\"alloy:12345\",task=\"offhost\"}", values: "0x20 1x79"}
+      - {series: "zupzup_backup_job_last_completed_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"offhost\"}", values: "20x20 400x79"}
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: BackupDeadlineMissed
+        exp_alerts:
+          - exp_labels: {job: "host-jobs", instance: "alloy:12345", severity: "warning", task: "offhost"}
+            exp_annotations:
+              summary: "백업 offhost의 당일 검증된 성공이 확인되지 않습니다."
+              description: "예약 시각 이후 1시간 내에 검증된 성공이 없습니다. 기존 백업이 사라졌다는 뜻은 아닙니다."
+              threshold: "예약 시각 + 1시간, 1분 지속"
+              first_action: "해당 백업 실행 결과와 생성 파일 또는 원격 검증 기록을 확인하세요. 기존 백업은 보존하세요."
+      - eval_time: 3m
+        alertname: BackupExecutionFailed
+        exp_alerts:
+          - exp_labels: {job: "host-jobs", instance: "alloy:12345", severity: "warning", task: "offhost"}
+            exp_annotations:
+              summary: "백업 offhost 실행 또는 검증이 실패했습니다."
+              description: "완료된 작업에 성공 증거가 없습니다. 이전 정상 백업은 보존합니다."
+              threshold: "최근 완료된 백업의 실행 실패 또는 검증 누락"
+              first_action: "실패한 서비스와 체크섬·원격 검증 기록을 확인하세요."
+      - eval_time: 8m
+        alertname: BackupDeadlineMissed
+        exp_alerts: []
+      - eval_time: 8m
+        alertname: BackupExecutionFailed
+        exp_alerts: []
+  - name: "backup running beyond service timeout"
+    interval: 15s
+    input_series:
+      - {series: "up{job=\"host-jobs\",instance=\"alloy:12345\"}", values: "1x100"}
+      - {series: "zupzup_backup_monitor_success{job=\"host-jobs\",instance=\"alloy:12345\"}", values: "1x100"}
+      - {series: "zupzup_backup_monitor_last_run_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\"}", values: "0+15x100"}
+      - {series: "zupzup_backup_job_last_success_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"db\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_expected_start_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"db\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_success_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"observability\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_expected_start_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"observability\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_success_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"offhost\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_expected_start_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"offhost\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_success_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"important\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_expected_start_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"important\"}", values: "1x100"}
+      - {series: "zupzup_backup_bucket_used_bytes{job=\"host-jobs\",instance=\"alloy:12345\"}", values: "1000000000x100"}
+      - {series: "zupzup_backup_bucket_capacity_bytes{job=\"host-jobs\",instance=\"alloy:12345\"}", values: "18000000000x100"}
+      - {series: "zupzup_backup_bucket_measured_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\"}", values: "0+15x100"}
+      - {series: "zupzup_backup_job_last_started_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"db\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_timeout_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"db\"}", values: "60x100"}
+      - {series: "zupzup_backup_job_running{job=\"host-jobs\",instance=\"alloy:12345\",task=\"db\"}", values: "1x30 0x69"}
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: BackupExecutionStuck
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: BackupExecutionStuck
+        exp_alerts:
+          - exp_labels: {job: "host-jobs", instance: "alloy:12345", severity: "warning", task: "db"}
+            exp_annotations:
+              summary: "백업 db가 제한 시간 안에 끝나지 않았습니다."
+              description: "실행 시작 이후 서비스 제한 시간과 2분의 검사 여유를 초과했습니다."
+              threshold: "작업 제한 시간 + 2분, 1분 지속"
+              first_action: "systemd 실행 상태와 백업 로그를 확인하세요. 실행 중인 파일을 삭제하지 마세요."
+      - eval_time: 9m
+        alertname: BackupExecutionStuck
+        exp_alerts: []
+  - name: "stale collector suppresses misleading backup and bucket alarms"
+    interval: 15s
+    input_series:
+      - {series: "up{job=\"host-jobs\",instance=\"alloy:12345\"}", values: "1x100"}
+      - {series: "zupzup_backup_monitor_success{job=\"host-jobs\",instance=\"alloy:12345\"}", values: "1x100"}
+      - {series: "zupzup_backup_monitor_last_run_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_success_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"db\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_expected_start_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"db\"}", values: "100x100"}
+      - {series: "zupzup_backup_job_last_success_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"observability\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_expected_start_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"observability\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_success_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"offhost\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_expected_start_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"offhost\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_success_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"important\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_expected_start_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"important\"}", values: "1x100"}
+      - {series: "zupzup_backup_bucket_used_bytes{job=\"host-jobs\",instance=\"alloy:12345\"}", values: "17000000000x100"}
+      - {series: "zupzup_backup_bucket_capacity_bytes{job=\"host-jobs\",instance=\"alloy:12345\"}", values: "18000000000x100"}
+      - {series: "zupzup_backup_bucket_measured_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\"}", values: "1x100"}
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: BackupMonitorUnavailable
+        exp_alerts:
+          - exp_labels: {job: "host-jobs", instance: "alloy:12345", severity: "warning"}
+            exp_annotations:
+              summary: "백업 상태를 확인할 수 없습니다."
+              description: "검사 기록이 없거나 5분 이상 갱신되지 않았습니다. 백업 성공 여부는 미확인입니다."
+              threshold: "백업 검사 지표 무효 2분 지속"
+              first_action: "백업 상태 검사 timer/service와 systemd 기록을 확인하세요."
+      - eval_time: 9m
+        alertname: BackupDeadlineMissed
+        exp_alerts: []
+      - eval_time: 9m
+        alertname: BackupBucketUsageCritical
+        exp_alerts: []
+  - name: "missing task contract is not a healthy collector"
+    interval: 15s
+    input_series:
+      - {series: "up{job=\"host-jobs\",instance=\"alloy:12345\"}", values: "1x100"}
+      - {series: "zupzup_backup_monitor_success{job=\"host-jobs\",instance=\"alloy:12345\"}", values: "1x100"}
+      - {series: "zupzup_backup_monitor_last_run_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\"}", values: "0+15x100"}
+      - {series: "zupzup_backup_job_last_success_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"db\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_expected_start_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"db\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_success_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"observability\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_expected_start_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"observability\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_success_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"offhost\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_expected_start_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"offhost\"}", values: "1x100"}
+      - {series: "zupzup_backup_bucket_used_bytes{job=\"host-jobs\",instance=\"alloy:12345\"}", values: "1000000000x100"}
+      - {series: "zupzup_backup_bucket_capacity_bytes{job=\"host-jobs\",instance=\"alloy:12345\"}", values: "18000000000x100"}
+      - {series: "zupzup_backup_bucket_measured_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\"}", values: "0+15x100"}
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: BackupMonitorUnavailable
+        exp_alerts:
+          - exp_labels: {job: "host-jobs", instance: "alloy:12345", severity: "warning"}
+            exp_annotations:
+              summary: "백업 상태를 확인할 수 없습니다."
+              description: "검사 기록이 없거나 5분 이상 갱신되지 않았습니다. 백업 성공 여부는 미확인입니다."
+              threshold: "백업 검사 지표 무효 2분 지속"
+              first_action: "백업 상태 검사 timer/service와 systemd 기록을 확인하세요."
+      - eval_time: 5m
+        alertname: BackupDeadlineMissed
+        exp_alerts: []
+  - name: "bucket inventory missing"
+    interval: 15s
+    input_series:
+      - {series: "up{job=\"host-jobs\",instance=\"alloy:12345\"}", values: "1x100"}
+      - {series: "zupzup_backup_monitor_success{job=\"host-jobs\",instance=\"alloy:12345\"}", values: "1x100"}
+      - {series: "zupzup_backup_monitor_last_run_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\"}", values: "0+15x100"}
+      - {series: "zupzup_backup_job_last_success_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"db\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_expected_start_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"db\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_success_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"observability\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_expected_start_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"observability\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_success_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"offhost\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_expected_start_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"offhost\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_success_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"important\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_expected_start_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"important\"}", values: "1x100"}
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: BackupBucketUsageUnavailable
+        exp_alerts:
+          - exp_labels: {job: "host-jobs", instance: "alloy:12345", severity: "warning"}
+            exp_annotations:
+              summary: "OCI 백업 저장소 사용량을 확인할 수 없습니다."
+              description: "최근 26시간 안에 검증된 사용량 기록이 없거나 지표가 누락되었습니다."
+              threshold: "사용량 확인 불가 2분 지속"
+              first_action: "OCI 업로드 및 중요 로그 백업의 용량 확인 기록을 점검하세요."
+      - eval_time: 6m
+        alertname: BackupBucketUsageWarning
+        exp_alerts: []
+  - name: "bucket at 70 percent"
+    interval: 15s
+    input_series:
+      - {series: "up{job=\"host-jobs\",instance=\"alloy:12345\"}", values: "1x100"}
+      - {series: "zupzup_backup_monitor_success{job=\"host-jobs\",instance=\"alloy:12345\"}", values: "1x100"}
+      - {series: "zupzup_backup_monitor_last_run_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\"}", values: "0+15x100"}
+      - {series: "zupzup_backup_job_last_success_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"db\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_expected_start_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"db\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_success_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"observability\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_expected_start_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"observability\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_success_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"offhost\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_expected_start_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"offhost\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_success_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"important\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_expected_start_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"important\"}", values: "1x100"}
+      - {series: "zupzup_backup_bucket_used_bytes{job=\"host-jobs\",instance=\"alloy:12345\"}", values: "12600000000x100"}
+      - {series: "zupzup_backup_bucket_capacity_bytes{job=\"host-jobs\",instance=\"alloy:12345\"}", values: "18000000000x100"}
+      - {series: "zupzup_backup_bucket_measured_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\"}", values: "0+15x100"}
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: BackupBucketUsageWarning
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: BackupBucketUsageWarning
+        exp_alerts:
+          - exp_labels: {job: "host-jobs", instance: "alloy:12345", severity: "warning"}
+            exp_annotations:
+              summary: "OCI 백업 저장소 사용량이 설정 한도의 70% 이상입니다."
+              description: "무료 사용량 보호를 위한 내부 저장 용량 한도에 접근하고 있습니다."
+              threshold: "18GB 한도 대비 70% 이상, 5분 지속"
+              first_action: "저장소 사용량과 보존 정책을 확인하세요. 기존 백업을 임의 삭제하지 마세요."
+      - eval_time: 6m
+        alertname: BackupBucketUsageCritical
+        exp_alerts: []
+  - name: "bucket at 85 percent then recovery"
+    interval: 15s
+    input_series:
+      - {series: "up{job=\"host-jobs\",instance=\"alloy:12345\"}", values: "1x100"}
+      - {series: "zupzup_backup_monitor_success{job=\"host-jobs\",instance=\"alloy:12345\"}", values: "1x100"}
+      - {series: "zupzup_backup_monitor_last_run_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\"}", values: "0+15x100"}
+      - {series: "zupzup_backup_job_last_success_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"db\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_expected_start_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"db\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_success_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"observability\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_expected_start_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"observability\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_success_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"offhost\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_expected_start_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"offhost\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_last_success_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"important\"}", values: "1x100"}
+      - {series: "zupzup_backup_job_expected_start_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\",task=\"important\"}", values: "1x100"}
+      - {series: "zupzup_backup_bucket_used_bytes{job=\"host-jobs\",instance=\"alloy:12345\"}", values: "15300000000x24 10000000000x75"}
+      - {series: "zupzup_backup_bucket_capacity_bytes{job=\"host-jobs\",instance=\"alloy:12345\"}", values: "18000000000x100"}
+      - {series: "zupzup_backup_bucket_measured_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\"}", values: "0+15x100"}
+    alert_rule_test:
+      - eval_time: 5m15s
+        alertname: BackupBucketUsageCritical
+        exp_alerts:
+          - exp_labels: {job: "host-jobs", instance: "alloy:12345", severity: "critical"}
+            exp_annotations:
+              summary: "OCI 백업 저장소 사용량이 설정 한도의 85% 이상입니다."
+              description: "내부 저장 용량 한도 도달 시 새 백업 업로드가 거부될 수 있습니다."
+              threshold: "18GB 한도 대비 85% 이상, 5분 지속"
+              first_action: "무료 한도와 보존 정책 및 업로드 여유를 확인하세요. 자동 삭제나 과금 자원 추가는 하지 마세요."
+      - eval_time: 5m15s
+        alertname: BackupBucketUsageWarning
+        exp_alerts:
+          - exp_labels: {job: "host-jobs", instance: "alloy:12345", severity: "warning"}
+            exp_annotations:
+              summary: "OCI 백업 저장소 사용량이 설정 한도의 70% 이상입니다."
+              description: "무료 사용량 보호를 위한 내부 저장 용량 한도에 접근하고 있습니다."
+              threshold: "18GB 한도 대비 70% 이상, 5분 지속"
+              first_action: "저장소 사용량과 보존 정책을 확인하세요. 기존 백업을 임의 삭제하지 마세요."
+      - eval_time: 8m
+        alertname: BackupBucketUsageCritical
+        exp_alerts: []
+      - eval_time: 8m
+        alertname: BackupBucketUsageWarning
+        exp_alerts: []

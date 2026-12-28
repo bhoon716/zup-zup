@@ -144,6 +144,6 @@ docker run --rm \
   --entrypoint /bin/promtool \
   -v "${repo_root}/infra/prometheus:/etc/prometheus:ro" \
   --workdir /etc/prometheus \
-  "${prometheus_image}" test rules tests/alerts.test.yml tests/host-alerts.test.yml tests/availability-alerts.test.yml
+  "${prometheus_image}" test rules tests/alerts.test.yml tests/host-alerts.test.yml tests/availability-alerts.test.yml tests/backup-alerts.test.yml
 
 echo "observability config validation passed"

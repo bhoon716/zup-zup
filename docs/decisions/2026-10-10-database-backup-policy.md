@@ -142,3 +142,37 @@ DB와 첨부 파일 사이의 복구 시점 일치 방법, 묶음 파일 형식�
 관리자 한 명이 운영하는 상황에서 별도의 복구 UI나 자동 판단 기능을 관리하는 부담을 줄이고, 데이터를 되돌릴지 운영자가 직접 판단하도록 한다.
 
 복구 중 앱·worker 운영, 백업과 실행할 앱 버전의 호환성, 복구된 대기 알림의 처리 및 DB·첨부 파일 확인 방법은 상세 설계에서 다룬다. 이번 변경은 의사결정 기록이며 실제 DB 복원·파일 덮어쓰기·서버 설정 변경은 하지 않았다.
+
+## 추가 결정: 백업 성공 증거와 저장소 용량을 경보로 감시한다
+
+- 상태: Accepted
+- 결정일: 2026-12-29
+- 범위: 기존 일일 백업 및 OCI 보관의 관측성 보강
+
+### 검토와 결정
+
+기존 백업 작업을 변경하거나 중복 실행하는 방법과, 기존 systemd 실행 기록을 읽기 전용으로 검사하는 방법을 비교했다. 후자를 선택한다.
+
+- DB(04:00), 관측성(04:20), OCI 업로드(05:00), 중요 로그(05:15)의 당일 검증 성공을 각 예정 시각부터 1시간 이내에 확인한다. 한국 시간 기준이다.
+- 실행 종료 성공과 실제 산출물 검증 성공을 구분한다. DB 및 관측성은 검증 완료 기록, OCI는 당일 두 백업의 원격 HEAD 무결성 검증 기록, 중요 로그는 전날 날짜의 검증된 원격 기록을 근거로 삼는다.
+- OCI 업로더는 대상이 없는 상태에서도 성공 코드로 종료할 수 있으므로 systemd 성공만으로 새 백업을 보장하지 않는다. 과거 파일의 재검증도 오늘의 새 백업으로 인정하지 않는다.
+- 작업별 마지막 실행 시작/종료/검증 성공, 검사 결과, 지연 및 OCI 사용량을 고정 태스크 라벨의 숫자 지표로 게시한다. 원문 로그, 파일명, 개인정보 또는 인증 정보를 지표에 담지 않는다.
+- 저장소 사용량은 기존 업로드 작업에서 실제 확인한 목록의 사용량을 활용한다. 18GB 내부 한도의 70% 경고·85% 긴급으로 판단하고, 26시간 내 사용량 기록이 없으면 미확인 경보를 보낸다. 한도·보존 기간 자체를 변경하지 않는다.
+- 기존 systemd 백업 실행 및 맥북 감시를 유지한다. 새 감시의 실제 예약 실행과 원격 검증이 확인되기 전 기존 감시를 제거하지 않는다.
+
+### 운영 적용
+
+현재 기존 네 백업 서비스는 그대로 두고, 별도 읽기 전용 상태 검사만 설치한다. 검사기는 2분마다 최근 3일의 제한된 systemd journal을 조회하며 원문을 외부로 전송하지 않는다. 기록이 없거나 조회가 실패하면 성공을 추정하지 않는다. 저장소에 수동으로 설치할 systemd 파일을 포함한다.
+
+운영 적용 승인 후 릴리스의 `systemd/zupzup-backup-monitor.py`, `.service`, `.timer`를 다음 경로에 설치한다.
+
+```sh
+sudo install -m 0755 systemd/zupzup-backup-monitor.py /usr/local/libexec/zupzup-backup-monitor.py
+sudo install -m 0644 systemd/zupzup-backup-monitor.service /etc/systemd/system/zupzup-backup-monitor.service
+sudo install -m 0644 systemd/zupzup-backup-monitor.timer /etc/systemd/system/zupzup-backup-monitor.timer
+sudo systemctl daemon-reload
+sudo systemctl start zupzup-backup-monitor.service
+sudo systemctl enable --now zupzup-backup-monitor.timer
+```
+
+네 작업의 마지막 성공 및 사용량을 실제 Prometheus에서 확인한 후 새 경보 규칙을 적용한다. 실패·누락·재시작·KST 날짜 경계·저장소 임계값은 별도 테스트로 검증한다. 최초 정상 예약 주기를 확인할 때까지 완료를 단정하지 않는다. 이상 발생 시 기존 경보 설정을 복구한 후 새 상태 검사 타이머만 비활성화한다. 백업 서비스, 기존 backup 원본, OCI 보존 정책은 건드리지 않는다.

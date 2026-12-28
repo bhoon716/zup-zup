@@ -18,6 +18,18 @@ inhibit_rules:
       - alertname="HostStorageWarning"
       - severity="warning"
     equal: [job, instance, filesystem]
+  - source_matchers:
+      - alertname="BackupBucketUsageCritical"
+      - severity="critical"
+    target_matchers:
+      - alertname="BackupBucketUsageWarning"
+      - severity="warning"
+    equal: [job, instance]
+  - source_matchers:
+      - alertname="BackupExecutionFailed"
+    target_matchers:
+      - alertname="BackupDeadlineMissed"
+    equal: [job, instance, task]
 
 receivers:
   - name: operations-slack
