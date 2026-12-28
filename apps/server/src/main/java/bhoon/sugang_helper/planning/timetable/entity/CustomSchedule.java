@@ -53,17 +53,8 @@ public class CustomSchedule extends BaseTimeEntity {
         this.professor = professor;
     }
 
-    public void update(String title, String professor) {
-        this.title = title;
-        this.professor = professor;
-    }
-
     public void addTime(CustomScheduleTime time) {
         this.times.add(time);
         time.setCustomSchedule(this);
-    }
-
-    public void clearTimes() {
-        this.times.clear();
     }
 }

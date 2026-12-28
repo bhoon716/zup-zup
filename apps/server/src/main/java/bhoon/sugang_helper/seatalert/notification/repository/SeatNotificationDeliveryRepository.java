@@ -81,25 +81,22 @@ public interface SeatNotificationDeliveryRepository extends JpaRepository<SeatNo
     Optional<SeatNotificationDelivery> findByIdForUpdate(@Param("id") Long id);
 
     @Query("""
-            select d from SeatNotificationDelivery d
-            join fetch d.outbox
-            where d.id = :id
-              and d.status = :status
-              and d.claimToken = :claimToken
+            select d.id from SeatNotificationDelivery d
+            where d.userId = :userId and d.status in :statuses
+              and d.outbox.id in (select o.id from SeatNotificationOutbox o where o.courseKey in :courseKeys)
+            order by d.id
             """)
-    Optional<SeatNotificationDelivery> findClaimedForDispatch(
-            @Param("id") Long id,
-            @Param("status") SeatNotificationDeliveryStatus status,
-            @Param("claimToken") String claimToken);
+    List<Long> findCancellableIds(@Param("userId") Long userId,
+                                 @Param("courseKeys") List<String> courseKeys,
+                                 @Param("statuses") List<SeatNotificationDeliveryStatus> statuses);
 
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
-            select d from SeatNotificationDelivery d
+            select d.id from SeatNotificationDelivery d
             where (d.status = :pending and d.nextAttemptAt <= :now)
                or (d.status = :processing and d.lockedUntil < :now)
             order by d.nextAttemptAt, d.id
             """)
-    List<SeatNotificationDelivery> findReadyForUpdate(
+    List<Long> findReadyIds(
             @Param("pending") SeatNotificationDeliveryStatus pending,
             @Param("processing") SeatNotificationDeliveryStatus processing,
             @Param("now") LocalDateTime now,

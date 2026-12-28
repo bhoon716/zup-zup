@@ -56,8 +56,4 @@ public class UserDevice extends BaseTimeEntity {
             this.alias = alias;
         }
     }
-
-    public void updateAlias(String alias) {
-        this.alias = alias;
-    }
 }

@@ -27,8 +27,8 @@ import bhoon.sugang_helper.planning.timetable.entity.CustomSchedule;
 import bhoon.sugang_helper.planning.timetable.entity.CustomScheduleTime;
 import bhoon.sugang_helper.planning.timetable.entity.Timetable;
 import bhoon.sugang_helper.planning.timetable.entity.TimetableEntry;
-import bhoon.sugang_helper.planning.timetable.repository.TimetableEntryRepository;
 import bhoon.sugang_helper.planning.timetable.repository.CustomScheduleRepository;
+import bhoon.sugang_helper.planning.timetable.repository.TimetableEntryRepository;
 import bhoon.sugang_helper.planning.timetable.repository.TimetableRepository;
 import java.time.LocalTime;
 import java.util.List;
@@ -45,6 +45,8 @@ import org.springframework.test.util.ReflectionTestUtils;
 @ExtendWith(MockitoExtension.class)
 class TimetableServiceTest {
 
+    private static final String ERROR_CODE_FIELD = "errorCode";
+
     @InjectMocks
     private TimetableService timetableService;
 
@@ -52,10 +54,10 @@ class TimetableServiceTest {
     private TimetableRepository timetableRepository;
 
     @Mock
-    private CustomScheduleRepository customScheduleRepository;
+    private TimetableEntryRepository timetableEntryRepository;
 
     @Mock
-    private TimetableEntryRepository timetableEntryRepository;
+    private CustomScheduleRepository customScheduleRepository;
 
     @Mock
     private CourseCatalogQueryService courseCatalogQuery;
@@ -102,7 +104,7 @@ class TimetableServiceTest {
 
         assertThatThrownBy(() -> timetableService.createTimetable(request))
                 .isInstanceOf(CustomException.class)
-                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.MAX_TIMETABLE_LIMIT_EXCEEDED);
+                .hasFieldOrPropertyWithValue(ERROR_CODE_FIELD, ErrorCode.MAX_TIMETABLE_LIMIT_EXCEEDED);
     }
 
     @Test
@@ -114,7 +116,6 @@ class TimetableServiceTest {
         given(timetableRepository.findForUpdateByIdAndUserId(1L, testUser.id())).willReturn(Optional.of(timetable));
 
         given(courseCatalogQuery.existsByCourseKey("CK1")).willReturn(true);
-        given(timetableEntryRepository.findByTimetableIdAndCourseKey(1L, "CK1")).willReturn(Optional.empty());
 
 
         timetableService.addCourse(1L, "CK1");
@@ -134,13 +135,28 @@ class TimetableServiceTest {
 
         given(timetableRepository.findForUpdateByIdAndUserId(1L, testUser.id())).willReturn(Optional.of(timetable));
         given(courseCatalogQuery.existsByCourseKey("NEW")).willReturn(true);
-        given(timetableEntryRepository.findByTimetableIdAndCourseKey(1L, "NEW")).willReturn(Optional.empty());
 
 
         timetableService.addCourse(1L, "NEW");
 
 
         assertThat(timetable.getEntries()).hasSize(2);
+    }
+
+    @Test
+    @DisplayName("이미 시간표에 있는 강좌를 다시 추가할 수 없다")
+    void rejectsDuplicateCourse() {
+        mockUser();
+        Timetable timetable = Timetable.builder().userId(1L).name("P1").build();
+        timetable.addEntry(TimetableEntry.builder().courseKey("CK1").build());
+        given(timetableRepository.findForUpdateByIdAndUserId(1L, 1L)).willReturn(Optional.of(timetable));
+        given(courseCatalogQuery.existsByCourseKey("CK1")).willReturn(true);
+        given(timetableEntryRepository.existsByTimetableIdAndCourseKey(1L, "CK1")).willReturn(true);
+
+        assertThatThrownBy(() -> timetableService.addCourse(1L, "CK1"))
+                .isInstanceOf(CustomException.class)
+                .hasFieldOrPropertyWithValue(ERROR_CODE_FIELD, ErrorCode.INVALID_INPUT);
+        assertThat(timetable.getEntries()).hasSize(1);
     }
 
     @Test
@@ -151,7 +167,7 @@ class TimetableServiceTest {
 
         assertThatThrownBy(() -> timetableService.addCourse(1L, "CK1"))
                 .isInstanceOf(CustomException.class)
-                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.FORBIDDEN);
+                .hasFieldOrPropertyWithValue(ERROR_CODE_FIELD, ErrorCode.FORBIDDEN);
     }
 
     @Test
@@ -161,7 +177,7 @@ class TimetableServiceTest {
 
         assertThatThrownBy(() -> timetableService.addCourse(1L, "CK1"))
                 .isInstanceOf(CustomException.class)
-                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.NOT_FOUND);
+                .hasFieldOrPropertyWithValue(ERROR_CODE_FIELD, ErrorCode.NOT_FOUND);
     }
 
     @Test
@@ -260,6 +276,23 @@ class TimetableServiceTest {
     }
 
     @Test
+    @DisplayName("학점이 유효하지 않은 강좌는 합계에서 제외한다")
+    void excludesNonFiniteCredits() {
+        mockUser();
+        Timetable timetable = Timetable.builder().userId(1L).name("P1").build();
+        timetable.addEntry(TimetableEntry.builder().courseKey("CK1").build());
+        timetable.addEntry(TimetableEntry.builder().courseKey("CK2").build());
+        given(timetableRepository.findWithEntriesById(1L)).willReturn(Optional.of(timetable));
+        CourseSummary invalid = summary("CK2", "강의명", "NaN");
+        given(courseCatalogQuery.findByCourseKeyIn(List.of("CK1", "CK2")))
+                .willReturn(List.of(summary("CK1", "강의"), invalid));
+
+        var response = timetableService.getTimetableDetail(1L);
+
+        assertThat(response.getTotalCredits()).isEqualTo("3.0");
+    }
+
+    @Test
     @DisplayName("대표 시간표 snapshot은 강좌와 사용자 일정의 모든 표시 값을 보존한다")
     void primarySnapshotPreservesCoursesAndCustomSchedules() {
 
@@ -308,7 +341,11 @@ class TimetableServiceTest {
     }
 
     private CourseSummary summary(String courseKey, String name) {
+        return summary(courseKey, name, "3");
+    }
+
+    private CourseSummary summary(String courseKey, String name, String credits) {
         return new CourseSummary(courseKey, "SUBJECT", "01", name, "Professor", 30, 0,
-                "2026", "U211600010", "전공필수", "3", "", "", List.of());
+                "2026", "U211600010", "전공필수", credits, "", "", List.of());
     }
 }

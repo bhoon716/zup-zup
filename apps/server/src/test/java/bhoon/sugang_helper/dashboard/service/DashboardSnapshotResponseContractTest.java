@@ -6,6 +6,7 @@ import bhoon.sugang_helper.campus.api.AnnouncementPreview;
 import bhoon.sugang_helper.campus.api.ScheduleSummary;
 import bhoon.sugang_helper.dashboard.dto.response.DashboardNotificationResult;
 import bhoon.sugang_helper.dashboard.dto.response.DashboardPrimaryTimetableResult;
+import bhoon.sugang_helper.dashboard.dto.response.DashboardSection;
 import bhoon.sugang_helper.dashboard.dto.response.DashboardSnapshotResponse;
 import bhoon.sugang_helper.dashboard.dto.response.DashboardUserResult;
 import bhoon.sugang_helper.identity.api.users.UserDashboardProfile;
@@ -24,6 +25,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 class DashboardSnapshotResponseContractTest {
+
+    private static final String ANNOUNCEMENTS_FIELD = "announcements";
 
     private final ObjectMapper objectMapper = new ObjectMapper().findAndRegisterModules();
 
@@ -53,7 +56,7 @@ class DashboardSnapshotResponseContractTest {
         DashboardUserResult user = DashboardUserResult.from(new UserDashboardProfile(
                 7L, "user@example.com", "사용자", "USER", "user@example.com", true, false, true, null, false));
         DashboardSnapshotResponse response = DashboardSnapshotResponse.forSignedInUser(
-                user, List.of(notification), primaryTimetable, List.of(upcomingSchedule), List.of(announcementPreview));
+                user, List.of(notification), primaryTimetable, List.of(upcomingSchedule), List.of(announcementPreview), List.of());
 
 
         JsonNode json = objectMapper.valueToTree(response);
@@ -72,8 +75,23 @@ class DashboardSnapshotResponseContractTest {
         JsonNode schedule = json.path("upcomingSchedules").get(0);
         assertThat(schedule.path("startTime").asText()).isEqualTo("09:00");
         assertThat(schedule.path("dDay").asText()).isEqualTo("D-2");
-        JsonNode announcement = json.path("announcements").get(0);
+        JsonNode announcement = json.path(ANNOUNCEMENTS_FIELD).get(0);
         assertThat(announcement.has("previewContent")).isTrue();
         assertThat(announcement.path("pinned").asBoolean()).isTrue();
+        assertThat(json.has("failedSections")).isFalse();
+    }
+
+    @Test
+    @DisplayName("실패 목록으로 공지 조회 실패와 정상 빈 목록을 구분한다")
+    void serializesFailedSectionsOnlyWhenPresent() {
+        JsonNode empty = objectMapper.valueToTree(DashboardSnapshotResponse.forGuest(
+                List.of(), List.of(), List.of()));
+        JsonNode partial = objectMapper.valueToTree(DashboardSnapshotResponse.forGuest(
+                List.of(), List.of(), List.of(DashboardSection.ANNOUNCEMENTS)));
+
+        assertThat(empty.path(ANNOUNCEMENTS_FIELD).isEmpty()).isTrue();
+        assertThat(empty.has("failedSections")).isFalse();
+        assertThat(partial.path(ANNOUNCEMENTS_FIELD)).isEqualTo(empty.path(ANNOUNCEMENTS_FIELD));
+        assertThat(partial.path("failedSections").get(0).asText()).isEqualTo("ANNOUNCEMENTS");
     }
 }

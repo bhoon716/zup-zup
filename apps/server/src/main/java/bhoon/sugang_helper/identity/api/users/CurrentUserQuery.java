@@ -6,5 +6,7 @@ public interface CurrentUserQuery {
 
     UserIdentity requireCurrentUser();
 
+    UserIdentity requireCurrentUserForUpdate();
+
     Optional<UserIdentity> findCurrentUser();
 }

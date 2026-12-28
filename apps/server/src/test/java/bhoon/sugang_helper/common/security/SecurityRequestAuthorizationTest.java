@@ -4,6 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -51,6 +55,8 @@ import java.util.Optional;
 import org.hamcrest.Matchers;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
@@ -222,6 +228,30 @@ class SecurityRequestAuthorizationTest {
                         .content("{}"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("A002"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/api/v1/notifications/test", "/api/v1/users/notifications/test"})
+    @DisplayName("기존 두 테스트 알림 URL은 로그인과 CSRF를 요구하고 서비스 오류를 반환한다")
+    void legacyNotificationTestRequiresAuthenticationAndCsrf(String path) throws Exception {
+
+        mockMvc.perform(post(path).with(csrf().asHeader()))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("A001"));
+        mockMvc.perform(post(path).session(authenticatedSession("ROLE_USER")))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("A003"));
+        verifyNoInteractions(userNotificationTestService);
+
+        mockMvc.perform(post(path).session(authenticatedSession("ROLE_USER")).with(csrf().asHeader()))
+                .andExpect(status().isOk());
+
+        doThrow(new CustomException(ErrorCode.INVALID_INPUT)).when(userNotificationTestService).sendTestNotification();
+
+        mockMvc.perform(post(path).session(authenticatedSession("ROLE_USER")).with(csrf().asHeader()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(ErrorCode.INVALID_INPUT.getCode()));
+        verify(userNotificationTestService, times(2)).sendTestNotification();
     }
 
     @Test

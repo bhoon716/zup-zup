@@ -24,8 +24,11 @@ public interface SeatNotificationOutboxRepository extends JpaRepository<SeatNoti
     @Query("select o from SeatNotificationOutbox o where o.id = :id")
     Optional<SeatNotificationOutbox> findByIdForUpdate(@Param("id") Long id);
 
+    @Query("select o.id from SeatNotificationOutbox o where o.status = :status order by o.createdAt, o.id")
+    List<Long> findIdsByStatus(@Param("status") SeatNotificationOutboxStatus status, Pageable pageable);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("select o from SeatNotificationOutbox o where o.status = :status order by o.createdAt")
-    List<SeatNotificationOutbox> findByStatusForUpdate(@Param("status") SeatNotificationOutboxStatus status,
-                                                        Pageable pageable);
+    @Query("select o from SeatNotificationOutbox o where o.id in :ids and o.status = :status order by o.id")
+    List<SeatNotificationOutbox> findByIdsAndStatusForUpdate(@Param("ids") List<Long> ids,
+                                                            @Param("status") SeatNotificationOutboxStatus status);
 }

@@ -11,10 +11,8 @@ import io.micrometer.core.instrument.Timer;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.net.ConnectException;
 import java.net.CookieManager;
 import java.net.HttpCookie;
-import java.net.SocketTimeoutException;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.http.HttpClient;
@@ -189,17 +187,17 @@ public class JbnuCourseApiClient implements CourseApiClient {
         }
     }
 
-    private void retryOrThrow(CourseRequest request, int attempt, Exception failure) {
-        boolean retryable = isTransientFailure(failure);
+    private void retryOrThrow(CourseRequest request, int attempt, CrawlerUpstreamException failure) {
+        boolean retryable = failure.retryable();
         boolean exhausted = attempt > maxRetries;
         logRequestFailure(request, attempt, failure, retryable, exhausted);
         if (!retryable || exhausted) {
-            throw connectionFailure(failure);
+            throw failure;
         }
         waitBeforeRetry(request, attempt, failure);
     }
 
-    private void waitBeforeRetry(CourseRequest request, int attempt, Exception failure) {
+    private void waitBeforeRetry(CourseRequest request, int attempt, CrawlerUpstreamException failure) {
         try {
             long waitTime = (long) retryWaitMs * attempt;
             logRetryWait(request, attempt, failure, waitTime);
@@ -217,8 +215,7 @@ public class JbnuCourseApiClient implements CourseApiClient {
         if (throwable instanceof CrawlerUpstreamException upstream) {
             return upstream.retryable();
         }
-        if (throwable instanceof SocketTimeoutException || throwable instanceof ConnectException
-                || throwable instanceof IOException || throwable instanceof TimeoutException
+        if (throwable instanceof IOException || throwable instanceof TimeoutException
                 || throwable instanceof RestClientResponseException) {
             return true;
         }
@@ -240,15 +237,6 @@ public class JbnuCourseApiClient implements CourseApiClient {
         return null;
     }
 
-    private CustomException connectionFailure(Exception cause) {
-        if (cause instanceof CrawlerUpstreamException upstream) {
-            return upstream;
-        }
-        CustomException exception = new CustomException(ErrorCode.CRAWLER_CONNECTION_ERROR);
-        exception.initCause(cause);
-        return exception;
-    }
-
     private void recordUpstreamLatency(long elapsedNanos) {
         if (meterRegistry == null) {
             return;
@@ -259,13 +247,8 @@ public class JbnuCourseApiClient implements CourseApiClient {
         }
     }
 
-    private void logRequestFailure(CourseRequest request, int attempt, Exception failure,
+    private void logRequestFailure(CourseRequest request, int attempt, CrawlerUpstreamException failure,
                                    boolean retryable, boolean exhausted) {
-        CrawlerFailureStage stage = failureStage(failure);
-        String status = UNKNOWN_STATUS;
-        if (failure instanceof CrawlerUpstreamException upstream) {
-            status = statusLabel(upstream.upstreamStatus());
-        }
         String result = requestFailureResult(retryable, exhausted);
         String exceptionType = SensitiveDataRedactor.exceptionType(CrawlerUpstreamException.rootCause(failure));
         Level level = retryable ? Level.WARN : Level.ERROR;
@@ -274,35 +257,27 @@ public class JbnuCourseApiClient implements CourseApiClient {
                 .addKeyValue(SEMESTER_KEY, request.semester())
                 .addKeyValue(CERT_DIVISION_KEY, request.certDivision())
                 .addKeyValue(GRADE_CODE_KEY, request.gradeCode())
-                .addKeyValue(STAGE_KEY, stage)
+                .addKeyValue(STAGE_KEY, failure.stage())
                 .addKeyValue(ATTEMPT_KEY, attempt)
                 .addKeyValue("maximumAttempts", maxRetries + 1)
-                .addKeyValue("upstreamStatus", status)
+                .addKeyValue("upstreamStatus", statusLabel(failure.upstreamStatus()))
                 .addKeyValue("exceptionType", exceptionType)
                 .addKeyValue("retryable", retryable)
                 .addKeyValue(RESULT_KEY, result)
                 .log("[Crawler] 상위 강의 API 요청 실패.");
     }
 
-    private void logRetryWait(CourseRequest request, int attempt, Exception failure, long waitTime) {
-        CrawlerFailureStage stage = failureStage(failure);
+    private void logRetryWait(CourseRequest request, int attempt, CrawlerUpstreamException failure, long waitTime) {
         log.atDebug().addKeyValue(EVENT_KEY, "upstream_retry_wait")
                 .addKeyValue(YEAR_KEY, request.year())
                 .addKeyValue(SEMESTER_KEY, request.semester())
                 .addKeyValue(CERT_DIVISION_KEY, request.certDivision())
                 .addKeyValue(GRADE_CODE_KEY, request.gradeCode())
-                .addKeyValue(STAGE_KEY, stage)
+                .addKeyValue(STAGE_KEY, failure.stage())
                 .addKeyValue(ATTEMPT_KEY, attempt)
                 .addKeyValue("waitMs", waitTime)
                 .addKeyValue(RESULT_KEY, "waiting")
                 .log("[Crawler] 상위 강의 API 재시도 대기.");
-    }
-
-    private CrawlerFailureStage failureStage(Exception failure) {
-        if (failure instanceof CrawlerUpstreamException upstream) {
-            return upstream.stage();
-        }
-        return CrawlerFailureStage.FETCH_PARSE;
     }
 
     private String requestFailureResult(boolean retryable, boolean exhausted) {
@@ -334,7 +309,7 @@ public class JbnuCourseApiClient implements CourseApiClient {
             CourseRequest request = new CourseRequest(year, semester, resolveCertDivision(query.certDivision()),
                     query.gradeCode());
             byte[] bodyBytes = fetchWithRetries(request, onRequestStart);
-            return new BoundedInputStream(new ByteArrayInputStream(bodyBytes), maximumResponseBytes);
+            return new ByteArrayInputStream(bodyBytes);
         }
 
         private byte[] fetchWithRetries(CourseRequest request, Runnable onRequestStart) {
@@ -366,7 +341,6 @@ public class JbnuCourseApiClient implements CourseApiClient {
         }
 
         private synchronized void replaceSharedConnection(JumpConnection retryConnection) {
-
             retiredConnections.add(sharedConnection);
             sharedConnection = retryConnection;
         }

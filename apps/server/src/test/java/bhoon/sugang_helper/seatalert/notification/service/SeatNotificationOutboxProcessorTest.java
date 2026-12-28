@@ -90,7 +90,7 @@ class SeatNotificationOutboxProcessorTest {
         String secret = "device-token-should-not-appear";
         SeatNotificationDelivery delivery = processingDelivery();
         SeatNotificationDeliveryClaim claim = new SeatNotificationDeliveryClaim(1L, "claim-token");
-        when(deliveryStateService.loadForDispatch(claim)).thenReturn(dispatch(delivery));
+        when(deliveryStateService.startAttempt(claim)).thenReturn(dispatch(delivery));
         when(deliveryStateService.settleAttempt(eq(claim), eq(1L), any(), anyString(), eq(3)))
                 .thenReturn(new SeatNotificationDeliveryFailureResult(true, false, 1));
         stubFailure(delivery, new RuntimeException(secret));
@@ -123,7 +123,7 @@ class SeatNotificationOutboxProcessorTest {
 
         SeatNotificationDelivery delivery = processingDelivery();
         SeatNotificationDeliveryClaim claim = new SeatNotificationDeliveryClaim(1L, "claim-token");
-        when(deliveryStateService.loadForDispatch(claim)).thenReturn(dispatch(delivery));
+        when(deliveryStateService.startAttempt(claim)).thenReturn(dispatch(delivery));
         when(deliveryStateService.settleAttempt(eq(claim), eq(1L), any(), anyString(), eq(3)))
                 .thenReturn(new SeatNotificationDeliveryFailureResult(true, true, 3));
         stubFailure(delivery, new RuntimeException("mail unavailable"));
@@ -141,7 +141,7 @@ class SeatNotificationOutboxProcessorTest {
 
         SeatNotificationDelivery delivery = processingDelivery();
         SeatNotificationDeliveryClaim claim = new SeatNotificationDeliveryClaim(1L, "claim-token");
-        when(deliveryStateService.loadForDispatch(claim)).thenReturn(dispatch(delivery));
+        when(deliveryStateService.startAttempt(claim)).thenReturn(dispatch(delivery));
         when(deliveryStateService.settleAttempt(eq(claim), eq(1L), any(), anyString(), eq(1)))
                 .thenReturn(new SeatNotificationDeliveryFailureResult(true, true, 1));
         stubFailure(delivery, new NotificationProviderException(
@@ -159,7 +159,7 @@ class SeatNotificationOutboxProcessorTest {
     @DisplayName("발송 선점은 제한된 크기의 FIFO 페이지를 사용한다")
     void claimReadyDeliveriesUsesBoundedFifoPageSize() {
 
-        Mockito.doReturn(List.of()).when(deliveryRepository).findReadyForUpdate(
+        Mockito.doReturn(List.of()).when(deliveryRepository).findReadyIds(
                 ArgumentMatchers.any(), ArgumentMatchers.any(),
                 ArgumentMatchers.any(),
                 ArgumentMatchers.any(Pageable.class));
@@ -171,7 +171,7 @@ class SeatNotificationOutboxProcessorTest {
 
 
         ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
-        verify(deliveryRepository).findReadyForUpdate(
+        verify(deliveryRepository).findReadyIds(
                 ArgumentMatchers.any(), ArgumentMatchers.any(),
                 ArgumentMatchers.any(), pageable.capture());
         assertThat(pageable.getValue().getPageSize()).isEqualTo(4);

@@ -206,6 +206,65 @@ fi
 "${compose_stage[@]}" --profile migration --profile observability config >/dev/null \
   || fail "스테이징 Compose 설정을 검증하지 못했습니다."
 
+stage="mysql-version-preflight"
+mysql_contract="$("${compose_stage[@]}" config --format json | python3 -c '
+import json, re, sys
+config = json.load(sys.stdin)
+db = config["services"]["db"]
+mounts = [mount for mount in db["volumes"] if mount["target"] == "/var/lib/mysql"]
+if len(mounts) != 1 or mounts[0]["type"] != "volume":
+    raise SystemExit(1)
+values = (db["container_name"], db["image"], config["volumes"][mounts[0]["source"]]["name"])
+if not all(isinstance(value, str) and re.fullmatch(r"\S+", value) for value in values):
+    raise SystemExit(1)
+print(*values)
+')" || fail "MySQL 구성 확인에 실패했습니다. 마이그레이션을 시작하지 않았습니다."
+read -r mysql_name mysql_image mysql_volume <<< "${mysql_contract}"
+docker info --format '{{.ServerVersion}}' >/dev/null \
+  || fail "Docker 상태를 확인하지 못했습니다. 마이그레이션을 시작하지 않았습니다."
+if ! docker image inspect "${mysql_image}" >/dev/null 2>&1; then
+  docker pull "${mysql_image}" >/dev/null \
+    || fail "대상 MySQL 이미지를 준비하지 못했습니다. 마이그레이션을 시작하지 않았습니다."
+fi
+if docker container inspect "${mysql_name}" >/dev/null 2>&1; then
+  mysql_running="$(docker container inspect --format '{{.State.Running}}' "${mysql_name}")" \
+    || fail "MySQL 컨테이너 상태를 확인하지 못했습니다. 마이그레이션을 시작하지 않았습니다."
+  [ "${mysql_running}" = true ] \
+    || fail "MySQL 컨테이너가 실행 중이 아닙니다. 마이그레이션을 시작하지 않았습니다."
+  mounted_volume="$(docker container inspect --format \
+    '{{range .Mounts}}{{if eq .Destination "/var/lib/mysql"}}{{.Name}}{{end}}{{end}}' "${mysql_name}")" \
+    || fail "MySQL 볼륨을 확인하지 못했습니다. 마이그레이션을 시작하지 않았습니다."
+  [ "${mounted_volume}" = "${mysql_volume}" ] \
+    || fail "MySQL 데이터 볼륨 변경은 별도 점검 시간에 진행해야 합니다. 마이그레이션을 시작하지 않았습니다."
+  mysql_current="$(docker exec "${mysql_name}" sh -c \
+    'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql --protocol=socket -uroot --batch --skip-column-names -e "SELECT VERSION()"')" \
+    || fail "실행 중인 MySQL 버전을 확인하지 못했습니다. 마이그레이션을 시작하지 않았습니다."
+  [[ "${mysql_current}" =~ ^([0-9]+\.[0-9]+\.[0-9]+) ]] \
+    || fail "실행 중인 MySQL 버전 형식이 올바르지 않습니다. 마이그레이션을 시작하지 않았습니다."
+  current_version="${BASH_REMATCH[1]}"
+  current_series="${current_version%.*}"
+  mysql_target="$(docker run --rm --pull=never --network none --read-only --entrypoint mysqld \
+    "${mysql_image}" --version)" \
+    || fail "대상 MySQL 이미지 버전을 확인하지 못했습니다. 마이그레이션을 시작하지 않았습니다."
+  [[ "${mysql_target}" =~ [[:space:]]Ver[[:space:]]([0-9]+\.[0-9]+\.[0-9]+) ]] \
+    || fail "대상 MySQL 버전 형식이 올바르지 않습니다. 마이그레이션을 시작하지 않았습니다."
+  target_version="${BASH_REMATCH[1]}"
+  target_series="${target_version%.*}"
+  [ "${current_series}" = "${target_series}" ] \
+    || fail "MySQL ${current_series}에서 ${target_series} 전환은 별도 점검 시간에 진행해야 합니다. 마이그레이션을 시작하지 않았습니다."
+  [ "${target_version##*.}" -ge "${current_version##*.}" ] \
+    || fail "MySQL ${current_version}에서 ${target_version} 다운그레이드는 별도 복구 절차가 필요합니다. 마이그레이션을 시작하지 않았습니다."
+elif docker volume inspect "${mysql_volume}" >/dev/null 2>&1; then
+  fail "기존 MySQL 볼륨의 실행 컨테이너를 찾지 못했습니다. 마이그레이션을 시작하지 않았습니다."
+else
+  existing_mysql="$(docker ps --all --quiet \
+    --filter label=com.docker.compose.project=sugang-helper \
+    --filter label=com.docker.compose.service=db)" \
+    || fail "기존 MySQL 컨테이너를 확인하지 못했습니다. 마이그레이션을 시작하지 않았습니다."
+  [ -z "${existing_mysql}" ] \
+    || fail "MySQL 이름과 볼륨 변경은 별도 점검 시간에 진행해야 합니다. 마이그레이션을 시작하지 않았습니다."
+fi
+
 stage="promote-runtime-files"
 mkdir -p \
   "${RELEASE_ROOT}/apps/server" \
@@ -284,8 +343,10 @@ if [ "${alerting_enabled}" = true ]; then
   "${compose[@]}" --profile observability up -d --force-recreate --no-deps --wait --wait-timeout 180 alertmanager \
     || fail "Alertmanager를 시작하지 못했습니다."
 fi
-"${compose[@]}" --profile observability up -d --wait --wait-timeout 180 db redis \
-  || fail "MySQL 또는 Redis를 시작하지 못했습니다."
+"${compose[@]}" --profile observability up -d --pull never --wait --wait-timeout 180 db \
+  || fail "MySQL을 시작하지 못했습니다."
+"${compose[@]}" --profile observability up -d --wait --wait-timeout 180 redis \
+  || fail "Redis를 시작하지 못했습니다."
 "${compose[@]}" --profile observability up -d --force-recreate --no-deps --wait --wait-timeout 180 loki prometheus docker-log-proxy \
   || fail "Loki, Prometheus 또는 Docker 로그 프록시를 시작하지 못했습니다."
 "${compose[@]}" --profile observability up -d --force-recreate --no-deps --wait --wait-timeout 180 alloy grafana \

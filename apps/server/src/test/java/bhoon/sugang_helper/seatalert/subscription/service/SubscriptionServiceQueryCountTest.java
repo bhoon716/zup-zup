@@ -13,6 +13,8 @@ import bhoon.sugang_helper.identity.user.entity.User;
 import bhoon.sugang_helper.identity.user.enums.Role;
 import bhoon.sugang_helper.identity.user.repository.UserRepository;
 import bhoon.sugang_helper.identity.user.service.UserIdentityQueryService;
+import bhoon.sugang_helper.identity.api.notifications.NotificationRecipients;
+import bhoon.sugang_helper.seatalert.notification.service.SeatNotificationDeliveryStateService;
 import bhoon.sugang_helper.seatalert.subscription.entity.Subscription;
 import bhoon.sugang_helper.seatalert.subscription.repository.SubscriptionEndRepository;
 import bhoon.sugang_helper.seatalert.subscription.repository.SubscriptionRepository;
@@ -75,7 +77,9 @@ class SubscriptionServiceQueryCountTest {
                 new CourseCatalogQueryService(courseRepository),
                 new UserIdentityQueryService(userRepository),
                 mock(CourseCrawlerTargetService.class),
-                subscriptionEndRepository);
+                subscriptionEndRepository,
+                mock(NotificationRecipients.class),
+                mock(SeatNotificationDeliveryStateService.class));
         ReflectionTestUtils.setField(service, "maxLimit", 3);
 
 

@@ -48,7 +48,7 @@ jobs:
           fi
 
       - name: 코드 체크아웃
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           ref: ${{ inputs.image_tag || github.sha }}
 
@@ -68,7 +68,7 @@ jobs:
 
       - name: GHCR 로그인
         if: github.event_name == 'push'
-        uses: docker/login-action@v3
+        uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}

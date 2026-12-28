@@ -11,5 +11,6 @@ public interface NotificationTraffic {
         LAST_24_HOURS, LAST_7_DAYS
     }
 
-    record Bucket(String label, OffsetDateTime bucketStart, long seatOpened, long feedbackReply, long announcement) {}
+    record Bucket(String label, OffsetDateTime bucketStart, long seatOpened, long feedbackReply, long announcement,
+                  long seatCancelled) {}
 }

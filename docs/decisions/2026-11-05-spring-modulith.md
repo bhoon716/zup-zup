@@ -63,3 +63,30 @@
 첨부에 없던 academic의 Wishlist 직접 서브쿼리를 확인했다. 계획 소유권을 유지하면서 Querydsl 필터·정렬·페이지 처리를 바꾸지 않기 위해 academic.api.search의 좁은 CourseWishlistQuery를 planning이 구현한다. 일반 ID/DTO 조회와 달리 기술 표현식을 반환하는 명시적 예외다. 엔티티·Q 타입·임의 SQL은 공개하지 않는다. 대량 메모리 정렬, 테이블 복제/캐시, 문자열 SQL로 경계 우회, 찜 소유권 재변경을 피하기 위한 선택이다. 이 기술 결합과 실제 조회 검증 필요성을 수용한다.
 
 구조·공개 타입 누출·단위 회귀 및 실제 앱의 격리 HTTP E2E로 검증한다. 저장소의 단위/최종 E2E 지침을 유지하고 @ApplicationModuleTest 및 기존 로컬 DB 통합 실행은 추가하지 않는다. 검증 범위와 실제 MySQL·외부 연동의 한계는 [현재 모듈 안내](../backend-modules.md)에 구분한다. 커밋은 사용자 허락 전 수행하지 않으며 PR은 만들지 않는다.
+
+## 변경 결정: 전체 앱 HTTP 회귀 테스트 중복 정리
+
+- 결정일: 2026-12-28
+- 상태: Accepted — PR #113 리뷰에 따른 독립적인 회귀 검증 유지 요청
+
+전체 앱 HTTP 테스트 20개를 삭제한 #115 이후 독립 검증의 공백이 확인되었다. 기존 격리 H2·Redis와 CI의 `modulithIntegrationTest` 실행 경로를 재사용한다.
+
+- 실제 탈퇴 API 성공과 모듈별 데이터 정리를 하나의 시나리오로 통합한다. 호출자 롤백, 리스너 실패, 커밋 후 세션 정리 실패는 각각의 독립 경계로 유지한다.
+- 관리자 재전송과 감사 기록의 커밋·롤백, 알림함 소유권·조회·읽음·게시 이벤트, 인증된 사용자의 찜 검색 및 전체 앱 이벤트 연결 검증을 유지한다.
+- 강의 수집과 Outbox의 호출자 롤백·청크 저장 실패는 `CourseCrawlCompletionTransactionTest`에서 검증한다. 인기순 양방향 정렬과 페이지 경계는 `CourseSearchReadRepositoryTest`로 통합하고 HTTP의 고정 페이지 크기는 `CourseControllerValidationTest`에서 확인한다.
+- 두 테스트 알림 URL의 인증·CSRF·서비스 오류 전파는 `SecurityRequestAuthorizationTest`에 통합하고 기존 컨트롤러 URL 매핑 단독 검증을 그 테스트로 대체한다.
+
+전체 앱 테스트의 개수는 독립적인 검증 경계를 기준으로 정한다. 동일 동작을 검증할 수 있는 기존 테스트가 있는 경우 해당 계층에 통합한다. 실제 앱, DB, Redis의 결합에서만 확인할 수 있는 회귀 시나리오는 유지한다.
+
+검증 결과: 전체 앱 HTTP 테스트는 20개에서 15개로 정리했다. 대상 HTTP E2E 15개와 관련 기존 테스트 62개가 실패·건너뛰기 없이 통과했다. `pmdModulithIntegrationTest`와 `pmdTest`도 통과했다.
+
+## 변경 결정: 표준 테스트 소스 디렉터리와 JUnit 태그 사용
+
+- 결정일: 2026-12-28
+- 상태: Accepted — 테스트 폴더 표준화 요청
+
+전체 앱 HTTP 회귀 테스트를 일반 Gradle 테스트 소스 디렉터리인 `src/test/java`에 둔다. 기존 `sessionTest`와 같은 방식으로 JUnit의 `modulith-e2e` 태그를 사용해 기본 `test` 실행에서 제외하며 독립 `modulithIntegrationTest` 태스크와 CI 실행 경로를 유지한다. 이 선택으로 이전의 별도 소스 집합 결정을 대체한다.
+
+테스트용 Fixture는 Spring Boot의 명시적 테스트 구성과 가져오기만으로 활성화한다. 전용 테스트 속성 파일은 기본 테스트나 운영 설정과 독립적으로 로드하고 격리 H2·Redis 및 외부 호출 방지 설정을 유지한다. 전체 앱 테스트의 정적 검사는 기존 `pmdTest` 등 표준 소스 집합 검사로 통합한다.
+
+검증 결과: 기본 `test` 726개, `modulithIntegrationTest` 15개, `sessionTest` 7개 및 `pmdTest`가 통과했다. 기본 테스트 보고서에 전체 앱 HTTP 테스트가 포함되지 않고 전용 태스크 보고서에 15개 모두 포함되는 것을 확인했다.

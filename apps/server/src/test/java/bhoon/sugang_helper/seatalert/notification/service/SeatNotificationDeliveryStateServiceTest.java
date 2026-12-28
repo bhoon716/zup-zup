@@ -68,6 +68,7 @@ class SeatNotificationDeliveryStateServiceTest {
                 .build());
         LocalDateTime now = LocalDateTime.of(2026, 7, 13, 14, 0);
         String firstClaimToken = delivery.claim(now.minusMinutes(1));
+        delivery.startAttempt();
         delivery = deliveryRepository.saveAndFlush(delivery);
         String secondClaimToken = delivery.claim(now.plusMinutes(1));
         delivery = deliveryRepository.saveAndFlush(delivery);
@@ -147,6 +148,7 @@ class SeatNotificationDeliveryStateServiceTest {
                 .channel(NotificationChannel.EMAIL)
                 .build();
         delivery.claim(LocalDateTime.now().plusMinutes(1));
+        delivery.startAttempt();
         return delivery;
     }
 }

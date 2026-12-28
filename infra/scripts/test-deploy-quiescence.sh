@@ -21,7 +21,43 @@ args = sys.argv[1:]
 scenario = os.environ['SCENARIO']
 event = 'other'
 code, output = 0, ''
-if args[:2] == ['network', 'inspect']:
+if args and args[0] == 'info':
+    event = 'docker-info'
+    if scenario == 'mysql-info-fails': code = 1
+elif args[:2] == ['container', 'inspect']:
+    event = 'mysql-inspect'
+    if '--format' not in args:
+        if scenario in ('mysql-fresh', 'mysql-volume-orphan', 'mysql-redefined'): code = 1
+    elif 'State.Running' in args[3]:
+        output = 'false' if scenario == 'mysql-stopped' else 'true'
+    elif 'Mounts' in args[3]:
+        output = 'other-volume' if scenario == 'mysql-volume-mismatch' else 'sugang-helper-db-data'
+elif args[:2] == ['volume', 'inspect']:
+    event = 'mysql-volume'
+    if scenario != 'mysql-volume-orphan': code = 1
+elif args[:2] == ['image', 'inspect']:
+    event = 'mysql-image'
+    if scenario in ('mysql-image-missing', 'mysql-image-pull-fails'): code = 1
+elif args and args[0] == 'pull':
+    event = 'mysql-pull'
+    if scenario == 'mysql-image-pull-fails': code = 1
+elif args and args[0] == 'ps':
+    event = 'mysql-existing'
+    if scenario == 'mysql-redefined': output = 'a' * 64
+elif args and args[0] == 'exec':
+    event = 'mysql-version'
+    if scenario == 'mysql-version-fails': code = 1
+    elif scenario == 'mysql-version-invalid': output = 'unknown'
+    elif scenario == 'mysql-major-mismatch': output = '8.0.46'
+    elif scenario == 'mysql-patch-downgrade': output = '8.4.14'
+    elif scenario == 'mysql-patch-upgrade': output = '8.4.12'
+    else: output = '8.4.13'
+elif args and args[0] == 'run':
+    event = 'mysql-target'
+    if scenario == 'mysql-target-fails': code = 1
+    elif scenario == 'mysql-target-invalid': output = 'unknown'
+    else: output = '/usr/sbin/mysqld  Ver 8.4.13 for Linux'
+elif args[:2] == ['network', 'inspect']:
     output = 'sugang-helper-npm'
 elif args and args[0] == 'inspect' and '--type' in args:
     event = 'inspect-app'
@@ -31,7 +67,13 @@ elif args and args[0] == 'inspect' and '--type' in args:
     elif scenario == 'second-running' and args[-1].endswith('2'): output = 'true'
     else: output = 'false'
 elif args and args[0] == 'compose':
-    if 'stop' in args:
+    if 'config' in args and '--format' in args:
+        event = 'mysql-config'
+        output = json.dumps({'services': {'db': {
+            'container_name': 'sugang-helper-mysql', 'image': 'mysql:8.4',
+            'volumes': [{'type': 'volume', 'source': 'db_data', 'target': '/var/lib/mysql'}]
+        }}, 'volumes': {'db_data': {'name': 'sugang-helper-db-data'}}})
+    elif 'stop' in args:
         event = 'stop'
         if scenario == 'stop-fails': code = 73
     elif 'ps' in args:
@@ -67,6 +109,21 @@ scenarios = {
     'startup-fails': (False, 1, 1),
     'alerting-enabled': (True, 1, 1),
     'alerting-invalid': (False, 0, 0),
+    'mysql-fresh': (True, 1, 1),
+    'mysql-image-missing': (True, 1, 1),
+    'mysql-image-pull-fails': (False, 0, 0),
+    'mysql-info-fails': (False, 0, 0),
+    'mysql-stopped': (False, 0, 0),
+    'mysql-volume-orphan': (False, 0, 0),
+    'mysql-redefined': (False, 0, 0),
+    'mysql-volume-mismatch': (False, 0, 0),
+    'mysql-version-fails': (False, 0, 0),
+    'mysql-version-invalid': (False, 0, 0),
+    'mysql-major-mismatch': (False, 0, 0),
+    'mysql-patch-downgrade': (False, 0, 0),
+    'mysql-patch-upgrade': (True, 1, 1),
+    'mysql-target-fails': (False, 0, 0),
+    'mysql-target-invalid': (False, 0, 0),
 }
 
 for scenario, (success, migrations, starts) in scenarios.items():
@@ -136,6 +193,12 @@ DISCORD_REDIRECT_URI=https://www.zup-zup.com/api/v1/users/discord/callback
             assert 'ALERTING_ENABLED는 true 또는 false여야 합니다.' in result.stderr, result.stderr
         elif not migrations:
             assert '마이그레이션을 시작하지 않았습니다.' in result.stderr, (scenario, result.stderr)
+        if scenario.startswith('mysql-') and not success:
+            assert not any('up' in call['args'] for call in calls), (scenario, calls)
+            assert 'mysql-version-preflight' in result.stderr, (scenario, result.stderr)
+        if success:
+            db_starts = [call['args'] for call in calls if 'up' in call['args'] and 'db' in call['args']]
+            assert len(db_starts) == 1 and '--pull' in db_starts[0] and 'never' in db_starts[0], (scenario, db_starts)
         if scenario == 'alerting-enabled':
             compose_calls = [call['args'] for call in calls if call['args'][:1] == ['compose']]
             assert compose_calls and all(any(arg.endswith('/docker-compose.alerting.yml') for arg in args)

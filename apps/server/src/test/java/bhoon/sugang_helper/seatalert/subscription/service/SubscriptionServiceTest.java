@@ -14,8 +14,10 @@ import bhoon.sugang_helper.academic.api.catalog.TrackedSemesterQuery;
 import bhoon.sugang_helper.academic.course.service.CourseCatalogQueryService;
 import bhoon.sugang_helper.common.api.error.CustomException;
 import bhoon.sugang_helper.common.api.error.ErrorCode;
+import bhoon.sugang_helper.identity.api.notifications.NotificationRecipients;
 import bhoon.sugang_helper.identity.api.users.UserIdentity;
 import bhoon.sugang_helper.identity.user.service.UserIdentityQueryService;
+import bhoon.sugang_helper.seatalert.notification.service.SeatNotificationDeliveryStateService;
 import bhoon.sugang_helper.seatalert.subscription.dto.request.SubscriptionRequest;
 import bhoon.sugang_helper.seatalert.subscription.dto.response.SubscriptionResponse;
 import bhoon.sugang_helper.seatalert.subscription.entity.Subscription;
@@ -51,6 +53,12 @@ class SubscriptionServiceTest {
     @Mock
     private TrackedSemesterQuery crawlerTargetQuery;
 
+    @Mock
+    private NotificationRecipients notificationRecipients;
+
+    @Mock
+    private SeatNotificationDeliveryStateService deliveryStateService;
+
     @InjectMocks
     private SubscriptionService subscriptionService;
 
@@ -70,7 +78,7 @@ class SubscriptionServiceTest {
 
         SubscriptionRequest request = new SubscriptionRequest(COURSE_KEY);
 
-        given(userIdentityQuery.requireCurrentUser()).willReturn(user);
+        given(userIdentityQuery.requireCurrentUserForUpdate()).willReturn(user);
         given(courseCatalogQuery.findWithoutSchedulesByCourseKey(request.getCourseKey())).willReturn(Optional.of(course));
         given(subscriptionRepository.findByUserIdAndCourseKey(user.id(), course.courseKey()))
                 .willReturn(Optional.empty());
@@ -100,7 +108,7 @@ class SubscriptionServiceTest {
 
         SubscriptionRequest request = new SubscriptionRequest(COURSE_KEY);
 
-        given(userIdentityQuery.requireCurrentUser()).willReturn(user);
+        given(userIdentityQuery.requireCurrentUserForUpdate()).willReturn(user);
         given(courseCatalogQuery.findWithoutSchedulesByCourseKey(request.getCourseKey())).willReturn(Optional.of(course));
         given(subscriptionRepository.findByUserIdAndCourseKey(user.id(), course.courseKey()))
                 .willReturn(Optional.of(Subscription.builder().build()));
@@ -117,7 +125,7 @@ class SubscriptionServiceTest {
 
         SubscriptionRequest request = new SubscriptionRequest(COURSE_KEY);
 
-        given(userIdentityQuery.requireCurrentUser()).willReturn(user);
+        given(userIdentityQuery.requireCurrentUserForUpdate()).willReturn(user);
         given(courseCatalogQuery.findWithoutSchedulesByCourseKey(request.getCourseKey())).willReturn(Optional.of(course));
         given(subscriptionRepository.findByUserIdAndCourseKey(user.id(), course.courseKey()))
                 .willReturn(Optional.empty());

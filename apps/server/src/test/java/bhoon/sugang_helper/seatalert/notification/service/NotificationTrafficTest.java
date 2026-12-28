@@ -45,6 +45,17 @@ class NotificationTrafficTest {
         delivery("feedback-skipped", feedback, "SKIPPED", "2026-10-12T15:01");
         delivery("feedback-failed", feedback, "FAILED", "2026-10-12T15:01");
         delivery("announcement-web", announcement, SENT, SEOUL_MIDNIGHT_UTC);
+        jdbc.update("""
+                insert into seat_notification_outbox (course_key, course_name, previous_seats, current_seats, status, version)
+                values ('course', 'Course', 0, 1, 'COMPLETED', 0)
+                """);
+        jdbc.update("""
+                insert into seat_notification_deliveries
+                  (outbox_id, user_id, channel, idempotency_key, status, attempts, next_attempt_at, attempt_started,
+                   superseded_attempt_tokens, cancelled_at, version)
+                select id, 1, 'EMAIL', 'cancelled', 'CANCELLED', 0, ?, false, '[]', ?, 0
+                  from seat_notification_outbox where course_key = 'course'
+                """, LocalDateTime.parse(SEOUL_MIDNIGHT_UTC), LocalDateTime.parse(SEOUL_MIDNIGHT_UTC));
         var traffic = new NotificationTrafficService(repository, UTC_CLOCK);
 
 
@@ -55,13 +66,13 @@ class NotificationTrafficTest {
         assertThat(hourly).hasSize(24);
         assertThat(hourly.getFirst()).isEqualTo(bucket("01:00", "2026-10-12T01:00+09:00", 0, 0, 0));
         assertThat(hourly.get(22)).isEqualTo(bucket("23:00", "2026-10-12T23:00+09:00", 1, 2, 0));
-        assertThat(hourly.getLast()).isEqualTo(bucket("00:00", "2026-10-13T00:00+09:00", 1, 0, 1));
+        assertThat(hourly.getLast()).isEqualTo(new Bucket("00:00", OffsetDateTime.parse("2026-10-13T00:00+09:00"), 1, 0, 1, 1));
         assertThat(hourly.subList(0, 22)).allMatch(point ->
                 point.seatOpened() == 0 && point.feedbackReply() == 0 && point.announcement() == 0);
         assertThat(daily).hasSize(7);
         assertThat(daily.getFirst()).isEqualTo(bucket("10/7", "2026-10-07T00:00+09:00", 1, 0, 0));
         assertThat(daily.get(5)).isEqualTo(bucket("10/12", "2026-10-12T00:00+09:00", 2, 2, 0));
-        assertThat(daily.getLast()).isEqualTo(bucket("10/13", "2026-10-13T00:00+09:00", 1, 0, 1));
+        assertThat(daily.getLast()).isEqualTo(new Bucket("10/13", OffsetDateTime.parse("2026-10-13T00:00+09:00"), 1, 0, 1, 1));
     }
 
     private void seat(String at) {
@@ -87,6 +98,6 @@ class NotificationTrafficTest {
     }
 
     private static Bucket bucket(String label, String start, long seat, long feedback, long announcement) {
-        return new Bucket(label, OffsetDateTime.parse(start), seat, feedback, announcement);
+        return new Bucket(label, OffsetDateTime.parse(start), seat, feedback, announcement, 0);
     }
 }

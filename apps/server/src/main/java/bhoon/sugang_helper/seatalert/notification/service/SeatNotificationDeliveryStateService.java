@@ -18,12 +18,18 @@ import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
+import org.hibernate.Hibernate;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -52,26 +58,50 @@ public class SeatNotificationDeliveryStateService {
     @Transactional
     public List<SeatNotificationDeliveryClaim> claimReadyDeliveries(int limit) {
         LocalDateTime now = LocalDateTime.now();
-        List<SeatNotificationDelivery> deliveries = deliveryRepository.findReadyForUpdate(
+        List<Long> readyIds = deliveryRepository.findReadyIds(
                 SeatNotificationDeliveryStatus.PENDING,
                 SeatNotificationDeliveryStatus.PROCESSING,
                 now,
                 PageRequest.of(0, Math.max(1, limit)));
-        return deliveries.stream()
-                .map(delivery -> claimDelivery(delivery, now))
-                .toList();
-    }
-
-    @Transactional(readOnly = true)
-    public SeatNotificationDeliveryDispatch loadForDispatch(SeatNotificationDeliveryClaim claim) {
-        return deliveryRepository.findClaimedForDispatch(
-                        claim.deliveryId(), SeatNotificationDeliveryStatus.PROCESSING, claim.claimToken())
-                .filter(delivery -> delivery.getLockedUntil().isAfter(LocalDateTime.now()))
-                .map(SeatNotificationDeliveryDispatch::from)
-                .orElse(null);
+        Map<Long, SeatNotificationDeliveryClaim> claimsById = new HashMap<>();
+        for (Long id : readyIds.stream().sorted().toList()) {
+            deliveryRepository.findByIdForUpdate(id)
+                    .filter(delivery -> delivery.isReady(now))
+                    .ifPresent(delivery -> claimsById.put(id, claimDelivery(delivery, LocalDateTime.now())));
+        }
+        return readyIds.stream().map(claimsById::get).filter(Objects::nonNull).toList();
     }
 
     @Transactional
+    public SeatNotificationDeliveryDispatch startAttempt(SeatNotificationDeliveryClaim claim) {
+        return deliveryRepository.findByIdForUpdate(claim.deliveryId())
+                .filter(delivery -> delivery.canStartAttempt(claim.claimToken(), LocalDateTime.now()))
+                .map(delivery -> {
+                    delivery.startAttempt();
+                    Hibernate.initialize(delivery.getOutbox());
+                    return SeatNotificationDeliveryDispatch.from(delivery);
+                })
+                .orElse(null);
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void cancelDeliveries(Long userId, List<String> courseKeys) {
+        LocalDateTime now = LocalDateTime.now();
+        deliveryRepository.findCancellableIds(userId, courseKeys, SeatNotificationDeliveryStatus.ACTIVE_STATUSES)
+                .stream()
+                .flatMap(id -> deliveryRepository.findByIdForUpdate(id).stream())
+                .filter(delivery -> SeatNotificationDeliveryStatus.ACTIVE_STATUSES.contains(delivery.getStatus()))
+                .map(delivery -> {
+                    delivery.cancel(now);
+                    return delivery.getOutbox().getId();
+                })
+                .distinct()
+                .sorted()
+                .toList()
+                .forEach(this::updateOutboxTerminalStatus);
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public SeatNotificationDeliveryFailureResult settleAttempt(SeatNotificationDeliveryClaim claim, Long userId,
                                                                 SeatDeliveryAttempt attempt, String failureCode,
                                                                 int maximumAttempts) {
@@ -83,20 +113,25 @@ public class SeatNotificationDeliveryStateService {
         }
         SeatNotificationDelivery delivery = claimedDelivery.get();
         boolean deadLettered = false;
-        if (attempt.channelFailure() == null) {
+        boolean cancelled = delivery.getStatus() == SeatNotificationDeliveryStatus.CANCELLED;
+        if (cancelled) {
+            delivery.settleCancelledAttempt(claim.claimToken(), failureCode);
+        } else if (attempt.channelFailure() == null) {
             delivery.markSent();
-            if (attempt.sent()) {
-                saveHistory(delivery, attempt);
-            }
         } else {
             LocalDateTime now = LocalDateTime.now();
             deadLettered = delivery.markFailure(failureCode, maximumAttempts, now,
                     now.plusSeconds(NotificationDeliveryRetry.backoffSeconds(delivery.getAttempts() + 1)));
         }
-        updateOutboxTerminalStatus(delivery.getOutbox());
+        if (attempt.sent()) {
+            saveHistory(delivery, attempt);
+        }
+        if (!cancelled) {
+            updateOutboxTerminalStatus(delivery.getOutbox().getId());
+        }
         boolean terminalFailure = deadLettered;
         active.ifPresent(user -> recordNotices(delivery, attempt, user, terminalFailure));
-        return new SeatNotificationDeliveryFailureResult(true, terminalFailure, delivery.getAttempts());
+        return new SeatNotificationDeliveryFailureResult(true, terminalFailure, delivery.getAttempts(), cancelled);
     }
 
     private void saveHistory(SeatNotificationDelivery delivery, SeatDeliveryAttempt attempt) {
@@ -132,13 +167,13 @@ public class SeatNotificationDeliveryStateService {
 
     private Optional<SeatNotificationDelivery> findClaimedForSettlement(SeatNotificationDeliveryClaim claim) {
         return deliveryRepository.findByIdForUpdate(claim.deliveryId())
-                .filter(delivery -> delivery.isClaimedBy(claim.claimToken()));
+                .filter(delivery -> delivery.acceptAttemptResult(claim.claimToken()));
     }
 
-    private void updateOutboxTerminalStatus(SeatNotificationOutbox outbox) {
-        SeatNotificationOutbox lockedOutbox = outboxRepository.findByIdForUpdate(outbox.getId())
-                .orElseThrow(() -> new IllegalStateException("알림 발송 대기 항목을 찾을 수 없습니다. ID: " + outbox.getId()));
-        List<SeatNotificationDeliveryStatus> statuses = deliveryRepository.findStatusesByOutboxId(outbox.getId());
+    private void updateOutboxTerminalStatus(Long outboxId) {
+        SeatNotificationOutbox lockedOutbox = outboxRepository.findByIdForUpdate(outboxId)
+                .orElseThrow(() -> new IllegalStateException("알림 발송 대기 항목을 찾을 수 없습니다. ID: " + outboxId));
+        List<SeatNotificationDeliveryStatus> statuses = deliveryRepository.findStatusesByOutboxId(outboxId);
         if (SeatNotificationDeliveryStatus.ACTIVE_STATUSES.stream().anyMatch(statuses::contains)) {
             return;
         }

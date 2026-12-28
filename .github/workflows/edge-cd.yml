@@ -12,15 +12,17 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: bash infra/edge/test.sh
+      - run: docker compose -f infra/edge/compose.yml build npm
+      - run: bash infra/edge/test-image.sh
   deploy:
     needs: verify
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Configure SSH
         env:
           SSH_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
@@ -43,5 +45,5 @@ jobs:
           test "$USER" = ubuntu
           target="/home/ubuntu/jbnu-sugang-helper/.edge-releases/$GITHUB_SHA"
           ssh -o StrictHostKeyChecking=yes "$USER@$HOST" "mkdir -p '$target'"
-          scp -o StrictHostKeyChecking=yes infra/edge/compose.yml infra/edge/deploy.sh "$USER@$HOST:$target/"
+          scp -o StrictHostKeyChecking=yes infra/edge/compose.yml infra/edge/deploy.sh infra/edge/Dockerfile infra/edge/test-image.sh "$USER@$HOST:$target/"
           ssh -o StrictHostKeyChecking=yes "$USER@$HOST" "bash '$target/deploy.sh'"

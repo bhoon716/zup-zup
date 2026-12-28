@@ -33,6 +33,16 @@ public class UserIdentityQueryService implements CurrentUserQuery, UserAccountQu
     }
 
     @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public UserIdentity requireCurrentUserForUpdate() {
+        UserIdentity user = requireCurrentUser();
+        if (userRepository.findActiveByIdForUpdate(user.id()).isEmpty()) {
+            throw new CustomException(ErrorCode.USER_UNAUTHORIZED);
+        }
+        return user;
+    }
+
+    @Override
     @Transactional(readOnly = true, propagation = Propagation.SUPPORTS)
     public Optional<UserIdentity> findCurrentUser() {
         return Optional.ofNullable(SecurityUtil.getCurrentUserEmailOrNull()).flatMap(this::findByEmail);

@@ -15,7 +15,7 @@ bootJar {
 }
 
 group = 'bhoon'
-version = '1.0.0'
+version = '2.3.2'
 description = 'Demo project for Spring Boot'
 
 ext['logback.version'] = '1.5.38'
@@ -81,7 +81,7 @@ dependencies {
             }
             because 'CVE-2025-48924: uncontrolled recursion fixed upstream in 3.18.0'
         }
-        implementation('io.grpc:grpc-netty-shaded:1.75.0') {
+        implementation('io.grpc:grpc-netty-shaded:1.86.0') {
             because 'CVE-2025-55163: MadeYouReset HTTP/2 DDoS'
         }
     }
@@ -113,7 +113,7 @@ dependencies {
 
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 
-    implementation 'io.github.openfeign.querydsl:querydsl-jpa:6.0'
+    implementation 'io.github.openfeign.querydsl:querydsl-jpa:7.8.2'
     annotationProcessor 'io.github.openfeign.querydsl:querydsl-apt:6.0:jpa'
     annotationProcessor "jakarta.annotation:jakarta.annotation-api"
     annotationProcessor "jakarta.persistence:jakarta.persistence-api"
@@ -131,7 +131,7 @@ dependencies {
 tasks.named('test') {
     useJUnitPlatform {
         excludeTags 'manual', 'performance', 'migration'
-        excludeTags 'session', 'modulith-docs'
+        excludeTags 'session', 'modulith-docs', 'modulith-e2e'
     }
 }
 
@@ -186,25 +186,12 @@ tasks.register('modulithDocs', Test) {
     reports.junitXml.outputLocation = layout.buildDirectory.dir('test-results/modulithDocs')
 }
 
-sourceSets {
-    modulithIntegrationTest {
-        compileClasspath += sourceSets.main.output
-        runtimeClasspath += sourceSets.main.output
-    }
-}
-
-configurations {
-    modulithIntegrationTestImplementation.extendsFrom testImplementation
-    modulithIntegrationTestRuntimeOnly.extendsFrom testRuntimeOnly
-    modulithIntegrationTestCompileOnly.extendsFrom compileOnly
-    modulithIntegrationTestAnnotationProcessor.extendsFrom annotationProcessor
-}
-
 tasks.register('modulithIntegrationTest', Test) {
     group = 'verification'
     description = 'Runs full-application HTTP integration tests with isolated H2 and Redis.'
-    testClassesDirs = sourceSets.modulithIntegrationTest.output.classesDirs
-    classpath = sourceSets.modulithIntegrationTest.runtimeClasspath
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    shouldRunAfter tasks.named('test')
     useJUnitPlatform {
         includeTags 'modulith-e2e'
     }
