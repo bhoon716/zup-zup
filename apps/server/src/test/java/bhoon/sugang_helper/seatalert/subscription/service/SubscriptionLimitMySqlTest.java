@@ -16,7 +16,9 @@ import bhoon.sugang_helper.identity.user.enums.Role;
 import bhoon.sugang_helper.identity.user.repository.UserRepository;
 import bhoon.sugang_helper.identity.user.service.EmailVerificationService;
 import bhoon.sugang_helper.identity.user.service.UserIdentityQueryService;
+import bhoon.sugang_helper.identity.user.service.UserNotificationQueryService;
 import bhoon.sugang_helper.identity.user.service.UserService;
+import bhoon.sugang_helper.seatalert.notification.service.SeatNotificationDeliveryStateService;
 import bhoon.sugang_helper.seatalert.subscription.dto.request.SubscriptionRequest;
 import bhoon.sugang_helper.seatalert.subscription.entity.Subscription;
 import bhoon.sugang_helper.seatalert.subscription.repository.SubscriptionRepository;
@@ -28,6 +30,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -60,7 +63,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 })
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({SubscriptionService.class, UserIdentityQueryService.class, UserService.class,
-    SubscriptionAccountLifecycleService.class})
+    UserNotificationQueryService.class, SubscriptionAccountLifecycleService.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @WithMockUser(username = SubscriptionLimitMySqlTest.OWNER_EMAIL)
 class SubscriptionLimitMySqlTest {
@@ -99,6 +102,7 @@ class SubscriptionLimitMySqlTest {
     @MockitoBean private CourseCatalog courseCatalog;
     @MockitoBean private TrackedSemesterQuery trackedSemesterQuery;
     @MockitoBean private EmailVerificationService emailVerificationService;
+    @MockitoBean private SeatNotificationDeliveryStateService deliveryStateService;
     @MockitoBean private SessionInvalidator sessionInvalidator;
 
     private Long userId;
@@ -126,6 +130,7 @@ class SubscriptionLimitMySqlTest {
 
     @ParameterizedTest
     @ValueSource(ints = {1, 2})
+    @DisplayName("여러 강좌를 동시에 구독해도 남은 구독 한도를 넘지 않는다")
     void concurrentDifferentCoursesRespectRemainingSlots(int existingCount) throws Exception {
         seedSubscriptions(existingCount);
 
@@ -137,6 +142,7 @@ class SubscriptionLimitMySqlTest {
     }
 
     @Test
+    @DisplayName("한도에 도달해도 중복 구독 오류가 우선한다")
     void duplicateKeepsPrecedenceOverLimit() throws Exception {
         seedSubscriptions(2);
 
@@ -146,6 +152,7 @@ class SubscriptionLimitMySqlTest {
     }
 
     @Test
+    @DisplayName("먼저 실행한 요청이 롤백되면 대기하던 요청이 마지막 구독 자리를 사용한다")
     void waiterFillsLastSlotAfterFirstRequestRollsBack() throws Exception {
         seedSubscriptions(2);
 
@@ -158,6 +165,7 @@ class SubscriptionLimitMySqlTest {
 
     @Test
     @WithMockUser(username = OTHER_EMAIL)
+    @DisplayName("다른 사용자는 기존 사용자 잠금과 무관하게 구독할 수 있다")
     void anotherUserCanSubscribeWhileOwnerIsLocked() throws Exception {
         Long otherUserId = createUser(OTHER_EMAIL).getId();
         pauseFirstRequest(TARGET);
@@ -178,6 +186,7 @@ class SubscriptionLimitMySqlTest {
     }
 
     @Test
+    @DisplayName("사용자 잠금을 기다리는 동안 확정된 구독도 탈퇴 시 취소된다")
     void withdrawalCancelsSubscriptionCommittedWhileWaitingForTheUserLock() throws Exception {
         pauseFirstRequest(TARGET);
 

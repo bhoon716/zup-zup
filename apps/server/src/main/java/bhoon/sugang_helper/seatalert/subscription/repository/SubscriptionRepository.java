@@ -10,8 +10,6 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface SubscriptionRepository extends JpaRepository<Subscription, Long> {
-    List<Subscription> findByCourseKeyAndIsActiveTrue(String courseKey);
-
     Optional<Subscription> findByUserIdAndCourseKey(Long userId, String courseKey);
 
     long countByUserIdAndIsActiveTrue(Long userId);

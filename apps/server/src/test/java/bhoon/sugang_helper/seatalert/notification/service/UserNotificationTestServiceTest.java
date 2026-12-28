@@ -48,7 +48,7 @@ class UserNotificationTestServiceTest {
 
             service.sendTestNotification();
 
-            verify(notifications).sendUserTestNotification(1L);
+            verify(notifications).sendUserTestNotification(recipient(false, true));
         }
     }
 
