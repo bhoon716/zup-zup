@@ -2,7 +2,6 @@ package bhoon.sugang_helper.academic.review.service;
 
 import bhoon.sugang_helper.academic.course.dto.result.CourseReference;
 import bhoon.sugang_helper.academic.course.service.CourseReviewCatalogService;
-import bhoon.sugang_helper.academic.review.dto.criteria.ReviewScopeKey;
 import bhoon.sugang_helper.academic.review.dto.request.ReviewCreateRequest;
 import bhoon.sugang_helper.academic.review.dto.request.ReviewUpdateRequest;
 import bhoon.sugang_helper.academic.review.dto.response.ReviewResponse;
@@ -41,8 +40,7 @@ public class CourseReviewService {
     public ReviewResponse createReview(String courseKey, ReviewCreateRequest request) {
         UserIdentity user = currentUserQuery.requireCurrentUser();
 
-        CourseReference course = getCourseForUpdate(courseKey);
-        ReviewScopeKey scope = ReviewScopeKey.from(course.subjectCode(), course.professor());
+        CourseReference course = requireCourseForUpdate(courseKey);
         List<String> courseKeys = courseReviewCatalog.findReviewCourseKeys(course);
 
         if (reviewRepository.countByCourseKeysAndUserId(courseKeys, user.id()) > 0) {
@@ -50,13 +48,13 @@ public class CourseReviewService {
         }
 
         CourseReview review = CourseReview.builder()
-                .courseKey(courseKey)
+                .courseKey(course.courseKey())
                 .userId(user.id())
                 .rating(request.rating())
                 .build();
 
         CourseReview saved = reviewRepository.saveAndFlush(review);
-        logCourseReviewCreated(saved.getId(), courseKey, scope.subjectCode(), user.id());
+        logCourseReviewCreated(saved.getId(), course.courseKey(), course.subjectCode(), user.id());
 
         updateCourseReviewStats(courseKeys);
 
@@ -66,7 +64,7 @@ public class CourseReviewService {
     @Transactional(readOnly = true)
     public Page<ReviewResponse> getReviews(String courseKey, Pageable pageable) {
         Long currentUserId = currentUserQuery.findCurrentUser().map(UserIdentity::id).orElse(null);
-        CourseReference course = getCourse(courseKey);
+        CourseReference course = requireCourse(courseKey);
         Pageable boundedPageable = PageableGuard.requireBounded(pageable);
         List<String> courseKeys = courseReviewCatalog.findReviewCourseKeys(course);
         return reviewRepository.findByCourseKeysWithMyReviewFirst(courseKeys, currentUserId, boundedPageable)
@@ -82,7 +80,7 @@ public class CourseReviewService {
 
         validateReviewOwner(review, user);
 
-        CourseReference course = getCourseForUpdate(review.getCourseKey());
+        CourseReference course = requireCourseForUpdate(review.getCourseKey());
         review.update(request.rating());
         reviewRepository.saveAndFlush(review);
         logCourseReviewUpdated(reviewId, user.id());
@@ -103,14 +101,13 @@ public class CourseReviewService {
         courseReviewCatalog.updateReviewStats(courseKeys, (float) stats.average(), (int) stats.count());
     }
 
-    private CourseReference getCourse(String courseKey) {
+    private CourseReference requireCourse(String courseKey) {
         return courseReviewCatalog.findByCourseKey(courseKey)
                 .orElseThrow(() -> new CustomException(ErrorCode.NOT_FOUND, INVALID_COURSE_MESSAGE));
     }
 
-    private CourseReference getCourseForUpdate(String courseKey) {
+    private CourseReference requireCourseForUpdate(String courseKey) {
         return courseReviewCatalog.findByCourseKeyForUpdate(courseKey)
-                .or(() -> courseReviewCatalog.findByCourseKey(courseKey))
                 .orElseThrow(() -> new CustomException(ErrorCode.NOT_FOUND, INVALID_COURSE_MESSAGE));
     }
 
