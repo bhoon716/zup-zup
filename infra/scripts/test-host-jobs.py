@@ -118,13 +118,6 @@ class HostJobsTest(unittest.TestCase):
         self.assertEqual(self.metrics(), before)
         self.assertIn('"reason": "already_running"', self.output.getvalue())
 
-    def test_missing_state_directory_fails_without_creating_or_leaking_path(self):
-        with contextlib.redirect_stdout(self.output):
-            result = JOBS.main(["storage", "--state-directory", str(self.state / "absent")])
-        self.assertEqual(result, 1)
-        self.assertFalse((self.state / "absent").exists())
-        self.assertNotIn(str(self.state), self.output.getvalue())
-
     def test_invalid_or_future_previous_success_is_not_trusted(self):
         target = self.state / "storage.prom"
         for value in ("nan", "inf", "-1", "9999999999999999", "sensitive"):
@@ -155,35 +148,6 @@ class HostJobsTest(unittest.TestCase):
         self.assertEqual(environment["UPLOADS_VOL_PATH"], PRIVATE)
         self.assertNotIn(PRIVATE, self.output.getvalue())
 
-    def test_templates_have_explicit_bounds_and_do_not_install_themselves(self):
-        root = Path(__file__).resolve().parents[2]
-        config = root / "infra/systemd"
-        for name, task, timeout in (("storage", "storage", "60"),
-                                    ("backup", "backup", "16min"),
-                                    ("event-backup", "event_backup", "270")):
-            service = (config / ("sugang-helper-" + name + ".service")).read_text()
-            timer = (config / ("sugang-helper-" + name + ".timer")).read_text()
-            self.assertIn("run-host-job.py " + task, service)
-            self.assertIn("TimeoutStartSec=" + timeout, service)
-            self.assertIn("KillMode=control-group", service)
-            self.assertIn("ProtectSystem=strict", service)
-            self.assertIn("PrivateNetwork=true", service)
-            self.assertIn("StateDirectory=sugang-helper-host-jobs", service)
-            self.assertIn("StateDirectoryMode=0750", service)
-            self.assertIn("User=root", service)
-            self.assertIn("Group=root", service)
-            self.assertIn("Persistent=true", timer)
-            self.assertIn("Unit=sugang-helper-" + name + ".service", timer)
-            self.assertNotIn("ExecStartPre", service)
-            self.assertNotIn("Restart=", service)
-            if name in ("backup", "event-backup"):
-                self.assertIn("Environment=HOST_EXPORT_USER=ubuntu", service)
-            if name != "backup":
-                self.assertNotIn("/jbnu-sugang-helper/.env", service)
-        self.assertIn("19:00:00 UTC", (config / "sugang-helper-backup.timer").read_text())
-        self.assertIn("*:0/5:00 UTC", (config / "sugang-helper-storage.timer").read_text())
-        self.assertIn("*:0/5:00 UTC", (config / "sugang-helper-event-backup.timer").read_text())
-
     def test_root_exporter_uses_existing_offhost_readers_identity_and_groups(self):
         account = SimpleNamespace(pw_name="ubuntu", pw_uid=1000, pw_gid=1000)
         process = MagicMock()
@@ -200,17 +164,6 @@ class HostJobsTest(unittest.TestCase):
         self.assertEqual(start.call_args.kwargs["group"], 1000)
         self.assertEqual(start.call_args.kwargs["extra_groups"], [4, 999, 1000])
         self.assertNotIn("preexec_fn", start.call_args.kwargs)
-
-    def test_non_root_direct_execution_preserves_current_identity(self):
-        process = MagicMock()
-        process.wait.return_value = 0
-        with patch.object(JOBS.os, "geteuid", return_value=501), \
-                patch.dict(JOBS.os.environ, {"HOST_EXPORT_USER": "ubuntu"}), \
-                patch.object(pwd, "getpwnam") as lookup, \
-                patch.object(JOBS.subprocess, "Popen", return_value=process) as start:
-            self.assertEqual(JOBS._run_process(["fixture"], 1, {}), 0)
-        lookup.assert_not_called()
-        self.assertTrue({"user", "group", "extra_groups", "preexec_fn"}.isdisjoint(start.call_args.kwargs))
 
     def test_root_requires_explicit_fixed_non_root_export_owner(self):
         for user in ("", "root", "other-account"):

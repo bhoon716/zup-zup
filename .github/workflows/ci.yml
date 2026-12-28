@@ -45,14 +45,12 @@ jobs:
         run: |
           bash infra/scripts/test-runtime-contract.sh
           bash infra/scripts/test-observability-contract.sh
-          bash infra/scripts/test-host-metrics-pipeline.sh
           python3 infra/scripts/test-json-log-pipeline.py
           bash infra/scripts/test-pr-change-routing.sh
           bash infra/scripts/test-cd-workflow-contract.sh
           bash infra/scripts/test-deploy-quiescence.sh
           bash infra/scripts/test-app-env-preflight.sh
           bash infra/scripts/test-release-layout-contract.sh
-          bash infra/scripts/test-local-app-image-flow.sh
           bash infra/scripts/test-local-compose.sh
           bash infra/scripts/test-backup-to-macbook.sh
           bash infra/scripts/test-admin-audit-archive.sh

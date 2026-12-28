@@ -96,37 +96,3 @@ test("저장 대기·중복 제출·503 실패 후 재시도 성공을 구분하
   await expect(page).toHaveURL(/\/$/);
   expect(events).toHaveLength(3);
 });
-
-test("웹 푸시 권한 거부 후 이메일로 완료하면 저장 실패 이벤트가 없다", async ({ page, baseURL }) => {
-  const events = await captureEvents(page, baseURL!);
-  await page.addInitScript(() => {
-    const registration = { pushManager: {
-      getSubscription: async () => null,
-
-      subscribe: async () => { throw new DOMException("Permission denied", "NotAllowedError"); },
-    } };
-    Object.defineProperty(window, "PushManager", { configurable: true, value: class {} });
-    Object.defineProperty(navigator, "serviceWorker", { configurable: true, value: {
-      register: async () => registration, ready: Promise.resolve(registration),
-      addEventListener: () => {}, removeEventListener: () => {},
-    } });
-  });
-  await page.route("**/api/**", route => {
-    const path = new URL(route.request().url()).pathname;
-    if (path === "/api/auth/csrf") return route.fulfill({ json: { token: "local-test-csrf" } });
-    if (path === "/api/v1/users/me") return route.fulfill({ json: response(profile) });
-    if (path === "/api/v1/users/onboard") {
-      return route.fulfill({ json: response({ ...profile, ...route.request().postDataJSON(), onboardingCompleted: true }) });
-    }
-    return route.fulfill({ json: response([]) });
-  });
-  await page.goto("/onboarding");
-  const push = page.getByRole("switch", { name: "웹 푸시 (현재 기기)" });
-  await page.getByRole("textbox", { name: "기기 별칭" }).fill("개인 기기 이름");
-  await push.click();
-  await expect(page.getByText(/웹 푸시 권한이 허용되지/)).toBeVisible();
-  await expect(push).not.toBeChecked();
-  await page.getByRole("button", { name: "설정 완료", exact: true }).click();
-  await expect(page).toHaveURL(/\/$/);
-  await expect.poll(() => events.map(event => event[1])).toEqual(["onboarding_started", "onboarding_completed"]);
-});

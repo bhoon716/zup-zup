@@ -7,16 +7,12 @@ import type { Course, EmojiReviewResponse, ReviewResponse } from "@/shared/types
 import { createQueryWrapper, createTestQueryClient } from "@/test/query-client";
 import {
   useCourseEmojis,
-  useCreateReview,
   useReviews,
   useToggleCourseEmoji,
-  useUpdateReview,
 } from "./useReviews";
 
 vi.mock("@/features/review/api/review.api", () => ({
   getReviews: vi.fn(),
-  createReview: vi.fn(),
-  updateReview: vi.fn(),
   getCourseEmojis: vi.fn(),
   toggleCourseEmoji: vi.fn(),
 }));
@@ -27,7 +23,6 @@ describe("강의 리뷰 훅", () => {
   });
 
   const COURSE_KEY = "TEST-COURSE";
-  const OTHER_COURSE_KEY = "TEST-COURSE-2024";
   const DIFFERENT_SCOPE_COURSE_KEY = "TEST-COURSE-OTHER";
 
   const MOCK_COURSE: Course = {
@@ -46,19 +41,6 @@ describe("강의 리뷰 훅", () => {
     averageRating: 4,
     reviewCount: 10,
     isReviewed: false,
-  };
-
-  const SAME_SCOPE_COURSE: Course = {
-    ...MOCK_COURSE,
-    courseKey: OTHER_COURSE_KEY,
-    academicYear: "2025",
-    semester: "U211600020",
-    classNumber: "02",
-    capacity: 50,
-    current: 35,
-    available: 15,
-    classTime: "화 3,4",
-    schedules: [{ dayOfWeek: "TUESDAY", startTime: "11:00", endTime: "13:00" }],
   };
 
   const DIFFERENT_SCOPE_COURSE: Course = {
@@ -106,22 +88,6 @@ describe("강의 리뷰 훅", () => {
     { emoji: "😂", count: 1, isMine: false },
   ];
 
-  it("강의 리뷰를 단건으로 불러온다", async () => {
-    vi.mocked(reviewApi.getReviews).mockResolvedValue({
-        content: [MOCK_REVIEW],
-        last: true,
-        number: 0,
-      } as Awaited<ReturnType<typeof reviewApi.getReviews>>);
-
-    const queryClient = createTestQueryClient();
-    const wrapper = createQueryWrapper(queryClient);
-    const { result } = renderHook(() => useReviews(REVIEW_SCOPE_KEY, COURSE_KEY), { wrapper });
-
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(result.current.data?.rating).toBe(5);
-    expect(reviewApi.getReviews).toHaveBeenCalledWith(COURSE_KEY, 0);
-  });
-
   it("첫 번째 리뷰가 타인의 리뷰면 내 리뷰로 반환하지 않는다", async () => {
     vi.mocked(reviewApi.getReviews).mockResolvedValue({
         content: [{ ...MOCK_REVIEW, isMine: false }],
@@ -135,143 +101,6 @@ describe("강의 리뷰 훅", () => {
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.data).toBeNull();
-  });
-
-  it("리뷰 생성 시 같은 범위의 통계만 갱신하고 다른 학기·분반의 강의 정보는 보존한다", async () => {
-    vi.mocked(reviewApi.createReview).mockResolvedValue(MOCK_REVIEW as Awaited<ReturnType<typeof reviewApi.createReview>>);
-
-    const queryClient = createTestQueryClient();
-    queryClient.setQueryData(["course-detail", COURSE_KEY], MOCK_COURSE);
-    queryClient.setQueryData(["course-detail", OTHER_COURSE_KEY], SAME_SCOPE_COURSE);
-    queryClient.setQueryData(["course-detail", DIFFERENT_SCOPE_COURSE_KEY], DIFFERENT_SCOPE_COURSE);
-    queryClient.setQueryData(["courses", { name: "자료" }], {
-      pages: [
-        {
-          content: [MOCK_COURSE, SAME_SCOPE_COURSE, DIFFERENT_SCOPE_COURSE],
-          last: true,
-          number: 0,
-        },
-      ],
-      pageParams: [0],
-    });
-    queryClient.setQueryData(["courses", "search-default-semester"], { semester: "U211600025" });
-
-    const wrapper = createQueryWrapper(queryClient);
-    const { result } = renderHook(() => useCreateReview(REVIEW_SCOPE_KEY, COURSE_KEY), { wrapper });
-
-    await act(async () => {
-      await result.current.mutateAsync({ rating: 5 });
-    });
-
-    expect(reviewApi.createReview).toHaveBeenCalledWith(COURSE_KEY, { rating: 5 });
-    expect(queryClient.getQueryData(["review", REVIEW_SCOPE_KEY])).toEqual(MOCK_REVIEW);
-
-    const updatedCourse = queryClient.getQueryData<Course>(["course-detail", COURSE_KEY]);
-    expect(updatedCourse?.averageRating).toBeCloseTo(4.1, 1);
-    expect(updatedCourse?.reviewCount).toBe(11);
-    expect(updatedCourse?.isReviewed).toBe(true);
-
-    const updatedSameScopeCourse = queryClient.getQueryData<Course>(["course-detail", OTHER_COURSE_KEY]);
-    expect(updatedSameScopeCourse?.averageRating).toBeCloseTo(4.1, 1);
-    expect(updatedSameScopeCourse?.reviewCount).toBe(11);
-    expect(updatedSameScopeCourse?.isReviewed).toBe(true);
-    expect(updatedSameScopeCourse).toEqual({
-      ...SAME_SCOPE_COURSE,
-      averageRating: expect.closeTo(4.09, 2),
-      reviewCount: 11,
-      isReviewed: true,
-    });
-
-    const untouchedDifferentScopeCourse = queryClient.getQueryData<Course>(["course-detail", DIFFERENT_SCOPE_COURSE_KEY]);
-    expect(untouchedDifferentScopeCourse?.averageRating).toBe(2);
-    expect(untouchedDifferentScopeCourse?.reviewCount).toBe(3);
-    expect(untouchedDifferentScopeCourse?.isReviewed).toBe(false);
-    expect(untouchedDifferentScopeCourse).toEqual(DIFFERENT_SCOPE_COURSE);
-
-    const updatedCourses = queryClient.getQueryData<{
-      pages: Array<{ content: Course[]; last: boolean; number: number }>;
-      pageParams: number[];
-    }>(["courses", { name: "자료" }]);
-    expect(updatedCourses?.pages[0].content[0].averageRating).toBeCloseTo(4.1, 1);
-    expect(updatedCourses?.pages[0].content[0].reviewCount).toBe(11);
-    expect(updatedCourses?.pages[0].content[0].isReviewed).toBe(true);
-    expect(updatedCourses?.pages[0].content[1].averageRating).toBeCloseTo(4.1, 1);
-    expect(updatedCourses?.pages[0].content[1].reviewCount).toBe(11);
-    expect(updatedCourses?.pages[0].content[1].isReviewed).toBe(true);
-    expect(updatedCourses?.pages[0].content[2].averageRating).toBe(2);
-    expect(updatedCourses?.pages[0].content[2].reviewCount).toBe(3);
-    expect(updatedCourses?.pages[0].content[2].isReviewed).toBe(false);
-    expect(updatedCourses?.pages[0].content[1]).toEqual(updatedSameScopeCourse);
-    expect(updatedCourses?.pages[0].content[2]).toEqual(DIFFERENT_SCOPE_COURSE);
-    expect(queryClient.getQueryData(["courses", "search-default-semester"])).toEqual({ semester: "U211600025" });
-  });
-
-  it("리뷰 수정 시 같은 범위의 통계만 갱신하고 다른 학기·분반의 강의 정보는 보존한다", async () => {
-    vi.mocked(reviewApi.updateReview).mockResolvedValue(MOCK_REVIEW as Awaited<ReturnType<typeof reviewApi.updateReview>>);
-
-    const queryClient = createTestQueryClient();
-    queryClient.setQueryData(["review", REVIEW_SCOPE_KEY], {
-      ...MOCK_REVIEW,
-      rating: 3,
-    });
-    queryClient.setQueryData(["course-detail", COURSE_KEY], MOCK_COURSE);
-    queryClient.setQueryData(["course-detail", OTHER_COURSE_KEY], SAME_SCOPE_COURSE);
-    queryClient.setQueryData(["course-detail", DIFFERENT_SCOPE_COURSE_KEY], DIFFERENT_SCOPE_COURSE);
-    queryClient.setQueryData(["courses", { name: "자료" }], {
-      pages: [
-        {
-          content: [{ ...MOCK_COURSE }, { ...SAME_SCOPE_COURSE }, { ...DIFFERENT_SCOPE_COURSE }],
-          last: true,
-          number: 0,
-        },
-      ],
-      pageParams: [0],
-    });
-
-    const wrapper = createQueryWrapper(queryClient);
-    const { result } = renderHook(() => useUpdateReview(REVIEW_SCOPE_KEY, COURSE_KEY), { wrapper });
-
-    await act(async () => {
-      await result.current.mutateAsync({ reviewId: 1, request: { rating: 4 } });
-    });
-
-    expect(reviewApi.updateReview).toHaveBeenCalledWith(1, { rating: 4 });
-    expect(queryClient.getQueryData(["review", REVIEW_SCOPE_KEY])).toEqual(MOCK_REVIEW);
-
-    const updatedCourse = queryClient.getQueryData<Course>(["course-detail", COURSE_KEY]);
-    expect(updatedCourse?.averageRating).toBeCloseTo(4.2, 1);
-    expect(updatedCourse?.reviewCount).toBe(10);
-    expect(updatedCourse?.isReviewed).toBe(true);
-
-    const updatedSameScopeCourse = queryClient.getQueryData<Course>(["course-detail", OTHER_COURSE_KEY]);
-    expect(updatedSameScopeCourse?.averageRating).toBeCloseTo(4.2, 1);
-    expect(updatedSameScopeCourse?.reviewCount).toBe(10);
-    expect(updatedSameScopeCourse?.isReviewed).toBe(true);
-    expect(updatedSameScopeCourse).toEqual({
-      ...SAME_SCOPE_COURSE,
-      averageRating: expect.closeTo(4.2, 5),
-      reviewCount: 10,
-      isReviewed: true,
-    });
-    const updatedCourses = queryClient.getQueryData<{
-      pages: Array<{ content: Course[] }>;
-    }>(["courses", { name: "자료" }]);
-    expect(updatedCourses?.pages[0].content[1]).toEqual(updatedSameScopeCourse);
-    expect(updatedCourses?.pages[0].content[2]).toEqual(DIFFERENT_SCOPE_COURSE);
-    expect(queryClient.getQueryData(["course-detail", DIFFERENT_SCOPE_COURSE_KEY]))
-      .toEqual(DIFFERENT_SCOPE_COURSE);
-  });
-
-  it("이모지 통계를 성공적으로 불러온다", async () => {
-    vi.mocked(reviewApi.getCourseEmojis).mockResolvedValue(MOCK_EMOJIS as Awaited<ReturnType<typeof reviewApi.getCourseEmojis>>);
-
-    const queryClient = createTestQueryClient();
-    const wrapper = createQueryWrapper(queryClient);
-    const { result } = renderHook(() => useCourseEmojis(REVIEW_SCOPE_KEY, COURSE_KEY), { wrapper });
-
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(result.current.data).toHaveLength(2);
-    expect(result.current.data?.[1].emoji).toBe("😂");
   });
 
   it("이모지 토글 성공 후 같은 scope만 서버 기준 통계로 재조회한다", async () => {

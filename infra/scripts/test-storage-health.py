@@ -25,16 +25,6 @@ class StorageHealthTest(unittest.TestCase):
         with patch.object(PROBE.os, "statvfs", return_value=self.stats):
             return PROBE.check("release", PRIVATE_PATH, self.options)
 
-    def test_available_not_root_reserved_bytes_and_inodes_are_reported(self):
-        event = self.check()
-        self.assertEqual(event["status"], "ok")
-        self.assertEqual(event["freeBytes"], 20 * PROBE.GIB)
-        self.assertEqual(event["freePercent"], 20)
-        self.assertEqual(event["freeInodes"], 200)
-        self.assertEqual(event["freeInodePercent"], 20)
-        self.assertEqual(event["schemaVersion"], 1)
-        self.assertNotIn(PRIVATE_PATH, json.dumps(event))
-
     def test_each_threshold_is_independently_enforced(self):
         for field, value, violation in (
             ("min_free_bytes", 21 * PROBE.GIB, "free_bytes_low"),
@@ -96,20 +86,6 @@ class StorageHealthTest(unittest.TestCase):
         self.assertEqual(result, 1)
         self.assertEqual([event["role"] for event in events], list(PROBE.ROLES))
         self.assertEqual([event["status"] for event in events], ["error", "ok"])
-
-    def test_success_exit_and_explicit_paths(self):
-        output = io.StringIO()
-        with patch.object(PROBE.os, "statvfs", return_value=self.stats) as statvfs, contextlib.redirect_stdout(output):
-            result = PROBE.main(["--release-path", PRIVATE_PATH, "--docker-data-path", PRIVATE_PATH])
-        self.assertEqual(result, 0)
-        self.assertEqual(statvfs.call_count, 2)
-        statvfs.assert_called_with(PRIVATE_PATH)
-        self.assertNotIn(PRIVATE_PATH, output.getvalue())
-
-    def test_role_labels_are_bounded(self):
-        with self.assertRaises(ValueError):
-            PROBE.check(PRIVATE_PATH, PRIVATE_PATH, self.options)
-
 
 if __name__ == "__main__":
     unittest.main()

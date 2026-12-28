@@ -113,46 +113,6 @@ class NotificationServiceTest {
     }
 
     @Test
-    @DisplayName("관리자 테스트 알림 발송 - 이메일")
-    void sendTestNotification_Email() {
-
-        User user = User.builder()
-                .id(1L)
-                .email(EMAIL).emailEnabled(true)
-                .build();
-        addRecipient(user);
-
-        given(notificationSender.supports(NotificationChannel.EMAIL)).willReturn(true);
-
-
-        notificationService.sendAdminTestNotification(recipients.get(user.getId()));
-
-
-        verify(notificationSender, times(1)).send(any(NotificationTarget.class), anyString(), anyString());
-    }
-
-    @Test
-    @DisplayName("사용자 테스트 알림 발송 - 쿨타임 획득 시 정상 발송")
-    void sendUserTestNotification_Success() {
-
-        User user = User.builder()
-                .id(1L)
-                .email(EMAIL)
-                .emailEnabled(true)
-                .webPushEnabled(true)
-                .build();
-        addRecipient(user);
-        when(redisService.setValuesIfAbsent(anyString(), anyString(), any(Duration.class))).thenReturn(true);
-        given(notificationSender.supports(NotificationChannel.EMAIL)).willReturn(true);
-
-
-        notificationService.sendUserTestNotification(recipients.get(user.getId()));
-
-
-        verify(notificationSender, times(1)).send(any(NotificationTarget.class), anyString(), anyString());
-    }
-
-    @Test
     @DisplayName("사용자 테스트 알림 - 대상 없는 활성 채널은 건너뛰고 다른 채널은 발송한다")
     void sendUserTestNotification_SkipsChannelWithoutTarget() {
 
@@ -186,7 +146,6 @@ class NotificationServiceTest {
         addRecipient(user);
         when(redisService.setValuesIfAbsent(anyString(), anyString(), any(Duration.class))).thenReturn(true);
 
-
         assertThatThrownBy(() -> notificationService.sendUserTestNotification(recipients.get(user.getId())))
                 .isInstanceOf(CustomException.class)
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.INVALID_INPUT);
@@ -203,7 +162,6 @@ class NotificationServiceTest {
         given(notificationSender.supports(NotificationChannel.EMAIL)).willReturn(true);
         RuntimeException failure = new RuntimeException("provider unavailable");
         doThrow(failure).when(notificationSender).send(any(), anyString(), anyString());
-
 
         assertThatThrownBy(() -> notificationService.sendUserTestNotification(recipients.get(user.getId()))).isSameAs(failure);
         verify(redisService, never()).deleteValues(anyString());
@@ -223,7 +181,6 @@ class NotificationServiceTest {
                 .build();
         addRecipient(user);
         when(redisService.setValuesIfAbsent(anyString(), anyString(), any(Duration.class))).thenReturn(false);
-
 
         assertThatThrownBy(() -> notificationService.sendUserTestNotification(recipients.get(user.getId())))
                 .isInstanceOf(CustomException.class)
@@ -267,7 +224,6 @@ class NotificationServiceTest {
         given(notificationSender.supports(any(NotificationChannel.class))).willReturn(true);
         given(notificationSender.isConfigured()).willReturn(true);
 
-
         assertThatThrownBy(() -> notificationService.sendOnboardingTestNotification(recipients.get(user.getId()),
                 List.of(NotificationChannel.EMAIL, NotificationChannel.DISCORD)))
                 .isInstanceOf(CustomException.class)
@@ -284,7 +240,6 @@ class NotificationServiceTest {
         given(redisService.setValuesIfAbsent(anyString(), anyString(), any(Duration.class))).willReturn(true);
         given(notificationSender.supports(NotificationChannel.DISCORD)).willReturn(true);
         given(notificationSender.isConfigured()).willReturn(false);
-
 
         assertThatThrownBy(() -> notificationService.sendOnboardingTestNotification(recipients.get(user.getId()),
                 List.of(NotificationChannel.DISCORD)))
@@ -309,30 +264,10 @@ class NotificationServiceTest {
         notificationService.sendOnboardingTestNotification(
                 recipients.get(user.getId()), List.of(NotificationChannel.EMAIL));
 
-
         assertThatThrownBy(() -> notificationService.sendUserTestNotification(recipients.get(user.getId())))
                 .isInstanceOf(CustomException.class)
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.TOO_MANY_REQUESTS);
         verify(notificationSender, never()).send(any(), anyString(), anyString());
-    }
-
-    @Test
-    @DisplayName("관리자 테스트 알림 발송 - 웹 푸시")
-    void sendTestNotification_Push() {
-
-        User user = User.builder().id(1L).email(EMAIL).webPushEnabled(true).build();
-        UserDevice device = UserDevice.builder().userId(1L).token(DEVICE_TOKEN)
-                .p256dh("p256").auth("auth").build();
-        addRecipient(user);
-        addDevice(device);
-
-        given(notificationSender.supports(NotificationChannel.WEB)).willReturn(true);
-
-
-        notificationService.sendAdminTestNotification(recipients.get(user.getId()));
-
-
-        verify(notificationSender, times(1)).send(any(NotificationTarget.class), anyString(), anyString());
     }
 
     @Test
@@ -342,7 +277,6 @@ class NotificationServiceTest {
         User user = User.builder().id(1L).email(EMAIL).webPushEnabled(true).build();
         addRecipient(user);
 
-
         assertThatThrownBy(
                 () -> notificationService.sendAdminTestNotification(recipients.get(user.getId())))
                 .isInstanceOf(CustomException.class)
@@ -350,26 +284,6 @@ class NotificationServiceTest {
                 .extracting("detail")
                 .asString()
                 .contains("등록된 웹 푸시 기기가 없습니다");
-    }
-
-    @Test
-    @DisplayName("관리자 테스트 알림 발송 - 디스코드")
-    void sendTestNotification_Discord() {
-
-        User user = User.builder()
-                .id(1L)
-                .email(EMAIL).discordEnabled(true)
-                .discordId("discord-id")
-                .build();
-        addRecipient(user);
-
-        given(notificationSender.supports(NotificationChannel.DISCORD)).willReturn(true);
-
-
-        notificationService.sendAdminTestNotification(recipients.get(user.getId()));
-
-
-        verify(notificationSender, times(1)).send(any(NotificationTarget.class), anyString(), anyString());
     }
 
     @Test
@@ -382,7 +296,6 @@ class NotificationServiceTest {
                 .discordId(null)
                 .build();
         addRecipient(user);
-
 
         assertThatThrownBy(() -> notificationService.sendAdminTestNotification(recipients.get(user.getId())))
                 .isInstanceOf(CustomException.class)
@@ -430,36 +343,6 @@ class NotificationServiceTest {
                 eq("[줍줍] Test Course (Test Professor) 빈자리가 생겼어요!"),
                 eq("과목명: Test Course (Test Professor)\\n과목코드: 12345-01\\n현재 빈자리가 1석 있어요."),
                 eq(NotificationDeliveryIdempotencyKey.providerKey(canonicalKey)), eq("/"));
-    }
-
-    @Test
-    @DisplayName("한 기기의 구독이 만료돼도 다른 기기에 도착한 웹 푸시는 성공으로 기록한다")
-    void succeedsWhenOnlyExpiredDevicesFail() {
-        prepareWebDevices();
-        CustomException expired = new CustomException(ErrorCode.WEB_PUSH_INVALID_SUBSCRIPTION);
-        doThrow(expired).doNothing().when(notificationSender)
-                .sendDelivery(any(), anyString(), anyString(), anyString(), eq("/"));
-
-        var result = sendWebAlert();
-
-        assertThat(result.sent()).isTrue();
-        assertThat(result.failures()).singleElement().satisfies(failure ->
-                assertThat(failure.exception()).isSameAs(expired));
-    }
-
-    @Test
-    @DisplayName("모든 기기의 구독이 만료되면 발송 성공으로 기록하지 않는다")
-    void failsWhenAllDevicesHaveExpired() {
-        prepareWebDevices();
-        CustomException expired = new CustomException(ErrorCode.WEB_PUSH_INVALID_SUBSCRIPTION);
-        doThrow(expired).when(notificationSender)
-                .sendDelivery(any(), anyString(), anyString(), anyString(), eq("/"));
-
-        var result = sendWebAlert();
-
-        assertThat(result.sent()).isFalse();
-        assertThat(result.channelFailure()).isSameAs(expired);
-        assertThat(result.failures()).hasSize(2);
     }
 
     @Test

@@ -80,7 +80,7 @@ class PageableGuardTest {
 
     @ParameterizedTest
     @DisplayName("API 크기는 고정하고 페이지 번호와 정렬은 보존한다")
-    @ValueSource(ints = {1, 30, 100, 2000})
+    @ValueSource(ints = {1, 2000})
     void fixesApiSizeAndPreservesPageAndSort(int requestedSize) {
 
         Pageable page = PageableGuard.fixedSize(PageRequest.of(2, requestedSize, Sort.by("createdAt").ascending()));

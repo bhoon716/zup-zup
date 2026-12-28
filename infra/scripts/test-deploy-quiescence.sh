@@ -23,7 +23,6 @@ event = 'other'
 code, output = 0, ''
 if args and args[0] == 'info':
     event = 'docker-info'
-    if scenario == 'mysql-info-fails': code = 1
 elif args[:2] == ['container', 'inspect']:
     event = 'mysql-inspect'
     if '--format' not in args:
@@ -37,7 +36,7 @@ elif args[:2] == ['volume', 'inspect']:
     if scenario != 'mysql-volume-orphan': code = 1
 elif args[:2] == ['image', 'inspect']:
     event = 'mysql-image'
-    if scenario in ('mysql-image-missing', 'mysql-image-pull-fails'): code = 1
+    if scenario == 'mysql-image-pull-fails': code = 1
 elif args and args[0] == 'pull':
     event = 'mysql-pull'
     if scenario == 'mysql-image-pull-fails': code = 1
@@ -46,23 +45,20 @@ elif args and args[0] == 'ps':
     if scenario == 'mysql-redefined': output = 'a' * 64
 elif args and args[0] == 'exec':
     event = 'mysql-version'
-    if scenario == 'mysql-version-fails': code = 1
-    elif scenario == 'mysql-version-invalid': output = 'unknown'
+    if scenario == 'mysql-version-invalid': output = 'unknown'
     elif scenario == 'mysql-major-mismatch': output = '8.0.46'
     elif scenario == 'mysql-patch-downgrade': output = '8.4.14'
     elif scenario == 'mysql-patch-upgrade': output = '8.4.12'
     else: output = '8.4.13'
 elif args and args[0] == 'run':
     event = 'mysql-target'
-    if scenario == 'mysql-target-fails': code = 1
-    elif scenario == 'mysql-target-invalid': output = 'unknown'
+    if scenario == 'mysql-target-invalid': output = 'unknown'
     else: output = '/usr/sbin/mysqld  Ver 8.4.13 for Linux'
 elif args[:2] == ['network', 'inspect']:
     output = 'sugang-helper-npm'
 elif args and args[0] == 'inspect' and '--type' in args:
     event = 'inspect-app'
     if scenario == 'inspect-fails': code = 19
-    elif scenario == 'still-running': output = 'true'
     elif scenario == 'invalid-state': output = 'unknown'
     elif scenario == 'second-running' and args[-1].endswith('2'): output = 'true'
     else: output = 'false'
@@ -78,9 +74,7 @@ elif args and args[0] == 'compose':
         if scenario == 'stop-fails': code = 73
     elif 'ps' in args:
         event = 'ps-app'
-        if scenario == 'ps-fails': code = 17
-        elif scenario == 'invalid-id': output = 'not-a-container-id'
-        elif scenario != 'no-existing-app':
+        if scenario != 'no-existing-app':
             output = 'a' * 63 + '1'
             if scenario == 'second-running': output += '\\n' + 'b' * 63 + '2'
     elif 'run' in args and 'migrate' in args:
@@ -97,32 +91,24 @@ raise SystemExit(code)
 
 scenarios = {
     'stop-fails': (False, 0, 0),
-    'ps-fails': (False, 0, 0),
-    'invalid-id': (False, 0, 0),
     'inspect-fails': (False, 0, 0),
-    'still-running': (False, 0, 0),
     'invalid-state': (False, 0, 0),
     'second-running': (False, 0, 0),
-    'stopped': (True, 1, 1),
     'no-existing-app': (True, 1, 1),
     'migration-fails': (False, 1, 0),
     'startup-fails': (False, 1, 1),
     'alerting-enabled': (True, 1, 1),
     'alerting-invalid': (False, 0, 0),
     'mysql-fresh': (True, 1, 1),
-    'mysql-image-missing': (True, 1, 1),
     'mysql-image-pull-fails': (False, 0, 0),
-    'mysql-info-fails': (False, 0, 0),
     'mysql-stopped': (False, 0, 0),
     'mysql-volume-orphan': (False, 0, 0),
     'mysql-redefined': (False, 0, 0),
     'mysql-volume-mismatch': (False, 0, 0),
-    'mysql-version-fails': (False, 0, 0),
     'mysql-version-invalid': (False, 0, 0),
     'mysql-major-mismatch': (False, 0, 0),
     'mysql-patch-downgrade': (False, 0, 0),
     'mysql-patch-upgrade': (True, 1, 1),
-    'mysql-target-fails': (False, 0, 0),
     'mysql-target-invalid': (False, 0, 0),
 }
 

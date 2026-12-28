@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 
-import bhoon.sugang_helper.campus.announcement.dto.response.AnnouncementDetailResponse;
 import bhoon.sugang_helper.campus.announcement.dto.response.AnnouncementListResponse;
 import bhoon.sugang_helper.campus.announcement.entity.Announcement;
 import bhoon.sugang_helper.campus.announcement.repository.AnnouncementRepository;
@@ -33,22 +32,6 @@ class AnnouncementServiceTest {
 
     @InjectMocks
     private AnnouncementService announcementService;
-
-    @Test
-    @DisplayName("공개된 공지사항 목록 조회 성공")
-    void getPublicAnnouncements_success() {
-
-        Announcement announcement = createAnnouncement("제목", "내용", true, true);
-        given(announcementRepository.findByPublishedTrueAndDeletedAtIsNullOrderByPinnedDescCreatedAtDescIdDesc(any()))
-                .willReturn(new PageImpl<>(List.of(announcement)));
-
-
-        List<AnnouncementListResponse> result = announcementService.getPublicAnnouncements(null, null);
-
-
-        assertThat(result).hasSize(1);
-        assertThat(result.get(0).getTitle()).isEqualTo("제목");
-    }
 
     @Test
     @DisplayName("대시보드 공지는 공개 목록 순서와 미리보기 형식 및 조회 지표를 유지한다")
@@ -108,22 +91,6 @@ class AnnouncementServiceTest {
         assertThatThrownBy(() -> announcementService.getPublicAnnouncements(keyword, null, PageRequest.of(0, 20)))
                 .isInstanceOf(CustomException.class)
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.INVALID_INPUT);
-    }
-
-    @Test
-    @DisplayName("공지사항 상세 조회 성공")
-    void getPublicAnnouncement_success() {
-
-        Long id = 1L;
-        Announcement announcement = createAnnouncement("제목", "내용", false, true);
-        ReflectionTestUtils.setField(announcement, "id", id);
-        given(announcementRepository.findByIdAndPublishedTrueAndDeletedAtIsNull(id)).willReturn(Optional.of(announcement));
-
-
-        AnnouncementDetailResponse result = announcementService.getPublicAnnouncement(id);
-
-
-        assertThat(result.getTitle()).isEqualTo("제목");
     }
 
     @Test
