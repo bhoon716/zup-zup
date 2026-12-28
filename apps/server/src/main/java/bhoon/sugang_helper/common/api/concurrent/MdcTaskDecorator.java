@@ -29,11 +29,12 @@ public class MdcTaskDecorator implements TaskDecorator {
     }
 
     private void runWithContext(Runnable runnable, Map<String, String> contextMap) {
+        Map<String, String> previousContext = MDC.getCopyOfContextMap();
         try {
             applyContext(contextMap);
             runnable.run();
         } finally {
-            MDC.clear();
+            applyContext(previousContext);
         }
     }
 

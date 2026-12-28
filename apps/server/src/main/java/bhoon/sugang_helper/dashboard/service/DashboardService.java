@@ -47,12 +47,16 @@ public class DashboardService {
             return DashboardSnapshotResponse.forGuest(upcomingSchedules, announcements, failedSections);
         }
 
-        UserDashboardProfile user = currentUser.get();
+        return signedInSnapshot(currentUser.orElseThrow(), upcomingSchedules, announcements, failedSections);
+    }
+
+    private DashboardSnapshotResponse signedInSnapshot(UserDashboardProfile user, List<ScheduleSummary> schedules,
+                                                        List<AnnouncementPreview> announcements,
+                                                        List<DashboardSection> failedSections) {
         DashboardUserResult userResponse = DashboardUserResult.from(user);
-        Long userId = user.id();
 
         List<DashboardNotificationResult> notifications = notificationHistoryQuery
-                .findLatestForUser(userId)
+                .findLatestForUser(user.id())
                 .stream()
                 .map(DashboardNotificationResult::from)
                 .toList();
@@ -62,7 +66,7 @@ public class DashboardService {
                 .orElse(null);
 
         return DashboardSnapshotResponse.forSignedInUser(
-                userResponse, notifications, primaryTimetable, upcomingSchedules, announcements, failedSections);
+                userResponse, notifications, primaryTimetable, schedules, announcements, failedSections);
     }
 
     private <T> List<T> readSection(DashboardSection section, Supplier<List<T>> query,

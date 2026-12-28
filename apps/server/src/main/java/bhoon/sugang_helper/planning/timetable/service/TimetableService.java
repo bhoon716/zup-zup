@@ -108,10 +108,11 @@ public class TimetableService implements Timetables {
                 .orElseThrow(() -> timetableAccessError(timetableId));
         validateCourseLimit(timetable.getEntries().size());
         validateCourseExists(courseKey);
-        validateCourseNotDuplicated(timetableId, courseKey);
+        if (timetableEntryRepository.existsByTimetableIdAndCourseKey(timetableId, courseKey)) {
+            throw new CustomException(ErrorCode.INVALID_INPUT, "이미 시간표에 존재하는 강좌입니다.");
+        }
 
         TimetableEntry entry = TimetableEntry.builder()
-                .timetable(timetable)
                 .courseKey(courseKey)
                 .build();
         timetable.addEntry(entry);
@@ -119,23 +120,19 @@ public class TimetableService implements Timetables {
 
     @Transactional
     public void deleteCourse(Long timetableId, String courseKey) {
-        Timetable timetable = getTimetable(timetableId);
-        validateOwnership(timetable);
+        Timetable timetable = requireOwnedTimetable(timetableId);
 
         TimetableEntry entry = timetableEntryRepository.findByTimetableIdAndCourseKey(timetableId, courseKey)
                 .orElseThrow(() -> new CustomException(ErrorCode.NOT_FOUND, "시간표에 존재하지 않는 강좌입니다."));
 
         timetable.removeEntry(entry);
-        timetableEntryRepository.delete(entry);
     }
 
     @Transactional
     public void addCustomSchedule(Long timetableId, CustomScheduleRequest request) {
-        Timetable timetable = getTimetable(timetableId);
-        validateOwnership(timetable);
+        Timetable timetable = requireOwnedTimetable(timetableId);
 
         CustomSchedule schedule = CustomSchedule.builder()
-                .timetable(timetable)
                 .title(request.getTitle())
                 .professor(request.getProfessor())
                 .build();
@@ -147,7 +144,6 @@ public class TimetableService implements Timetables {
 
     private void addCustomScheduleTime(CustomSchedule schedule, CustomScheduleTimeRequest timeRequest) {
         CustomScheduleTime time = CustomScheduleTime.builder()
-                .customSchedule(schedule)
                 .dayOfWeek(timeRequest.getDayOfWeek())
                 .startTime(timeRequest.getStartTime())
                 .endTime(timeRequest.getEndTime())
@@ -158,8 +154,7 @@ public class TimetableService implements Timetables {
 
     @Transactional
     public void deleteCustomSchedule(Long timetableId, Long scheduleId) {
-        Timetable timetable = getTimetable(timetableId);
-        validateOwnership(timetable);
+        Timetable timetable = requireOwnedTimetable(timetableId);
 
         CustomSchedule schedule = customScheduleRepository.findById(scheduleId)
                 .orElseThrow(() -> new CustomException(ErrorCode.NOT_FOUND, "존재하지 않는 일정입니다."));
@@ -169,13 +164,11 @@ public class TimetableService implements Timetables {
         }
 
         timetable.removeCustomSchedule(schedule);
-        customScheduleRepository.delete(schedule);
     }
 
     @Transactional
     public void setPrimary(Long timetableId) {
-        Timetable timetable = getTimetable(timetableId);
-        validateOwnership(timetable);
+        Timetable timetable = requireOwnedTimetable(timetableId);
         if (timetable.isPrimary()) {
             return;
         }
@@ -187,8 +180,7 @@ public class TimetableService implements Timetables {
 
     @Transactional
     public void deleteTimetable(Long timetableId) {
-        Timetable timetable = getTimetable(timetableId);
-        validateOwnership(timetable);
+        Timetable timetable = requireOwnedTimetable(timetableId);
 
         boolean wasPrimary = timetable.isPrimary();
         Long userId = timetable.getUserId();
@@ -246,7 +238,8 @@ public class TimetableService implements Timetables {
         }
 
         try {
-            return Double.parseDouble(credits);
+            double value = Double.parseDouble(credits);
+            return Double.isFinite(value) ? value : 0.0;
         } catch (NumberFormatException ignored) {
             return 0.0;
         }
@@ -279,14 +272,6 @@ public class TimetableService implements Timetables {
         throw new CustomException(ErrorCode.NOT_FOUND, "존재하지 않는 강좌입니다.");
     }
 
-    private void validateCourseNotDuplicated(Long timetableId, String courseKey) {
-        if (timetableEntryRepository.findByTimetableIdAndCourseKey(timetableId, courseKey).isEmpty()) {
-            return;
-        }
-
-        throw new CustomException(ErrorCode.INVALID_INPUT, "이미 시간표에 존재하는 강좌입니다.");
-    }
-
     private void promoteNextPrimary(Long userId, Long deletedTimetableId) {
         timetableRepository.findByUserId(userId).stream()
                 .filter(timetable -> !timetable.getId().equals(deletedTimetableId))
@@ -311,9 +296,11 @@ public class TimetableService implements Timetables {
         timetableRepository.flush();
     }
 
-    private Timetable getTimetable(Long timetableId) {
-        return timetableRepository.findById(timetableId)
+    private Timetable requireOwnedTimetable(Long timetableId) {
+        Timetable timetable = timetableRepository.findById(timetableId)
                 .orElseThrow(this::timetableNotFound);
+        validateOwnership(timetable);
+        return timetable;
     }
 
     private CustomException timetableAccessError(Long timetableId) {

@@ -13,12 +13,10 @@ import bhoon.sugang_helper.support.feedback.enums.AdminFeedbackOrder;
 import bhoon.sugang_helper.support.feedback.enums.AdminFeedbackSearchType;
 import bhoon.sugang_helper.support.feedback.service.AdminFeedbackService;
 import jakarta.validation.Valid;
-import java.nio.charset.StandardCharsets;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.Resource;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -66,13 +64,7 @@ public class AdminFeedbackController {
             @Valid @RequestBody AdminFeedbackAttachmentDownloadRequest request) {
         var download = adminFeedbackService.getAttachmentForCurrentAdmin(
                 feedbackId, attachmentId, request.confirmed());
-        return ResponseEntity.ok()
-                .contentType(download.contentType())
-                .header("Content-Disposition", ContentDisposition.attachment()
-                        .filename(download.originalName(), StandardCharsets.UTF_8)
-                        .build()
-                        .toString())
-                .body(download.resource());
+        return download.toResponse();
     }
 
     @PatchMapping("/{feedbackId}/status")

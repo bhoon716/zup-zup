@@ -1,7 +1,6 @@
 package bhoon.sugang_helper.support.feedback.repository;
 
 import bhoon.sugang_helper.support.feedback.entity.FeedbackAttachment;
-import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -16,8 +15,4 @@ public interface FeedbackAttachmentRepository extends JpaRepository<FeedbackAtta
             """)
     Optional<FeedbackAttachment> findByIdAndFeedbackId(
             @Param("attachmentId") Long attachmentId, @Param("feedbackId") Long feedbackId);
-
-    List<FeedbackAttachment> findAllByFeedbackId(Long feedbackId);
-
-    List<FeedbackAttachment> findAllByFeedbackUserId(Long userId);
 }

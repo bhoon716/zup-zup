@@ -11,9 +11,10 @@ import bhoon.sugang_helper.planning.wishlist.dto.response.WishlistToggleResponse
 import bhoon.sugang_helper.planning.wishlist.entity.Wishlist;
 import bhoon.sugang_helper.planning.wishlist.repository.WishlistRepository;
 import java.time.LocalDateTime;
-import java.util.Collections;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -40,10 +41,9 @@ public class WishlistService {
         UserIdentity user = currentUserQuery.requireCurrentUser();
         String courseKey = requireCourse(requestedCourseKey).courseKey();
 
-        Wishlist existingWishlist = wishlistRepository.findByUserIdAndCourseKey(user.id(), courseKey)
-                .orElse(null);
-        if (existingWishlist != null) {
-            wishlistRepository.delete(existingWishlist);
+        Optional<Wishlist> existing = wishlistRepository.findByUserIdAndCourseKey(user.id(), courseKey);
+        if (existing.isPresent()) {
+            wishlistRepository.delete(existing.get());
             logWishlistCourseRemoved(user.id(), courseKey);
             return WishlistToggleResponse.removed();
         }
@@ -78,14 +78,20 @@ public class WishlistService {
         UserIdentity user = currentUserQuery.requireCurrentUser();
         List<Wishlist> wishlists = wishlistRepository.findByUserId(user.id());
         if (wishlists.isEmpty()) {
-            return Collections.emptyList();
+            return List.of();
         }
 
         Map<String, CourseSummary> courseMap = findCoursesByWishlists(wishlists);
-        return wishlists.stream()
-                .map(wishlist -> toWishlistResponse(wishlist, courseMap))
-                .filter(response -> response != null)
-                .collect(Collectors.toList());
+        List<WishlistResponse> responses = new ArrayList<>(wishlists.size());
+        for (Wishlist wishlist : wishlists) {
+            CourseSummary course = courseMap.get(wishlist.getCourseKey());
+            if (course == null) {
+                logWishlistCourseMissing(wishlist.getCourseKey());
+                continue;
+            }
+            responses.add(WishlistResponse.from(wishlist, course));
+        }
+        return responses;
     }
 
     private CourseSummary requireCourse(String courseKey) {
@@ -101,15 +107,6 @@ public class WishlistService {
         return courseCatalogQuery.findWithoutSchedulesByCourseKeyIn(courseKeys).stream()
                 .collect(Collectors.toMap(CourseSummary::courseKey, Function.identity(),
                         (existing, replacement) -> existing));
-    }
-
-    private WishlistResponse toWishlistResponse(Wishlist wishlist, Map<String, CourseSummary> courseMap) {
-        CourseSummary course = courseMap.get(wishlist.getCourseKey());
-        if (course == null) {
-            logWishlistCourseMissing(wishlist.getCourseKey());
-            return null;
-        }
-        return WishlistResponse.from(wishlist, course);
     }
 
     private void logWishlistCourseRemoved(Long userId, String courseKey) {

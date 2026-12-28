@@ -12,14 +12,11 @@ import bhoon.sugang_helper.identity.api.notifications.OnboardingNotificationReci
 import bhoon.sugang_helper.identity.user.dto.command.CompleteOnboardingCommand;
 import bhoon.sugang_helper.identity.user.dto.command.SendVerificationCodeCommand;
 import bhoon.sugang_helper.identity.user.dto.command.UpdateSettingsCommand;
-import bhoon.sugang_helper.identity.user.dto.result.UserOnboardingResult;
 import bhoon.sugang_helper.identity.user.dto.result.UserProfileResult;
-import bhoon.sugang_helper.identity.user.dto.result.UserSettingsResult;
 import bhoon.sugang_helper.identity.user.dto.command.VerifyEmailCommand;
 import bhoon.sugang_helper.identity.user.entity.User;
 import bhoon.sugang_helper.identity.user.repository.UserDeviceRepository;
 import bhoon.sugang_helper.identity.user.repository.UserRepository;
-import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -44,43 +41,30 @@ public class UserService implements OnboardingNotificationRecipients {
     private final SessionInvalidator sessionInvalidator;
 
     public UserProfileResult getMyProfile() {
-        User user = getCurrentUser();
-        return UserProfileResult.from(user);
-    }
-
-    public Optional<User> getCurrentUserOrNull() {
-        String email = SecurityUtil.getCurrentUserEmailOrNull();
-        if (email == null) {
-            return Optional.empty();
-        }
-
-        return userRepository.findByEmail(email)
-                .filter(user -> !user.isDeleted());
+        return UserProfileResult.from(requireCurrentUser());
     }
 
     @Transactional
-    public UserSettingsResult updateSettings(UpdateSettingsCommand command) {
-        User user = getCurrentUser();
+    public UserProfileResult updateSettings(UpdateSettingsCommand command) {
+        User user = requireCurrentUser();
 
         String newEmail = command.notificationEmail();
-        if (newEmail != null && !newEmail.equals(user.getEmail()) && !newEmail.equals(user.getNotificationEmail())) {
-            if (!emailVerificationService.isVerified(user.getId(), newEmail)) {
-                throw new CustomException(ErrorCode.UNVERIFIED_EMAIL);
-            }
+        if (newEmail != null && !newEmail.equals(user.getNotificationEmail())) {
+            requireVerifiedNotificationEmail(user, newEmail);
         }
 
         user.updateSettings(
-                command.notificationEmail(),
+                newEmail,
                 command.emailEnabled(),
                 command.webPushEnabled(),
                 command.discordEnabled());
         logUserNotificationSettingsUpdated(user.getId(), command.emailEnabled(), command.webPushEnabled());
-        return UserSettingsResult.from(user);
+        return UserProfileResult.from(user);
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public void withdraw() {
-        User user = getCurrentUser();
+        User user = requireCurrentUser();
         Long userId = user.getId();
         String email = user.getEmail();
         String notificationEmail = user.getNotificationEmail();
@@ -93,8 +77,8 @@ public class UserService implements OnboardingNotificationRecipients {
     }
 
     @Transactional
-    public UserOnboardingResult completeOnboarding(CompleteOnboardingCommand command) {
-        User user = getCurrentUser();
+    public UserProfileResult completeOnboarding(CompleteOnboardingCommand command) {
+        User user = requireCurrentUser();
         String newEmail = command.notificationEmail();
 
         requireVerifiedNotificationEmail(user, newEmail);
@@ -105,12 +89,12 @@ public class UserService implements OnboardingNotificationRecipients {
                 command.webPushEnabled(),
                 command.discordEnabled());
         logUserOnboardingCompleted(user.getId(), SensitiveDataRedactor.fingerprint(user.getEmail()));
-        return UserOnboardingResult.from(user);
+        return UserProfileResult.from(user);
     }
 
     @Override
     public NotificationRecipient requireCurrentOnboardingTestRecipient(String requestedEmail) {
-        User user = getCurrentUser();
+        User user = requireCurrentUser();
         if (user.isOnboardingCompleted()) {
             throw new CustomException(ErrorCode.FORBIDDEN, "초기 설정이 완료된 계정은 설정에서 테스트해 주세요.");
         }
@@ -119,19 +103,14 @@ public class UserService implements OnboardingNotificationRecipients {
     }
 
     @Transactional
-    public void sendVerificationCode(SendVerificationCodeCommand command) {
-        sendVerificationCode(command, null);
-    }
-
-    @Transactional
     public void sendVerificationCode(SendVerificationCodeCommand command, String clientIp) {
-        User user = getCurrentUser();
+        User user = requireCurrentUser();
         emailVerificationService.sendCode(user.getId(), command.email(), clientIp);
     }
 
     @Transactional
     public void verifyEmail(VerifyEmailCommand command) {
-        User user = getCurrentUser();
+        User user = requireCurrentUser();
         boolean verified = emailVerificationService.verifyCode(user.getId(), command.email(), command.code());
         if (!verified) {
             throw new CustomException(ErrorCode.INVALID_INPUT, "인증 코드가 올바르지 않거나 만료되었습니다.");
@@ -140,19 +119,19 @@ public class UserService implements OnboardingNotificationRecipients {
 
     @Transactional
     public void linkDiscordId(String discordId) {
-        User user = getCurrentUser();
+        User user = requireCurrentUser();
         user.linkDiscord(discordId);
         logUserDiscordLinked(user.getId(), SensitiveDataRedactor.fingerprint(discordId));
     }
 
     @Transactional
     public void unlinkDiscord() {
-        User user = getCurrentUser();
+        User user = requireCurrentUser();
         user.unlinkDiscord();
         logUserDiscordUnlinked(user.getId());
     }
 
-    public User getCurrentUser() {
+    private User requireCurrentUser() {
         String email = SecurityUtil.getCurrentUserEmail();
         return userRepository.findByEmail(email)
                 .filter(user -> !user.isDeleted())

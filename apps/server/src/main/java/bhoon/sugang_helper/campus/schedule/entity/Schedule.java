@@ -50,12 +50,7 @@ public class Schedule extends BaseTimeEntity {
     @Builder
     public Schedule(String scheduleType, LocalDate startDate, LocalDate endDate, LocalTime startTime,
                     LocalTime endTime, boolean ddayEnabled) {
-        this.scheduleType = scheduleType;
-        this.startDate = startDate;
-        this.endDate = endDate;
-        this.startTime = startTime;
-        this.endTime = endTime;
-        this.ddayEnabled = ddayEnabled;
+        update(scheduleType, startDate, endDate, startTime, endTime, ddayEnabled);
     }
 
     public void update(String scheduleType, LocalDate startDate, LocalDate endDate, LocalTime startTime,
