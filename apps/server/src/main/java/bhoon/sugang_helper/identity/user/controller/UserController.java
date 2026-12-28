@@ -1,5 +1,6 @@
 package bhoon.sugang_helper.identity.user.controller;
 
+import bhoon.sugang_helper.common.api.web.ClientIp;
 import bhoon.sugang_helper.identity.auth.service.AuthService;
 import bhoon.sugang_helper.identity.user.dto.command.CompleteOnboardingCommand;
 import bhoon.sugang_helper.identity.user.dto.command.SendVerificationCodeCommand;
@@ -10,9 +11,7 @@ import bhoon.sugang_helper.identity.user.dto.request.EmailVerificationRequest;
 import bhoon.sugang_helper.identity.user.dto.request.OnboardingRequest;
 import bhoon.sugang_helper.identity.user.dto.request.UserSettingsRequest;
 import bhoon.sugang_helper.identity.user.dto.response.UserResponse;
-import bhoon.sugang_helper.identity.user.dto.result.UserOnboardingResult;
 import bhoon.sugang_helper.identity.user.dto.result.UserProfileResult;
-import bhoon.sugang_helper.identity.user.dto.result.UserSettingsResult;
 import bhoon.sugang_helper.identity.user.service.DiscordOAuthService;
 import bhoon.sugang_helper.identity.user.service.UserService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -67,7 +66,7 @@ public class UserController {
     @PostMapping("/onboard")
     public ResponseEntity<UserResponse> completeOnboarding(
             @Valid @RequestBody OnboardingRequest request) {
-        UserOnboardingResult result = userService.completeOnboarding(new CompleteOnboardingCommand(
+        UserProfileResult result = userService.completeOnboarding(new CompleteOnboardingCommand(
                 request.getNotificationEmail(),
                 request.isEmailEnabled(),
                 request.isWebPushEnabled(),
@@ -79,16 +78,8 @@ public class UserController {
     @PostMapping("/email/code")
     public ResponseEntity<Void> sendVerificationCode(
             @Valid @RequestBody EmailRequest request, HttpServletRequest httpRequest) {
-        userService.sendVerificationCode(new SendVerificationCodeCommand(request.getEmail()), resolveClientIp(httpRequest));
+        userService.sendVerificationCode(new SendVerificationCodeCommand(request.getEmail()), ClientIp.resolve(httpRequest));
         return ResponseEntity.ok(null);
-    }
-
-    private String resolveClientIp(HttpServletRequest request) {
-        String forwardedFor = request.getHeader("X-Forwarded-For");
-        if (StringUtils.hasText(forwardedFor)) {
-            return forwardedFor.split(",", 2)[0].trim();
-        }
-        return request.getRemoteAddr();
     }
 
     @PostMapping("/email/verify")
@@ -108,7 +99,7 @@ public class UserController {
     @PatchMapping("/settings")
     public ResponseEntity<UserResponse> updateSettings(
             @Valid @RequestBody UserSettingsRequest request) {
-        UserSettingsResult result = userService.updateSettings(new UpdateSettingsCommand(
+        UserProfileResult result = userService.updateSettings(new UpdateSettingsCommand(
                 request.getNotificationEmail(),
                 request.isEmailEnabled(),
                 request.isWebPushEnabled(),

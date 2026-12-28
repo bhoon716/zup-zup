@@ -1,5 +1,6 @@
 package bhoon.sugang_helper.support.feedback.controller;
 
+import bhoon.sugang_helper.common.api.web.ClientIp;
 import bhoon.sugang_helper.common.api.web.PageableGuard;
 import bhoon.sugang_helper.support.feedback.dto.result.FeedbackAttachmentDownload;
 import bhoon.sugang_helper.support.feedback.dto.request.FeedbackCreateRequest;
@@ -8,7 +9,6 @@ import bhoon.sugang_helper.support.feedback.dto.response.FeedbackResponse;
 import bhoon.sugang_helper.support.feedback.service.FeedbackService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
-import java.nio.charset.StandardCharsets;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.Resource;
@@ -17,11 +17,9 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
-import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -47,7 +45,7 @@ public class FeedbackController {
             HttpServletRequest httpRequest) {
 
         Long feedbackId = feedbackService.createFeedbackForCurrentUser(
-                request, files, resolveClientIp(httpRequest));
+                request, files, ClientIp.resolve(httpRequest));
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(feedbackId);
     }
@@ -71,13 +69,7 @@ public class FeedbackController {
     @GetMapping("/{feedbackId}/attachments/{attachmentId}")
     public ResponseEntity<Resource> downloadAttachment(@PathVariable Long feedbackId, @PathVariable Long attachmentId) {
         FeedbackAttachmentDownload download = feedbackService.getAttachmentForCurrentUser(feedbackId, attachmentId);
-        return ResponseEntity.ok()
-                .contentType(download.contentType())
-                .header("Content-Disposition", ContentDisposition.attachment()
-                        .filename(download.originalName(), StandardCharsets.UTF_8)
-                        .build()
-                        .toString())
-                .body(download.resource());
+        return download.toResponse();
     }
 
     @DeleteMapping("/{feedbackId}")
@@ -85,13 +77,5 @@ public class FeedbackController {
 
         feedbackService.deleteCurrentUsersFeedback(feedbackId);
         return ResponseEntity.noContent().build();
-    }
-
-    private String resolveClientIp(HttpServletRequest request) {
-        String forwardedFor = request.getHeader("X-Forwarded-For");
-        if (StringUtils.hasText(forwardedFor)) {
-            return forwardedFor.split(",", 2)[0].trim();
-        }
-        return request.getRemoteAddr();
     }
 }
