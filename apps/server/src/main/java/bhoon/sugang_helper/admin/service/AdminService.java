@@ -11,19 +11,15 @@ import bhoon.sugang_helper.common.api.security.SecurityUtil;
 import bhoon.sugang_helper.identity.api.notifications.NotificationRecipient;
 import bhoon.sugang_helper.identity.api.notifications.NotificationRecipients;
 import bhoon.sugang_helper.identity.api.users.UserStatistics;
-import bhoon.sugang_helper.seatalert.api.NotificationChannel;
 import bhoon.sugang_helper.seatalert.api.NotificationOperations;
 import bhoon.sugang_helper.seatalert.api.Subscriptions;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
-@Transactional(readOnly = true)
 public class AdminService {
 
     private static final long CRAWLER_DELAY_MINUTES = 15L;
@@ -49,6 +45,7 @@ public class AdminService {
                 now);
     }
 
+    @Transactional(readOnly = true)
     public AdminDashboardSnapshotResponse getDashboardSnapshot() {
         CrawlerAdminSnapshot crawlTarget = crawlerAdminSnapshotQuery.findCurrentAdminSnapshot();
         AdminOverviewResponse overview = getDashboardOverview(crawlTarget);
@@ -66,32 +63,10 @@ public class AdminService {
         return "RUNNING";
     }
 
-    @Transactional
     public void sendTestNotification() {
-        String email = SecurityUtil.getCurrentUserEmail();
-        NotificationRecipient user = userNotificationQuery.findByEmail(email)
-                .orElseThrow(() -> new CustomException(ErrorCode.USER_NOT_FOUND, "email: " + email));
-
-        List<NotificationChannel> channels = enabledChannels(user);
-
-        if (channels.isEmpty()) {
-            throw new CustomException(ErrorCode.INVALID_INPUT, "활성화된 알림 채널이 없습니다. 설정에서 알림을 활성화해주세요.");
-        }
-
-        notificationTestSender.sendAdminTestNotification(user.id(), channels);
-    }
-
-    private List<NotificationChannel> enabledChannels(NotificationRecipient user) {
-        List<NotificationChannel> channels = new ArrayList<>();
-        if (user.emailEnabled()) {
-            channels.add(NotificationChannel.EMAIL);
-        }
-        if (user.webPushEnabled()) {
-            channels.add(NotificationChannel.WEB);
-        }
-        if (user.discordEnabled()) {
-            channels.add(NotificationChannel.DISCORD);
-        }
-        return channels;
+        NotificationRecipient user = userNotificationQuery.findByEmail(SecurityUtil.getCurrentUserEmail())
+                .filter(recipient -> !recipient.deleted())
+                .orElseThrow(() -> new CustomException(ErrorCode.USER_NOT_FOUND));
+        notificationTestSender.sendAdminTestNotification(user);
     }
 }

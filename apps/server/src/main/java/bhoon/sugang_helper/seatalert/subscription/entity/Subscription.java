@@ -44,12 +44,4 @@ public class Subscription extends BaseTimeEntity {
     public void cancel() {
         this.isActive = false;
     }
-
-    public void activate() {
-        this.isActive = true;
-    }
-
-    public void toggleActive() {
-        this.isActive = !this.isActive;
-    }
 }
