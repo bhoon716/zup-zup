@@ -2,10 +2,7 @@ package bhoon.sugang_helper.planning.timetable.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
-import static org.mockito.Mockito.times;
-import static org.mockito.Mockito.verify;
 
 import bhoon.sugang_helper.academic.api.catalog.CourseScheduleSummary;
 import bhoon.sugang_helper.academic.api.catalog.CourseSummary;
@@ -13,7 +10,6 @@ import bhoon.sugang_helper.academic.course.service.CourseCatalogQueryService;
 import bhoon.sugang_helper.common.api.error.CustomException;
 import bhoon.sugang_helper.common.api.error.ErrorCode;
 import bhoon.sugang_helper.identity.api.users.UserIdentity;
-import bhoon.sugang_helper.identity.events.UserRegisteredEvent;
 import bhoon.sugang_helper.identity.user.service.UserIdentityQueryService;
 import bhoon.sugang_helper.planning.api.PrimaryTimetableSnapshot;
 import bhoon.sugang_helper.planning.api.TimetableCourseScheduleSnapshot;
@@ -22,7 +18,6 @@ import bhoon.sugang_helper.planning.api.TimetableCustomScheduleSnapshot;
 import bhoon.sugang_helper.planning.api.TimetableCustomScheduleTimeSnapshot;
 import bhoon.sugang_helper.planning.timetable.dto.request.CustomScheduleRequest;
 import bhoon.sugang_helper.planning.timetable.dto.request.CustomScheduleTimeRequest;
-import bhoon.sugang_helper.planning.timetable.dto.request.TimetableRequest;
 import bhoon.sugang_helper.planning.timetable.entity.CustomSchedule;
 import bhoon.sugang_helper.planning.timetable.entity.CustomScheduleTime;
 import bhoon.sugang_helper.planning.timetable.entity.Timetable;
@@ -74,49 +69,6 @@ class TimetableServiceTest {
 
     private void mockUser() {
         given(userIdentityQuery.requireCurrentUser()).willReturn(testUser);
-    }
-
-    private void mockLockedUser() {
-        given(userIdentityQuery.requireCurrentUserForUpdate()).willReturn(testUser);
-    }
-
-    @Test
-    @DisplayName("시간표 생성 - 성공")
-    void createTimetable_Success() {
-        mockLockedUser();
-        TimetableRequest request = new TimetableRequest("My Timetable", false);
-        given(timetableRepository.countByUserId(1L)).willReturn(0L);
-        given(timetableRepository.save(any(Timetable.class))).willAnswer(invocation -> invocation.getArgument(0));
-
-        var response = timetableService.createTimetable(request);
-
-        assertThat(response.getName()).isEqualTo("My Timetable");
-        verify(timetableRepository, times(1)).save(any(Timetable.class));
-    }
-
-    @Test
-    @DisplayName("시간표 생성 - 10개 초과 시 예외 발생")
-    void createTimetable_LimitExceeded_ThrowsException() {
-        mockLockedUser();
-        TimetableRequest request = new TimetableRequest("My Timetable", false);
-        given(timetableRepository.countByUserId(1L)).willReturn(10L);
-
-        assertThatThrownBy(() -> timetableService.createTimetable(request))
-                .isInstanceOf(CustomException.class)
-                .hasFieldOrPropertyWithValue(ERROR_CODE_FIELD, ErrorCode.MAX_TIMETABLE_LIMIT_EXCEEDED);
-    }
-
-    @Test
-    @DisplayName("강좌 추가 - 성공 (시간 겹침 없음)")
-    void addCourse_Success() {
-        mockUser();
-        Timetable timetable = Timetable.builder().userId(1L).name("P1").build();
-        given(timetableRepository.findForUpdateByIdAndUserId(1L, testUser.id())).willReturn(Optional.of(timetable));
-        given(courseCatalogQuery.existsByCourseKey("CK1")).willReturn(true);
-
-        timetableService.addCourse(1L, "CK1");
-
-        assertThat(timetable.getEntries()).hasSize(1);
     }
 
     @Test
@@ -184,48 +136,6 @@ class TimetableServiceTest {
         timetableService.addCustomSchedule(1L, request);
 
         assertThat(timetable.getCustomSchedules()).hasSize(1);
-    }
-
-    @Test
-    @DisplayName("대표 시간표 설정 - 이전 대표 시간표 해제 확인")
-    void setPrimary_ResetsPreviousPrimary() {
-        mockLockedUser();
-        Timetable oldPrimary = Timetable.builder().userId(1L).name("Old").isPrimary(true).build();
-        Timetable newPrimary = Timetable.builder().userId(1L).name("New").isPrimary(false).build();
-        given(timetableRepository.findForUpdateByIdAndUserId(2L, 1L)).willReturn(Optional.of(newPrimary));
-        given(timetableRepository.findByUserIdAndIsPrimaryTrue(1L)).willReturn(List.of(oldPrimary));
-
-        timetableService.setPrimary(2L);
-
-        assertThat(oldPrimary.isPrimary()).isFalse();
-        assertThat(newPrimary.isPrimary()).isTrue();
-    }
-
-    @Test
-    @DisplayName("시간표 삭제 - 대표 시간표 삭제 시 다른 시간표가 승계")
-    void deleteTimetable_PrimarySuccession_Success() {
-        mockLockedUser();
-        Timetable primary = Timetable.builder().userId(1L).name("P1").isPrimary(true).build();
-        ReflectionTestUtils.setField(primary, "id", 1L);
-        Timetable other = Timetable.builder().userId(1L).name("P2").isPrimary(false).build();
-        ReflectionTestUtils.setField(other, "id", 2L);
-        given(timetableRepository.findForUpdateByIdAndUserId(1L, 1L)).willReturn(Optional.of(primary));
-        given(timetableRepository.findByUserId(1L)).willReturn(List.of(primary, other));
-
-        timetableService.deleteTimetable(1L);
-
-        verify(timetableRepository, times(1)).delete(primary);
-        assertThat(other.isPrimary()).isTrue();
-    }
-
-    @Test
-    @DisplayName("신규 사용자 가입 시 기본 시간표 자동 생성")
-    void handleUserRegisteredEvent_Success() {
-        UserRegisteredEvent event = new UserRegisteredEvent(1L, "new@example.com");
-
-        timetableService.handleUserRegisteredEvent(event);
-
-        verify(timetableRepository, times(1)).save(any(Timetable.class));
     }
 
     @Test

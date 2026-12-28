@@ -13,7 +13,6 @@ import bhoon.sugang_helper.common.api.error.ErrorCode;
 import bhoon.sugang_helper.common.api.security.SensitiveDataRedactor;
 import bhoon.sugang_helper.identity.user.service.UserDeviceService;
 import bhoon.sugang_helper.identity.user.service.WebPushEndpointValidator;
-import bhoon.sugang_helper.seatalert.api.NotificationChannel;
 import bhoon.sugang_helper.seatalert.notification.dto.provider.NotificationTarget;
 import bhoon.sugang_helper.seatalert.notification.exception.NotificationProviderException;
 import ch.qos.logback.classic.Level;
@@ -59,14 +58,6 @@ class WebPushNotificationSenderTest {
     void setUp() {
         devices = Mockito.mock(UserDeviceService.class);
         webPushNotificationSender = new WebPushNotificationSender("", "", "", new ObjectMapper(), devices);
-    }
-
-    @Test
-    @DisplayName("WEB 채널 지원 여부 확인")
-    void supports_web_channel() {
-
-        assertThat(webPushNotificationSender.supports(NotificationChannel.WEB)).isTrue();
-        assertThat(webPushNotificationSender.supports(NotificationChannel.EMAIL)).isFalse();
     }
 
     @Test

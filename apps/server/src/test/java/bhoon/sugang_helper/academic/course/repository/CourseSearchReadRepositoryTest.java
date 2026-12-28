@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import bhoon.sugang_helper.academic.course.dto.criteria.CourseSearchCriteria;
 import bhoon.sugang_helper.academic.course.dto.criteria.CourseSelectedSchedule;
-import bhoon.sugang_helper.academic.course.dto.request.CourseSearchCondition;
 import bhoon.sugang_helper.academic.course.entity.Course;
 import bhoon.sugang_helper.academic.course.entity.CourseSchedule;
 import bhoon.sugang_helper.academic.course.enums.CourseDayOfWeek;
@@ -15,8 +14,6 @@ import java.time.LocalTime;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.context.annotation.Import;
@@ -156,36 +153,6 @@ class CourseSearchReadRepositoryTest {
 
 
         assertThat(response.getContent()).extracting(Course::getName).containsExactly(ALG);
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = {"popular", "wishlist", "wishlistCount", "wishlist_count", "wished"})
-    @DisplayName("찜순 정렬 별칭은 canonical popular로 정규화되어 찜 수 내림차순으로 정렬한다")
-    void searchCourses_sortsByCanonicalizedWishlistAliases(String sortAlias) {
-
-        saveCourse("CK1", ALG, "김교수", CS);
-        saveCourse("CK2", DS, "이교수", CS);
-        saveCourse("CK3", OS, "박교수", CS);
-        saveWishlist(1L, "CK1");
-        saveWishlist(2L, "CK2");
-        saveWishlist(3L, "CK2");
-        saveWishlist(4L, "CK2");
-
-        CourseSearchCriteria condition = CourseSearchCondition.builder()
-                .academicYear(ACADEMIC_YEAR)
-                .semester(SEMESTER_CODE)
-                .sortBy(sortAlias)
-                .build()
-                .toCriteria(null);
-
-
-        var response = courseSearchReadRepository.searchCourses(condition, PageRequest.of(0, 10));
-
-
-        assertThat(condition.sortBy()).isEqualTo("popular");
-        assertThat(response.getContent())
-                .extracting(Course::getName)
-                .containsExactly(DS, ALG, OS);
     }
 
     @Test

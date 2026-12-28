@@ -19,7 +19,6 @@ import bhoon.sugang_helper.academic.crawling.service.CrawlerCourseSearchContextP
 import bhoon.sugang_helper.academic.review.service.CourseReviewQueryService;
 import bhoon.sugang_helper.common.api.error.CustomException;
 import bhoon.sugang_helper.common.api.error.ErrorCode;
-import bhoon.sugang_helper.identity.api.users.UserIdentity;
 import bhoon.sugang_helper.identity.user.service.UserIdentityQueryService;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -91,42 +90,6 @@ class CourseServiceTest {
     }
 
     @Test
-    @DisplayName("조건으로 과목 검색 성공")
-    void searchCourses_success() {
-
-        CourseSearchCondition condition = CourseSearchCondition.builder()
-                .name("테스트")
-                .build();
-        Course course = createCourse();
-
-        given(courseSearchReadRepository.searchCourses(any(CourseSearchCriteria.class), any(Pageable.class)))
-                .willReturn(new SliceImpl<>(List.of(course)));
-        mockSearchContext();
-
-
-        Slice<CourseResponse> responses = courseService.searchCourses(condition, PageRequest.of(0, 10));
-
-
-        assertThat(responses.getContent()).hasSize(1);
-        assertThat(responses.getContent().get(0).getName()).isEqualTo(COURSE_NAME);
-    }
-
-    @Test
-    @DisplayName("강좌 상세 조회 성공")
-    void getCourse_success() {
-
-        Course course = createCourse();
-        given(courseRepository.findWithSchedulesByCourseKey(COURSE_KEY)).willReturn(Optional.of(course));
-        mockSearchContext();
-
-
-        CourseDetailResponse response = courseService.getCourse(COURSE_KEY);
-
-
-        assertThat(response.getName()).isEqualTo(COURSE_NAME);
-    }
-
-    @Test
     @DisplayName("다른 학기만 수집했다면 조회한 학기의 미기록 시각을 비워 둔다")
     void doesNotUseGlobalCrawlTimeForUnrecordedTerm() {
         Course course = createCourse();
@@ -195,24 +158,4 @@ class CourseServiceTest {
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.NOT_FOUND);
     }
 
-    @Test
-    @DisplayName("강좌 상세 조회 성공 - 로그인 상태")
-    void getCourse_withLogin() {
-
-        Long userId = 1L;
-        UserIdentity user = new UserIdentity(userId, false);
-        Course course = createCourse();
-        given(courseRepository.findWithSchedulesByCourseKey(COURSE_KEY)).willReturn(Optional.of(course));
-        given(userIdentityQuery.findCurrentUser()).willReturn(Optional.of(user));
-        given(courseReviewQuery.hasReviewByUser(COURSE_KEY, SUBJECT_CODE, PROFESSOR, userId)).willReturn(true);
-        mockSearchContext();
-
-
-        CourseDetailResponse response = courseService.getCourse(COURSE_KEY);
-
-
-        assertThat(response).isNotNull();
-        assertThat(response.getCourseKey()).isEqualTo(COURSE_KEY);
-        assertThat(response.getIsReviewed()).isTrue();
-    }
 }

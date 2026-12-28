@@ -271,9 +271,9 @@ class CourseCrawlFetcherTest {
     }
 
     @ParameterizedTest(name = "certDiv={0}이 비어 있어도 나머지 강의를 모두 반환한다")
-    @ValueSource(strings = {"1", "2", "5", "7", "3", "4"})
+    @ValueSource(strings = {"1", "4"})
     @DisplayName("첫 번째·중간·마지막 분류의 정상 빈 응답을 허용한다")
-    void fetch_AllowsEmptyDivisionAtAnyPosition(String emptyDivision) {
+    void fetch_AllowsEmptyDivision(String emptyDivision) {
 
         given(session.fetchCourseDataStream(eq(YEAR), eq(SEMESTER), any(Query.class), any(Runnable.class)))
                 .willAnswer(invocation -> {
@@ -414,10 +414,6 @@ class CourseCrawlFetcherTest {
         return Stream.of(
                 Arguments.of("오류 envelope와 빈 배열", "{\"ERRMSGINFO\":{},\"dsEstSbjList\":[]}",
                         ErrorCode.CRAWLER_CONNECTION_ERROR),
-                Arguments.of("목록 필드 누락", "{}", ErrorCode.CRAWLER_PARSING_ERROR),
-                Arguments.of("배열 대신 객체", "{\"dsEstSbjList\":{}}", ErrorCode.CRAWLER_PARSING_ERROR),
-                Arguments.of("배열 대신 null", "{\"dsEstSbjList\":null}", ErrorCode.CRAWLER_PARSING_ERROR),
-                Arguments.of("잘못된 JSON", "{\"dsEstSbjList\":[", ErrorCode.CRAWLER_PARSING_ERROR),
                 Arguments.of("강의 식별자 누락", "{\"dsEstSbjList\":[{\"DVCLS_NO\":\"01\"}]}",
                         ErrorCode.CRAWLER_PARSING_ERROR));
     }

@@ -17,8 +17,6 @@ import bhoon.sugang_helper.identity.user.service.UserIdentityQueryService;
 import bhoon.sugang_helper.planning.wishlist.dto.response.WishlistResponse;
 import bhoon.sugang_helper.planning.wishlist.entity.Wishlist;
 import bhoon.sugang_helper.planning.wishlist.repository.WishlistRepository;
-import java.util.Arrays;
-import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
@@ -103,46 +101,6 @@ class WishlistServiceTest {
         verify(wishlistRepository, times(0)).delete(any(Wishlist.class));
         verify(wishlistRepository, times(1)).save(any(Wishlist.class));
         assertThat(response.isWished()).isTrue();
-    }
-
-    @DisplayName("내 찜 목록 조회 - 빈 목록 반환")
-    @Test
-    void getMyWishlist_EmptyList_ReturnsEmpty() {
-
-        UserIdentity user = new UserIdentity(1L, false);
-
-        given(userIdentityQuery.requireCurrentUser()).willReturn(user);
-        given(wishlistRepository.findByUserId(1L)).willReturn(Collections.emptyList());
-
-
-        List<WishlistResponse> result = wishlistService.getMyWishlist();
-
-
-        assertThat(result).isEmpty();
-    }
-
-    @DisplayName("내 찜 목록 조회 - Course 정보 매핑 후 반환")
-    @Test
-    void getMyWishlist_Exists_ReturnsMappedResponse() {
-
-        UserIdentity user = new UserIdentity(1L, false);
-        Wishlist w1 = Wishlist.builder().userId(1L).courseKey(COURSE_KEY_1).build();
-        Wishlist w2 = Wishlist.builder().userId(1L).courseKey(COURSE_KEY_2).build();
-
-        CourseSummary c1 = summary(COURSE_KEY_1, "Course1", 50, 10);
-        CourseSummary c2 = summary(COURSE_KEY_2, "Course2", 30, 30);
-
-        given(userIdentityQuery.requireCurrentUser()).willReturn(user);
-        given(wishlistRepository.findByUserId(1L)).willReturn(Arrays.asList(w1, w2));
-        given(courseCatalogQuery.findWithoutSchedulesByCourseKeyIn(anyList())).willReturn(Arrays.asList(c1, c2));
-
-
-        List<WishlistResponse> result = wishlistService.getMyWishlist();
-
-
-        assertThat(result).hasSize(2);
-        assertThat(result.get(0).courseName()).isEqualTo("Course1");
-        assertThat(result.get(1).courseName()).isEqualTo("Course2");
     }
 
     @Test

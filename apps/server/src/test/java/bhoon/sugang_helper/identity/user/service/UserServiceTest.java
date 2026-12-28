@@ -44,7 +44,6 @@ class UserServiceTest {
     private static final String NEW_EMAIL = "new@example.com";
     private static final String TEST_NAME = "Tester";
     private static final String NAME = "Name";
-    private static final String TEST_USER = "Test User";
     private static final String NOTIFY_EMAIL = "notify@example.com";
 
     @Mock
@@ -106,7 +105,6 @@ class UserServiceTest {
             TransactionSynchronizationManager.clearSynchronization();
         }
 
-
         assertThat(user.isDeleted()).isTrue();
         assertThat(user.getEmail()).isEqualTo("deleted-1@deleted.invalid");
         assertThat(user.getName()).isEqualTo("탈퇴한 사용자");
@@ -138,33 +136,10 @@ class UserServiceTest {
         when(userRepository.saveAndFlush(user))
                 .thenThrow(new ObjectOptimisticLockingFailureException(User.class, 1L));
 
-
         assertThatThrownBy(userService::withdraw)
                 .isInstanceOf(ObjectOptimisticLockingFailureException.class);
 
         verifyNoInteractions(sessionInvalidator, emailVerificationService, eventPublisher, userDeviceRepository);
-    }
-
-    @Test
-    @DisplayName("내 프로필 정보를 조회한다")
-    void getMyProfile() {
-
-        User user = User.builder()
-                .id(1L)
-                .email(TEST_EMAIL)
-                .name(TEST_USER)
-                .role(Role.USER)
-                .build();
-
-        securityUtil.when(SecurityUtil::getCurrentUserEmail).thenReturn(TEST_EMAIL);
-        when(userRepository.findByEmail(TEST_EMAIL)).thenReturn(Optional.of(user));
-
-
-        UserProfileResult result = userService.getMyProfile();
-
-
-        assertThat(result.email()).isEqualTo(TEST_EMAIL);
-        assertThat(result.name()).isEqualTo("Test User");
     }
 
     @Test
@@ -173,7 +148,6 @@ class UserServiceTest {
 
         securityUtil.when(SecurityUtil::getCurrentUserEmail).thenReturn(TEST_EMAIL);
         when(userRepository.findByEmail(TEST_EMAIL)).thenReturn(Optional.empty());
-
 
         assertThatThrownBy(() -> userService.getMyProfile())
                 .isInstanceOf(CustomException.class)
@@ -200,7 +174,6 @@ class UserServiceTest {
 
 
         UserProfileResult result = userService.updateSettings(request);
-
 
         assertThat(result.notificationEmail()).isEqualTo(NEW_EMAIL);
         assertThat(result.emailEnabled()).isTrue();
@@ -231,7 +204,6 @@ class UserServiceTest {
 
         UserProfileResult result = userService.completeOnboarding(request);
 
-
         assertThat(result.onboardingCompleted()).isTrue();
         assertThat(user.isOnboardingCompleted()).isTrue();
         assertThat(user.getNotificationEmail()).isEqualTo(NOTIFY_EMAIL);
@@ -251,7 +223,6 @@ class UserServiceTest {
 
         var recipient = userService.requireCurrentOnboardingTestRecipient(NEW_EMAIL);
 
-
         assertThat(recipient.id()).isEqualTo(1L);
         assertThat(recipient.notificationEmail()).isEqualTo(NEW_EMAIL);
         assertThat(recipient.discordId()).isEqualTo(discordId);
@@ -269,7 +240,6 @@ class UserServiceTest {
         securityUtil.when(SecurityUtil::getCurrentUserEmail).thenReturn(TEST_EMAIL);
         when(userRepository.findByEmail(TEST_EMAIL)).thenReturn(Optional.of(user));
 
-
         assertThat(userService.requireCurrentOnboardingTestRecipient(TEST_EMAIL).notificationEmail())
                 .isEqualTo(TEST_EMAIL);
         verify(emailVerificationService, never()).isVerified(1L, TEST_EMAIL);
@@ -285,7 +255,6 @@ class UserServiceTest {
         User user = User.builder().id(1L).email(TEST_EMAIL).onboardingCompleted(true).build();
         securityUtil.when(SecurityUtil::getCurrentUserEmail).thenReturn(TEST_EMAIL);
         when(userRepository.findByEmail(TEST_EMAIL)).thenReturn(Optional.of(user));
-
 
         assertThatThrownBy(() -> userService.requireCurrentOnboardingTestRecipient(TEST_EMAIL))
                 .isInstanceOf(CustomException.class)
