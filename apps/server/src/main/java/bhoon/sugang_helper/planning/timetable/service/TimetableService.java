@@ -53,9 +53,9 @@ public class TimetableService implements Timetables {
     private final CourseCatalog courseCatalogQuery;
     private final CurrentUserQuery currentUserQuery;
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public TimetableResponse createTimetable(TimetableRequest request) {
-        UserIdentity user = currentUserQuery.requireCurrentUser();
+        UserIdentity user = currentUserQuery.requireCurrentUserForUpdate();
         validateTimetableLimit(user.id());
 
         if (request.isPrimary()) {
@@ -166,9 +166,9 @@ public class TimetableService implements Timetables {
         timetable.removeCustomSchedule(schedule);
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public void setPrimary(Long timetableId) {
-        Timetable timetable = requireOwnedTimetable(timetableId);
+        Timetable timetable = requireOwnedTimetableForUpdate(timetableId);
         if (timetable.isPrimary()) {
             return;
         }
@@ -178,9 +178,9 @@ public class TimetableService implements Timetables {
         logTimetablePrimaryChanged(timetableId);
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public void deleteTimetable(Long timetableId) {
-        Timetable timetable = requireOwnedTimetable(timetableId);
+        Timetable timetable = requireOwnedTimetableForUpdate(timetableId);
 
         boolean wasPrimary = timetable.isPrimary();
         Long userId = timetable.getUserId();
@@ -190,6 +190,7 @@ public class TimetableService implements Timetables {
             return;
         }
 
+        timetableRepository.flush();
         promoteNextPrimary(userId, timetableId);
     }
 
@@ -294,6 +295,12 @@ public class TimetableService implements Timetables {
             primaryTimetable.setPrimary(false);
         }
         timetableRepository.flush();
+    }
+
+    private Timetable requireOwnedTimetableForUpdate(Long timetableId) {
+        UserIdentity user = currentUserQuery.requireCurrentUserForUpdate();
+        return timetableRepository.findForUpdateByIdAndUserId(timetableId, user.id())
+                .orElseThrow(() -> timetableAccessError(timetableId));
     }
 
     private Timetable requireOwnedTimetable(Long timetableId) {
