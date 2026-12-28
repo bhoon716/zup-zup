@@ -40,18 +40,26 @@ discovery.relabel "containers" {
 		source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
 		target_label  = "job"
 	}
+	rule {
+		regex  = "__meta_docker_container_id|container|service|job"
+		action = "labelkeep"
+	}
 }
 
 loki.source.docker "containers" {
 	host             = "http://docker-log-proxy:2375"
 	targets          = discovery.relabel.containers.output
 	labels           = {app = "jbnu-sugang-helper"}
-	refresh_interval = "5s"
+	refresh_interval = "30m"
 	forward_to       = [loki.process.docker.receiver]
 }
 
 loki.process "docker" {
 	stage.docker { }
+	stage.drop {
+		older_than = "720h"
+		drop_counter_reason = "outside_loki_retention"
+	}
 	stage.match {
 		selector = "{job=\"app\"}"
 		stage.multiline {

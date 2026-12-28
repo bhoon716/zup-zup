@@ -125,6 +125,19 @@ for required in (
     if required not in alloy:
         raise SystemExit(f"Alloy pipeline is missing: {required}")
 
+discovery = alloy.split('discovery.docker "containers" {', 1)[1].split('discovery.relabel', 1)[0]
+docker_source = alloy.split('loki.source.docker "containers" {', 1)[1].split('loki.process "docker"', 1)[0]
+if 'refresh_interval = "5s"' not in discovery or 'refresh_interval = "30m"' not in docker_source:
+    raise SystemExit("Docker discovery cadence and streaming timeout must be independent")
+for required in (
+    'regex  = "__meta_docker_container_id|container|service|job"',
+    'action = "labelkeep"',
+    'older_than = "720h"',
+    'drop_counter_reason = "outside_loki_retention"',
+):
+    if required not in alloy:
+        raise SystemExit(f"Alloy cursor/retention contract missing: {required}")
+
 prometheus = (repo_root / "infra/prometheus/prometheus.yml").read_text(encoding="utf-8")
 for required in ("job_name: sugang-helper-app", "app:8081", "/actuator/prometheus"):
     if required not in prometheus:
