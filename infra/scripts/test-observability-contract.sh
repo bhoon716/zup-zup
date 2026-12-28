@@ -20,12 +20,15 @@ APP_ENV_FILE="${repo_root}/apps/server/.env.example" \
     --profile observability \
     config --format json >"${compose_json}"
 
-PROMETHEUS_BACKUP_RULES_FILE="${repo_root}/infra/prometheus/rules/backup-alerts.yml" \
+ALERTMANAGER_IMAGE="prom/alertmanager@sha256:39d8bb3966c694a124428a3a88fbcffd40bd069129ecd47c059f8a3f17c55f3b" \
+  ALERTMANAGER_SLACK_WEBHOOK_FILE="${temporary_dir}/webhook-fixture" \
+  PROMETHEUS_BACKUP_RULES_FILE="${repo_root}/infra/prometheus/rules/backup-alerts.yml" \
   APP_ENV_FILE="${repo_root}/apps/server/.env.example" \
   docker compose \
     --env-file "${compose_env}" \
     -f "${compose_file}" \
     --profile observability \
+    -f "${repo_root}/infra/docker-compose.alerting.yml" \
     config --format json >"${temporary_dir}/enabled-compose.json"
 
 python3 - "${compose_json}" "${repo_root}" "${images_file}" "${temporary_dir}/enabled-compose.json" <<'PY'
@@ -110,6 +113,15 @@ enabled_mounts = {item["target"]: item for item in enabled_compose["services"]["
 enabled_backup_rules = enabled_mounts.get(backup_mount, {})
 if enabled_backup_rules.get("source") != str(repo_root / "infra/prometheus/rules/backup-alerts.yml") or not enabled_backup_rules.get("read_only"):
     raise SystemExit("Backup rules must support a durable read-only override")
+delivery_mount = "/etc/prometheus/rules/alert-delivery.yml"
+delivery_disabled = repo_root / "infra/prometheus/alert-delivery-rules-disabled.yml"
+for mounts, source in ((prometheus_mounts, delivery_disabled),
+                       (enabled_mounts, repo_root / "infra/prometheus/rules/alert-delivery.yml")):
+    item = mounts.get(delivery_mount, {})
+    if item.get("source") != str(source) or not item.get("read_only"):
+        raise SystemExit("Alert delivery rules must follow the existing Alertmanager overlay")
+if delivery_disabled.read_text(encoding="utf-8").strip() != "groups: []":
+    raise SystemExit("Disabled delivery rules must be empty")
 if services["alloy"].get("user") != "0:0":
     raise SystemExit("Alloy must be able to read root-owned 0750 host job state")
 
@@ -161,12 +173,13 @@ docker run --rm \
   -v "${repo_root}/infra/prometheus:/etc/prometheus:ro" \
   -v "${repo_root}/infra/prometheus/host-job-rules-disabled.yml:/etc/prometheus/rules/host-alerts.yml:ro" \
   -v "${repo_root}/infra/prometheus/backup-rules-disabled.yml:/etc/prometheus/rules/backup-alerts.yml:ro" \
+  -v "${repo_root}/infra/prometheus/alert-delivery-rules-disabled.yml:/etc/prometheus/rules/alert-delivery.yml:ro" \
   "${prometheus_image}" check config /etc/prometheus/prometheus.yml
 
 docker run --rm \
   --entrypoint /bin/promtool \
   -v "${repo_root}/infra/prometheus:/etc/prometheus:ro" \
   --workdir /etc/prometheus \
-  "${prometheus_image}" test rules tests/alerts.test.yml tests/host-alerts.test.yml tests/availability-alerts.test.yml tests/backup-alerts.test.yml
+  "${prometheus_image}" test rules tests/alerts.test.yml tests/host-alerts.test.yml tests/availability-alerts.test.yml tests/backup-alerts.test.yml tests/observability-reliability.test.yml
 
 echo "observability config validation passed"

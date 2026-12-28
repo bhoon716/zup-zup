@@ -4,7 +4,9 @@ from pathlib import Path
 import re
 import subprocess
 import tempfile
+import time
 import unittest
+import uuid
 
 CONFIG = Path(__file__).resolve().parents[1] / "alertmanager" / "alertmanager.yml"
 IMAGE = "prom/alertmanager@sha256:39d8bb3966c694a124428a3a88fbcffd40bd069129ecd47c059f8a3f17c55f3b"
@@ -58,6 +60,65 @@ class AlertMessageTest(unittest.TestCase):
         self.assertIn('alertname="BackupBucketUsageCritical"', inhibition)
         self.assertIn('alertname="BackupBucketUsageWarning"', inhibition)
         self.assertNotIn('alertname="BackupExecutionFailed"', inhibition)
+
+    def test_severity_routes_keep_receiver_and_different_timings(self):
+        config = CONFIG.read_text()
+        route = config.split("route:", 1)[1].split("inhibit_rules:", 1)[0]
+        self.assertRegex(route, r'(?s)group_wait: 30s.*repeat_interval: 4h.*severity="critical".*group_wait: 10s.*repeat_interval: 1h')
+        for severity in ("warning", "critical"):
+            self.amtool(["config", "routes", "test", "--config.file=/etc/alertmanager/alertmanager.yml",
+                         "--verify.receivers=operations-slack", "alertname=Fixture", f"severity={severity}"])
+
+    def test_simultaneous_alerts_inhibit_only_same_cause(self):
+        name = "zup-alert-inhibit-" + uuid.uuid4().hex[:10]
+        subprocess.check_call(["docker", "run", "-d", "--rm", "--network", "none", "--name", name,
+                               "--read-only", "--tmpfs", "/alertmanager:rw,uid=65534,gid=65534",
+                               "-v", f"{CONFIG}:/etc/alertmanager/alertmanager.yml:ro",
+                               "-v", f"{self.directory / 'webhook'}:/run/secrets/alertmanager_slack_webhook:ro",
+                               IMAGE, "--config.file=/etc/alertmanager/alertmanager.yml",
+                               "--storage.path=/alertmanager", "--cluster.listen-address="],
+                              stdout=subprocess.DEVNULL)
+        try:
+            def request(path, *args):
+                return subprocess.run(["docker", "exec", name, "wget", "-qO-", "-T", "3", *args,
+                                       "http://127.0.0.1:9093" + path],
+                                      text=True, capture_output=True, timeout=5)
+            deadline = time.monotonic() + 10
+            while request("/-/ready").returncode and time.monotonic() < deadline:
+                time.sleep(0.2)
+            self.assertEqual(request("/-/ready").returncode, 0)
+            alerts = [
+                ("AlloyMetricsUnavailable", "warning", "alloy", "one", ""),
+                ("AlloyLogTelemetryUnavailable", "warning", "alloy", "one", ""),
+                ("AlloyLogTelemetryUnavailable", "warning", "alloy", "two", ""),
+                ("PublicHttpsUnavailable", "critical", "host-jobs", "one", ""),
+                ("NotificationReadyBacklogCritical", "critical", "app", "one", "WEB"),
+                ("NotificationReadyBacklogOld", "warning", "app", "one", "WEB"),
+                ("NotificationReadyBacklogOld", "warning", "app", "one", "EMAIL"),
+            ]
+            payload = [{"labels": {"alertname": alert, "severity": severity, "job": job,
+                                    "instance": instance, **({"channel": channel} if channel else {})}}
+                       for alert, severity, job, instance, channel in alerts]
+            self.assertEqual(request("/api/v2/alerts", "--header", "Content-Type: application/json",
+                                     "--post-data", json.dumps(payload)).returncode, 0)
+            expected = {("AlloyLogTelemetryUnavailable", "one", ""),
+                        ("NotificationReadyBacklogOld", "one", "WEB")}
+            deadline = time.monotonic() + 10
+            inhibited = set()
+            while time.monotonic() < deadline:
+                result = request("/api/v2/alerts")
+                self.assertEqual(result.returncode, 0)
+                observed = json.loads(result.stdout)
+                inhibited = {(item["labels"]["alertname"], item["labels"]["instance"],
+                              item["labels"].get("channel", "")) for item in observed
+                             if item["status"]["inhibitedBy"]}
+                if len(observed) == len(alerts) and inhibited == expected:
+                    break
+                time.sleep(0.2)
+            self.assertEqual(len(observed), len(alerts))
+            self.assertEqual(inhibited, expected)
+        finally:
+            subprocess.run(["docker", "rm", "-f", name], capture_output=True, timeout=10)
 
     def test_multi_target_title_and_per_alert_text(self):
         alerts = []

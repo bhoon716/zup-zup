@@ -61,8 +61,10 @@ def write_fixtures(directory, marker, trace_id):
         {"timestamp": timestamp, "level": "WARN", "event": "https_probe", "endpoint": "api",
          "status_code": 0, "duration_seconds": 7.0, "curl_exit": 28, "success": 0},
     ]
+    expired = {**health_events[0], "timestamp": (
+        datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=31)).isoformat()}
     (directory / "zupzup-https-probe-e2e.jsonl").write_text(
-        "\n".join(json.dumps(event) for event in health_events) + "\n")
+        "\n".join(json.dumps(event) for event in [expired, *health_events]) + "\n")
     return events, health_events
 
 
@@ -82,7 +84,8 @@ def start_pipeline(prefix, marker, directory, images):
     docker("run", "-d", "--rm", "--name", prefix + "-alloy", "--network", prefix,
            "-v", f"{directory}/config.alloy:/etc/alloy/config.alloy:ro",
            "-v", f"{directory}:/var/lib/sugang-helper-host-jobs:ro",
-           images["alloy"], "run", "/etc/alloy/config.alloy", "--storage.path=/tmp/alloy")
+           images["alloy"], "run", "/etc/alloy/config.alloy", "--storage.path=/tmp/alloy",
+           "--server.http.listen-addr=0.0.0.0:12345")
     docker("run", "-d", "--rm", "--name", prefix + "-fixture", "--network", prefix,
            "--label", "com.docker.compose.project=sugang-helper",
            "--label", "com.docker.compose.service=app", "--label", f"zup_log_e2e={marker}",
@@ -173,6 +176,11 @@ def verify_healthcheck_pipeline(prefix, probe_image, events):
     assert all(abs(int(timestamp) - expected_ns) <= 1000 for timestamp, _ in lines), lines
     assert all("filename" not in result["stream"] for result in records), records
     assert not query_logs(prefix, probe_image, '{job="app"} | json | event="https_probe"')
+    metrics = docker("run", "--rm", "--network", prefix, probe_image, "wget", "-qO-", "-T", "3",
+                     f"http://{prefix}-alloy:12345/metrics").stdout
+    assert any(line.startswith("loki_process_dropped_lines_total{") and
+               'reason="outside_loki_retention"' in line and float(line.rsplit(" ", 1)[-1]) >= 1
+               for line in metrics.splitlines()), "Expected retention exclusion metric missing"
     print("Healthcheck pipeline E2E passed: success, timeout, timestamp and stream isolation")
 
 

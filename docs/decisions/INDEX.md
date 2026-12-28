@@ -29,6 +29,7 @@
 
 | 결정 | 상태 | 범위 |
 | --- | --- | --- |
+| [로그 유실과 경보 전달 경로의 독립 감시](2026-12-29-observability-delivery-reliability.md) | Accepted | 로그 유실·지연·전송 실패·경보 경로와 억제 (#127) |
 | [알림 대기 시간과 강의 최신성의 단계별 감시](2026-12-29-notification-freshness-alerts.md) | Accepted | 준비·생성 지연, DLQ, 제공자 및 강의 최신성 경보 (#126) |
 | [공개 HTTPS와 실제 호스트 저장 공간의 독립 감시](2026-10-10-health-check-policy.md#추가-결정-공개-https와-실제-호스트-저장-공간을-독립적으로-감시한다) | Accepted | 30초 probe, 지속 실패·계측 불가 및 5xx·파일시스템 경보 구분 (12/29) |
 | [DB 구조 변경의 Flyway 관리](2026-10-10-database-migration-policy.md) | Accepted | Flyway 사용 유지, 실행 시점·계정·배포 순서는 후속 논의 |

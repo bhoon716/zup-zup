@@ -294,6 +294,7 @@ services:
     volumes:
       - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./prometheus/rules:/etc/prometheus/rules:ro
+      - ./prometheus/alert-delivery-rules-disabled.yml:/etc/prometheus/rules/alert-delivery.yml:ro
       - ${PROMETHEUS_HOST_JOB_RULES_FILE:-./prometheus/host-job-rules-disabled.yml}:/etc/prometheus/rules/host-alerts.yml:ro
       - ${PROMETHEUS_BACKUP_RULES_FILE:-./prometheus/backup-rules-disabled.yml}:/etc/prometheus/rules/backup-alerts.yml:ro
       - ${PROMETHEUS_ALERTMANAGER_TARGETS_FILE:-./prometheus/alertmanager-targets.json}:/etc/prometheus/alertmanager-targets.json:ro

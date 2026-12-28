@@ -1,0 +1,71 @@
+groups:
+  - name: sugang-helper-alert-delivery
+    rules:
+      - alert: AlertmanagerUnavailable
+        expr: |
+          up{job="alertmanager"} == 0 or absent(up{job="alertmanager"})
+          or ((up{job="prometheus"} == 1 unless on(job,instance) (prometheus_notifications_alertmanagers_discovered{job="prometheus"} > 0)) and on() (up{job="alertmanager"} == 1))
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Alertmanager 응답 또는 Prometheus 연결 대상이 확인되지 않습니다."
+          description: "경보 전달 경로가 중단됐을 수 있습니다. 이 경보 자체도 Slack으로 전달되지 않을 수 있습니다."
+          threshold: "대상 누락 또는 응답 실패 2분 지속"
+          first_action: "Prometheus 대상 상태, Alertmanager 컨테이너 및 기존 앱 직접 경보 경로를 확인하세요."
+      - alert: PrometheusAlertDeliveryFailed
+        expr: |
+          (sum by(job,instance) (increase(prometheus_notifications_errors_total{job="prometheus"}[5m])) > 0
+          or sum by(job,instance) (increase(prometheus_notifications_dropped_total{job="prometheus"}[5m])) > 0) and on(job,instance) (up{job="prometheus"} == 1)
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Prometheus 경보 전달 오류 또는 드롭이 발생했습니다."
+          description: "Alertmanager로 전송하는 경보에 오류 또는 드롭이 발생했습니다."
+          threshold: "5분간 전송 오류·드롭 증가, 1분 지속"
+          first_action: "Prometheus 경보 큐와 Alertmanager 응답을 확인하세요."
+      - alert: PrometheusAlertQueueHigh
+        expr: |
+          (sum by(job,instance) (prometheus_notifications_queue_length{job="prometheus"}) >= 0.8 * prometheus_notifications_queue_capacity{job="prometheus"} and prometheus_notifications_queue_capacity{job="prometheus"} > 0) and on(job,instance) (up{job="prometheus"} == 1)
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Prometheus 경보 전송 대기열이 용량의 80% 이상입니다."
+      - alert: AlertmanagerSlackDeliveryFailed
+        expr: |
+          (sum by(job,instance) (increase(alertmanager_notifications_failed_total{job="alertmanager",integration="slack"}[5m])) > 0
+          or sum by(job,instance) (increase(alertmanager_notification_requests_failed_total{job="alertmanager",integration="slack"}[5m])) > 0) and on(job,instance) (up{job="alertmanager"} == 1)
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Alertmanager의 Slack 전송 요청 실패가 발생했습니다."
+          description: "Slack 요청 또는 최종 전송 실패를 관측했습니다. 재시도 성공 여부는 별도로 확인하세요."
+          threshold: "5분간 전송 실패 증가, 1분 지속"
+          first_action: "Alertmanager 요청 상태와 웹훅 설정을 확인하세요. 같은 전달 경로의 장애는 Slack 경보를 막을 수 있습니다."
+      - alert: AlertmanagerAlertRejected
+        expr: |
+          (sum by(job,instance) (increase(alertmanager_alerts_invalid_total{job="alertmanager"}[5m])) > 0
+          or sum by(job,instance) (increase(alertmanager_dispatcher_aggregation_group_creation_given_up_total{job="alertmanager"}[5m])) > 0
+          or sum by(job,instance) (increase(alertmanager_dispatcher_aggregation_group_limit_reached_total{job="alertmanager"}[5m])) > 0
+          or sum by(job,instance) (increase(alertmanager_http_concurrency_limit_exceeded_total{job="alertmanager"}[5m])) > 0) and on(job,instance) (up{job="alertmanager"} == 1)
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Alertmanager 경보 수신 또는 그룹 생성 거부가 발생했습니다."
+      - alert: AlertDeliveryTelemetryUnavailable
+        expr: |
+          ((up{job="prometheus"} == 1 and on(job,instance) (prometheus_notifications_alertmanagers_discovered{job="prometheus"} > 0))
+            unless on(job,instance) (prometheus_notifications_errors_total{job="prometheus"} >= 0 and prometheus_notifications_dropped_total{job="prometheus"} >= 0 and prometheus_notifications_queue_length{job="prometheus"} >= 0))
+          or (up{job="alertmanager"} == 1 unless on(job,instance)
+            ((alertmanager_notifications_failed_total{job="alertmanager",integration="slack"} >= 0)
+              and on(job,instance) (alertmanager_notification_requests_failed_total{job="alertmanager",integration="slack"} >= 0)
+              and on(job,instance) (alertmanager_alerts_invalid_total{job="alertmanager"} >= 0)))
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "경보 전달 실패·거부 지표를 확인할 수 없습니다."
