@@ -43,6 +43,36 @@ def read_journal():
     return [json.loads(line) for line in lines]
 
 
+def read_active_invocations():
+    units = {unit: task for task, (unit, _, _, _) in TASKS.items()}
+    cmd = ["systemctl", "show", "--all", "--no-pager",
+           "--property=Id,LoadState,ActiveState,SubState,InvocationID", *units]
+    run = subprocess.run(cmd, text=True, capture_output=True, check=True, timeout=5)
+    if len(run.stdout) > 16 * 1024:
+        raise ValueError("systemd state exceeds bounded window")
+    active = {}
+    for block in run.stdout.strip().split("\n\n"):
+        fields = dict(line.split("=", 1) for line in block.splitlines())
+        task = units[fields["Id"]]
+        state = fields["ActiveState"]
+        invocation = fields["InvocationID"]
+        if fields["LoadState"] != "loaded" or task in active:
+            raise ValueError("invalid systemd unit state")
+        if state in {"activating", "deactivating", "reloading", "refreshing"} or (
+            state == "active" and fields["SubState"] == "running"
+        ):
+            if not re.fullmatch(r"[0-9a-f]{32}", invocation) or invocation == "0"*32:
+                raise ValueError("missing active invocation ID")
+            active[task] = invocation
+        elif state in {"inactive", "failed", "active"}:
+            active[task] = None
+        else:
+            raise ValueError("unknown systemd unit state")
+    if set(active) != set(TASKS):
+        raise ValueError("missing systemd unit state")
+    return active
+
+
 def local_date(epoch):
     return datetime.fromtimestamp(epoch, KST).date()
 
@@ -96,7 +126,7 @@ def records(entries, now):
         if manager and row.get("JOB_TYPE") != "start":
             continue
         run = jobs[task].setdefault((boot, invocation), {
-            "boot": boot, "start": 0, "finish": 0, "ok": False, "messages": [], "observed": 0,
+            "boot": boot, "invocation": invocation, "start": 0, "finish": 0, "ok": False, "messages": [], "observed": 0,
         })
         run["observed"] = max(run["observed"], ts)
         if manager:
@@ -171,15 +201,17 @@ def evidence(task, run, previous_events):
     return verified_run and (db_ok if task == "db" else obs_ok), None
 
 
-def outcome_time(run, current_boot):
+def outcome_time(run, current_boot, active_invocation, checked_at):
     if run["finish"]:
         return run["finish"]
-    if run["start"] and run["boot"] != current_boot:
+    if run["start"] and (run["boot"] != current_boot or (
+        run["start"] < checked_at and run["invocation"] != active_invocation
+    )):
         return run["observed"]
     return 0
 
 
-def metrics(entries, now, current_boot):
+def metrics(entries, now, current_boot, active, checked_at):
     jobs = records(entries, now)
     result = [
         f"zupzup_backup_monitor_last_run_timestamp_seconds {now}",
@@ -189,19 +221,21 @@ def metrics(entries, now, current_boot):
     for task, runs in jobs.items():
         last_success = last_completed = last_started = success = 0
         previous_events = set()
-        for run in sorted(runs.values(), key=lambda r: (outcome_time(r, current_boot), r["start"])):
+        def ended_at(run):
+            return outcome_time(run, current_boot, active[task], checked_at)
+        for run in sorted(runs.values(), key=lambda r: (ended_at(r), r["start"])):
             last_started = max(last_started, run["start"])
             ok, usage = evidence(task, run, previous_events)
             if usage is not None and (latest_usage is None or usage[0] > latest_usage[0]):
                 latest_usage = usage
-            ended = outcome_time(run, current_boot)
+            ended = ended_at(run)
             if ok:
                 last_success = max(last_success, run["finish"])
             if ended and ended >= last_completed:
                 last_completed = ended
                 success = int(ok)
-        running = any(run["start"] > last_completed and not run["finish"] and
-                      run["boot"] == current_boot for run in runs.values())
+        running = any(run["start"] > last_completed and not ended_at(run)
+                      for run in runs.values())
         labels = f'{{task="{task}"}}'
         values = {
             "last_started_timestamp_seconds": last_started,
@@ -234,10 +268,14 @@ def publish(directory, lines):
 
 
 def main():
-    now = int(datetime.now(UTC).timestamp())
     try:
-        lines = metrics(read_journal(), now, boot_id())
+        checked_at = int(datetime.now(UTC).timestamp())
+        active = read_active_invocations()
+        entries = read_journal()
+        now = int(datetime.now(UTC).timestamp())
+        lines = metrics(entries, now, boot_id(), active, checked_at)
     except (OSError, subprocess.SubprocessError, ValueError, TypeError, KeyError):
+        now = int(datetime.now(UTC).timestamp())
         publish(STATE, [f"zupzup_backup_monitor_last_run_timestamp_seconds {now}",
                         "zupzup_backup_monitor_success 0"])
         return 1
