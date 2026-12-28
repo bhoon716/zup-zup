@@ -1,4 +1,7 @@
 services:
+  prometheus:
+    volumes:
+      - ./prometheus/rules/alert-delivery.yml:/etc/prometheus/rules/alert-delivery.yml:ro
   alertmanager:
     image: ${ALERTMANAGER_IMAGE:?ALERTMANAGER_IMAGE must be an approved prom/alertmanager digest}
     container_name: ${ALERTMANAGER_CONTAINER_NAME:-sugang-helper-alertmanager}

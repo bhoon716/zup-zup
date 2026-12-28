@@ -98,6 +98,10 @@ loki.process "healthcheck" {
     source = "timestamp"
     format = "RFC3339"
   }
+  stage.drop {
+    older_than = "720h"
+    drop_counter_reason = "outside_loki_retention"
+  }
   stage.label_drop {
     values = ["filename"]
   }

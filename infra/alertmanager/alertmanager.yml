@@ -9,8 +9,20 @@ route:
   group_wait: 30s
   group_interval: 1m
   repeat_interval: 4h
+  routes:
+    - matchers:
+        - severity="critical"
+      receiver: operations-slack
+      group_wait: 10s
+      group_interval: 1m
+      repeat_interval: 1h
 
 inhibit_rules:
+  - source_matchers:
+      - alertname="AlloyMetricsUnavailable"
+    target_matchers:
+      - alertname="AlloyLogTelemetryUnavailable"
+    equal: [job, instance]
   - source_matchers:
       - alertname="HostStorageCritical"
       - severity="critical"
@@ -50,6 +62,7 @@ receivers:
           {{ range .Alerts }}{{ if eq .Status "firing" }}상태: 경보 조건 충족 · 서비스 영향 확인 필요{{ end }}{{ if eq .Status "resolved" }}상태: 감지 조건 해제 · 실제 서비스 복구 여부 별도 확인{{ end }}
           {{ if eq .Labels.severity "critical" }}규칙 등급: 긴급(critical){{ end }}{{ if eq .Labels.severity "warning" }}규칙 등급: 경고(warning){{ end }}{{ if eq .Labels.severity "info" }}규칙 등급: 정보(info){{ end }}
           {{ if .Labels.channel }}채널: {{ .Labels.channel }}{{ end }}{{ if .Labels.provider }}제공자: {{ .Labels.provider }}{{ end }}
+          {{ if .Labels.category }}앱 알림 분류: {{ .Labels.category }}{{ end }}{{ if .Labels.outcome }}전송 결과: {{ .Labels.outcome }}{{ end }}
           감지 시각: {{ .StartsAt.Format "2006-01-02 15:04:05Z07:00" }}{{ if eq .Status "resolved" }} · 해제 시각: {{ .EndsAt.Format "2006-01-02 15:04:05Z07:00" }}{{ end }}
           {{ if eq .Labels.task "backup" }}대상: DB·첨부파일 백업{{ end }}{{ if eq .Labels.task "event_backup" }}대상: 중요 사건 로그 백업{{ end }}{{ if eq .Labels.task "storage" }}대상: 서버 저장 공간 점검{{ end }}
           {{ if eq .Status "firing" }}{{ if or (eq .Labels.task "backup") (eq .Labels.alertname "HostBackupStale") }}영향: 최신 복구용 사본을 확보하지 못했을 수 있습니다. 기존 백업이 사라졌다는 뜻은 아닙니다.
