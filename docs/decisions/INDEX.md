@@ -31,7 +31,7 @@
 | --- | --- | --- |
 | [DB 구조 변경의 Flyway 관리](2026-10-10-database-migration-policy.md) | Accepted | Flyway 사용 유지, 실행 시점·계정·배포 순서는 후속 논의 |
 | [DB 백업의 서버 보관·외부 수동 복사](2026-10-10-database-backup-policy.md) | Accepted | 서버에 백업을 보관하고 필요할 때 본인 PC 등으로 직접 다운로드 |
-| [최근 로그 조회와 과거 로그 압축 보관](2026-10-10-log-retention-policy.md) | Accepted | 최근 로그는 바로 조회하고 과거 로그는 압축 파일로 영구 보관, 최근 조회 기간은 미정 |
+| [최근 로그 조회와 과거 로그 압축 보관](2026-10-10-log-retention-policy.md) | Accepted | 일반 30일·중요 사본 180일·복구 14일, Docker 로그 재전송 방지(12/29 변경) |
 | [Swagger UI 문서 화면 제외](2026-10-11-api-documentation-policy.md) | Accepted | API 문서 화면 제공 제외, 명세 생성·주석·의존성 정리는 사용 관계 확인 후 상세 설계 |
 | [성공 데이터 직접 반환과 공통 오류 응답](2026-10-12-api-response-policy.md) | Accepted | 성공 공통 포장 제거, 오류 공통 형식 유지, 서버·프론트 응답 해석 함께 전환 |
 | [백엔드 정적 검사 도구는 PMD만 유지](2026-10-12-static-analysis-policy.md) | Accepted | Checkstyle 제거 방향, PMD 규칙 재선정, 기존 세부 형식 검사 일부 제외 |
