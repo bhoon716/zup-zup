@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import bhoon.sugang_helper.common.api.error.ErrorCode;
+import bhoon.sugang_helper.common.api.error.CustomException;
 import bhoon.sugang_helper.seatalert.api.NotificationChannel;
 import bhoon.sugang_helper.seatalert.notification.exception.NotificationProviderException;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -134,6 +135,32 @@ class NotificationProviderResilienceTest {
                 .tag("provider", provider.name()).counter().count()).isEqualTo(2);
         assertThat(meterRegistry.get("notification.provider.failure.sustained")
                 .tag("provider", provider.name()).gauge().value()).isZero();
+    }
+
+    @Test
+    @DisplayName("제공자 설정 실패는 HTTP 상태 없이도 집계하고 기기 키 누락은 제외한다")
+    void configurationFailuresAreMeasuredWithoutChangingRetryability() {
+
+        assertThatThrownBy(() -> resilience.execute(NotificationChannel.DISCORD, () -> {
+            throw new NotificationProviderException(ErrorCode.DISCORD_SEND_ERROR, false, "BOT_TOKEN_MISSING", null, null);
+        })).isInstanceOf(NotificationProviderException.class).extracting("retryable").isEqualTo(false);
+        assertThatThrownBy(() -> resilience.execute(NotificationChannel.WEB, () -> {
+            throw new CustomException(ErrorCode.WEB_PUSH_NOT_INITIALIZED);
+        })).isInstanceOf(NotificationProviderException.class).extracting("retryable").isEqualTo(true);
+        assertThatThrownBy(() -> resilience.execute(NotificationChannel.WEB, () -> {
+            throw new CustomException(ErrorCode.WEB_PUSH_MISSING_KEYS);
+        })).isInstanceOf(NotificationProviderException.class).extracting("retryable").isEqualTo(false);
+        assertThatThrownBy(() -> resilience.execute(NotificationChannel.EMAIL, () -> {
+            throw new NotificationProviderException(ErrorCode.EMAIL_SEND_ERROR, true, "SMTP_AUTHENTICATION_FAILED", null, null);
+        })).isInstanceOf(NotificationProviderException.class).extracting("retryable").isEqualTo(true);
+
+
+        for (NotificationChannel provider : NotificationChannel.values()) {
+            assertThat(meterRegistry.get("notification.provider.authorization.failures")
+                    .tag("provider", provider.name()).counter().count()).isEqualTo(1);
+            assertThat(meterRegistry.get("notification.provider.failure.sustained")
+                    .tag("provider", provider.name()).gauge().value()).isZero();
+        }
     }
 
     @Test

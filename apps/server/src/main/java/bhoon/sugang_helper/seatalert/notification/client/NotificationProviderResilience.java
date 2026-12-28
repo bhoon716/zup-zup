@@ -121,6 +121,9 @@ public class NotificationProviderResilience implements AutoCloseable {
             NotificationProviderException normalized = normalize(provider, exception.getCause());
             boolean retryable = normalized.isRetryable();
             recordFailure(provider, retryable, normalized.getReason(), normalized.getStatusCode());
+            if (isAuthorizationOrConfigurationFailure(provider, normalized)) {
+                counter("notification.provider.authorization.failures", PROVIDER_TAG, provider.name()).increment();
+            }
             circuit.recordFailure(retryable, Instant.now(), failureThreshold, openDuration);
             throw normalized;
         }
@@ -154,12 +157,22 @@ public class NotificationProviderResilience implements AutoCloseable {
             counter("notification.provider.timeout", PROVIDER_TAG, provider.name()).increment();
         }
         if (statusCode != null) {
-            if (statusCode == 401 || statusCode == 403) {
-                counter("notification.provider.authorization.failures", PROVIDER_TAG, provider.name()).increment();
-            }
             counter("notification.provider.http.status", PROVIDER_TAG, provider.name(),
                     "status", Integer.toString(statusCode)).increment();
         }
+    }
+
+    private boolean isAuthorizationOrConfigurationFailure(NotificationChannel provider,
+                                                          NotificationProviderException failure) {
+        Integer status = failure.getStatusCode();
+        if (status != null && (status == 401 || status == 403)) {
+            return true;
+        }
+        return switch (provider) {
+            case DISCORD -> "BOT_TOKEN_MISSING".equals(failure.getReason());
+            case WEB -> failure.getErrorCode() == ErrorCode.WEB_PUSH_NOT_INITIALIZED;
+            case EMAIL -> "SMTP_AUTHENTICATION_FAILED".equals(failure.getReason());
+        };
     }
 
     private Counter counter(String name, String... tags) {

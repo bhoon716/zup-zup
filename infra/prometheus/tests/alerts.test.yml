@@ -640,4 +640,4 @@ tests:
               severity: "warning"
               provider: "WEB"
             exp_annotations:
-              summary: "알림 제공자 인증·권한 오류가 반복됩니다. 제공자 설정과 수신자 권한을 확인하세요."
+              summary: "알림 제공자 인증·권한·설정 오류가 반복됩니다. 제공자 설정과 수신자 권한을 확인하세요."
