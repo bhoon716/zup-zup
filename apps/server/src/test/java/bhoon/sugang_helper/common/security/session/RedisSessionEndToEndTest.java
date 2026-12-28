@@ -8,6 +8,7 @@ import static org.mockito.Mockito.when;
 
 import bhoon.sugang_helper.common.config.RedisConfig;
 import bhoon.sugang_helper.common.config.SecurityContextRepositoryConfig;
+import bhoon.sugang_helper.common.config.TestContainerFixtures;
 import bhoon.sugang_helper.common.security.exception.CustomAccessDeniedHandler;
 import bhoon.sugang_helper.common.security.exception.CustomAuthenticationEntryPoint;
 import bhoon.sugang_helper.common.web.GlobalExceptionHandler;
@@ -79,7 +80,6 @@ import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.utility.DockerImageName;
 
 @Tag("session")
 @Testcontainers(disabledWithoutDocker = false)
@@ -123,8 +123,8 @@ class RedisSessionEndToEndTest {
     private static final Duration THIRTY_DAYS = Duration.ofDays(30);
 
     @Container
-    private static final GenericContainer<?> REDIS = new GenericContainer<>(DockerImageName.parse("redis:6-alpine"))
-            .withExposedPorts(6379).waitingFor(Wait.forListeningPort());
+    private static final GenericContainer<?> REDIS = TestContainerFixtures.redis()
+            .waitingFor(Wait.forListeningPort());
 
     @LocalServerPort private int port;
 
@@ -142,8 +142,7 @@ class RedisSessionEndToEndTest {
 
     @DynamicPropertySource
     static void redisProperties(DynamicPropertyRegistry properties) {
-        properties.add("spring.data.redis.host", REDIS::getHost);
-        properties.add("spring.data.redis.port", () -> REDIS.getMappedPort(6379));
+        TestContainerFixtures.registerRedis(properties, REDIS);
     }
 
     @BeforeEach
