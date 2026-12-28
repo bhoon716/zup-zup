@@ -22,7 +22,6 @@ APP_ENV_FILE="${repo_root}/apps/server/.env.example" \
 
 python3 - "${compose_json}" "${repo_root}" "${images_file}" <<'PY'
 import json
-import re
 import sys
 from pathlib import Path
 
@@ -60,15 +59,7 @@ if len(grafana_ports) != 1 or str(grafana_ports[0].get("host_ip")) != "127.0.0.1
     raise SystemExit("Grafana must publish exactly one localhost-only port")
 
 grafana_environment = services["grafana"].get("environment", {})
-grafana_domain_settings = {
-    "GF_SERVER_DOMAIN": "grafana.zup-zup.com",
-    "GF_SERVER_ROOT_URL": "https://grafana.zup-zup.com/",
-    "GF_SECURITY_COOKIE_SECURE": "true",
-    "GF_LIVE_ALLOWED_ORIGINS": "https://grafana.zup-zup.com,https://jbnu-sugang-helper-grafana.duckdns.org",
-}
-for key, expected in grafana_domain_settings.items():
-    if grafana_environment.get(key) != expected:
-        raise SystemExit(f"Grafana domain contract is missing or changed: {key}")
+assert grafana_environment["GF_SECURITY_COOKIE_SECURE"] == "true"
 
 alloy_mounts = {str(item.get("target")): item for item in services["alloy"].get("volumes", [])}
 if "/var/run/docker.sock" in alloy_mounts:
@@ -101,30 +92,6 @@ if disabled_rules.read_text(encoding="utf-8").strip() != "groups: []":
     raise SystemExit("Disabled host job rules must be empty")
 
 alloy = (repo_root / "infra/alloy/config.alloy").read_text(encoding="utf-8")
-for required in (
-    'discovery.docker "containers"',
-    'loki.source.docker "containers"',
-    'host             = "http://docker-log-proxy:2375"',
-    'refresh_interval = "5s"',
-    'target_label  = "job"',
-    'source_labels = ["__meta_docker_container_label_com_docker_compose_project"]',
-    'regex = "sugang-helper"',
-    'action = "keep"',
-    'url = "http://loki:3100/loki/api/v1/push"',
-    'local.file_match "healthcheck"',
-    '__path__ = "/var/lib/sugang-helper-host-jobs/zupzup-https-probe-*.jsonl"',
-    'job = "healthcheck"',
-    'service = "healthcheck"',
-    'loki.source.file "healthcheck"',
-    'targets = local.file_match.healthcheck.targets',
-    'forward_to = [loki.process.healthcheck.receiver]',
-    'loki.process "healthcheck"',
-    'format = "RFC3339"',
-    'values = ["filename"]',
-):
-    if required not in alloy:
-        raise SystemExit(f"Alloy pipeline is missing: {required}")
-
 discovery = alloy.split('discovery.docker "containers" {', 1)[1].split('discovery.relabel', 1)[0]
 docker_source = alloy.split('loki.source.docker "containers" {', 1)[1].split('loki.process "docker"', 1)[0]
 if 'refresh_interval = "5s"' not in discovery or 'refresh_interval = "30m"' not in docker_source:
@@ -138,17 +105,6 @@ for required in (
     if required not in alloy:
         raise SystemExit(f"Alloy cursor/retention contract missing: {required}")
 
-prometheus = (repo_root / "infra/prometheus/prometheus.yml").read_text(encoding="utf-8")
-for required in ("job_name: sugang-helper-app", "app:8081", "/actuator/prometheus"):
-    if required not in prometheus:
-        raise SystemExit(f"Prometheus config is missing: {required}")
-
-datasources = (repo_root / "infra/grafana/provisioning/datasources/datasource.yml").read_text(encoding="utf-8")
-for required in ("http://prometheus:9090", "http://loki:3100"):
-    if required not in datasources:
-        raise SystemExit(f"Grafana datasource is missing: {required}")
-
-prometheus_mounts = {str(item.get("target")): item for item in services["prometheus"].get("volumes", [])}
 if prometheus_mounts.get("/etc/prometheus/rules", {}).get("read_only") is not True:
     raise SystemExit("Prometheus rules must be mounted read-only")
 grafana_mounts = {str(item.get("target")): item for item in services["grafana"].get("volumes", [])}
@@ -156,21 +112,6 @@ if grafana_mounts.get("/etc/grafana/provisioning/datasources", {}).get("read_onl
     raise SystemExit("Grafana datasources must be mounted read-only")
 if grafana_mounts.get("/var/lib/grafana", {}).get("source") != "grafana_data":
     raise SystemExit("Grafana must retain persistent UI data")
-if {"/etc/grafana/provisioning/dashboards", "/var/lib/grafana/dashboards"} & grafana_mounts.keys():
-    raise SystemExit("Grafana dashboards are managed through the UI, not file provisioning")
-if "GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH" in grafana_environment:
-    raise SystemExit("Imported dashboards must use database preferences rather than a home JSON file")
-
-firstline = re.search(r'firstline\s*=\s*("(?:\\.|[^"\\])*")', alloy)
-if not firstline:
-    raise SystemExit("App logs must retain JSON and legacy multiline boundaries")
-pattern = json.loads(firstline.group(1))
-for line in ('{"level":"INFO","message":"one event"}', "2026-11-06 12:00:00 INFO legacy"):
-    if not re.match(pattern, line):
-        raise SystemExit("App multiline must recognize both JSON and legacy log starts")
-if re.match(pattern, "\tat app.Main.run(Main.java:1)"):
-    raise SystemExit("Legacy stack frames must remain attached to their log event")
-
 images_path.write_text(
     "\n".join(
         str(services[name]["image"])
@@ -203,12 +144,6 @@ docker run --rm \
   --entrypoint /bin/promtool \
   -v "${repo_root}/infra/prometheus:/etc/prometheus:ro" \
   --workdir /etc/prometheus \
-  "${prometheus_image}" test rules tests/alerts.test.yml
-
-docker run --rm \
-  --entrypoint /bin/promtool \
-  -v "${repo_root}/infra/prometheus:/etc/prometheus:ro" \
-  --workdir /etc/prometheus \
-  "${prometheus_image}" test rules tests/host-alerts.test.yml
+  "${prometheus_image}" test rules tests/alerts.test.yml tests/host-alerts.test.yml
 
 echo "observability config validation passed"

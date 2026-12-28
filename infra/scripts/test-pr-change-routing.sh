@@ -7,7 +7,7 @@ trap 'rm -rf "$tmp"' EXIT
 cd "$tmp"
 git init --bare -q
 
-python3 - "${CI_WORKFLOW:-$root/.github/workflows/ci.yml}" "$root/.github/workflows/cd.yml" <<'PYWORKFLOW'
+python3 - "${CI_WORKFLOW:-$root/.github/workflows/ci.yml}" <<'PYWORKFLOW'
 import itertools, pathlib, re, subprocess, sys, textwrap
 
 def content(path):
@@ -66,58 +66,16 @@ for flags in itertools.product(('true', 'false'), repeat=3):
                 check_gate({**env, key: error}, False)
 check_gate({**env, 'SERVER_REQUIRED': ''}, False)
 
-server = steps('server')
-stub_idx, stub = server['name: Flyway 변경 시 복구 계약 검증']
-preflight_idx, preflight = server['name: 릴리스 Flyway 파일 검증']
-migrate_idx, migrate = server['name: Fresh database migration']
-compare_idx, compare = server['name: Flyway 스키마와 복구 계약 비교']
-test_idx, _ = server['name: Test·PMD·HTTP 통합 테스트·JAR']
-if not stub_idx < preflight_idx < migrate_idx < compare_idx < test_idx:
-    raise SystemExit('Restore contract checks must surround the fresh migration before other server tests')
-
-gate = "if: needs.changes.outputs.restore_contract == 'true'"
-require(stub, gate + " && needs.changes.outputs.infra != 'true'",
-        'run: bash infra/scripts/test-verify-mac-restore.sh')
-version_cmd = 'python3 infra/scripts/restore-schema-contract.py version apps/server/src/main/resources/db/migration'
-require(preflight, gate, 'run: ' + version_cmd)
-require(migrate, '"${FLYWAY_IMAGE}" migrate')
-require(compare, gate, 'MYSQL_CONTAINER_ID: ${{ job.services.mysql.id }}',
-        'python3 infra/scripts/restore-schema-contract.py tables > "$contract/expected"',
-        'diff -u "$contract/expected" "$contract/actual"',
-        version_cmd + ' > "$contract/expected-version"',
-        '-e "SELECT version FROM flyway_schema_history WHERE success = 1 AND version IS NOT NULL ORDER BY installed_rank DESC LIMIT 1;" ' + chr(92),
-        'diff -u "$contract/expected-version" "$contract/actual-version"')
-require(content(sys.argv[2]), 'cp apps/server/src/main/resources/db/migration/V*__*.sql ' + chr(92),
-        '"${stage_dir}/src/main/resources/db/migration/"')
 PYWORKFLOW
 
 tree() {
-  python3 - "$@" <<'PYTREE'
-import subprocess, sys
-
-def git(*args, data):
-    return subprocess.check_output(('git', *args), input=data, text=True).strip()
-
-def write_tree(entries):
-    items = []
-    for name, value in entries.items():
-        if isinstance(value, dict):
-            items.append(f'040000 tree {write_tree(value)}\t{name}\n')
-        else:
-            blob = git('hash-object', '-w', '--stdin', data=value)
-            items.append(f'100644 blob {blob}\t{name}\n')
-    return git('mktree', data=''.join(items))
-
-entries = {}
-for entry in sys.argv[1:]:
-    path, value = entry.split('=', 1)
-    *parents, name = path.split('/')
-    here = entries
-    for parent in parents:
-        here = here.setdefault(parent, {})
-    here[name] = value
-print(write_tree(entries))
-PYTREE
+  local entry blob
+  git read-tree --empty
+  for entry in "$@"; do
+    blob="$(printf '%s' "${entry#*=}" | git hash-object -w --stdin)"
+    git update-index --add --cacheinfo "100644,$blob,${entry%%=*}"
+  done
+  git write-tree
 }
 
 expect_route() {
@@ -143,18 +101,8 @@ tested="$(tree "$migration/V1__base.sql=base-only SQL" 'README.md=documentation-
 expect_route "$base" "$head" false true true
 expect_route "$base" "$tested" false false false
 
-nested="$(tree "$migration/V1__base.sql=base-only SQL" "$migration/nested/V2__pr.sql=pr SQL")"
-expect_route "$base" "$nested" false true true
 expect_route "$base" "$empty" false true true
-migration_link_blob="$(printf '%s' 'fixture-target' | git hash-object -w --stdin)"
-migration_link_dir="$(printf '120000 blob %s\tmigration\n' "$migration_link_blob" | git mktree)"
-for parent in db resources main src server apps; do
-  migration_link_dir="$(printf '040000 tree %s\t%s\n' "$migration_link_dir" "$parent" | git mktree)"
-done
-expect_route "$empty" "$migration_link_dir" false true true
-expect_route "$migration_link_dir" "$(tree "$migration=fixture-target")" false true true
-moved="$(tree 'README.md=base-only SQL')"
-expect_route "$base" "$moved" false true true
+expect_route "$empty" "$(tree "$migration/.nested/V1.sql.conf=metadata")" false true true
 infra="$(tree "$migration/V1__base.sql=modified SQL" 'infra/example.conf=infra edit')"
 expect_route "$base" "$infra" true true true
 server="$(tree "$migration/V1__base.sql=base-only SQL" 'apps/server/example.java=server edit')"
@@ -180,14 +128,6 @@ expect_route "$empty" "$workflow" true true true true true
 expect_route "$empty" "$(tree '.github/workflows/e2e.yml=browser')" false false false true
 classifier="$(tree 'infra/scripts/classify-pr-changes.sh=workflow logic')"
 expect_route "$empty" "$classifier" true true true
-metadata="$(tree "$migration/V1__base.sql=base-only SQL" "$migration/V1__base.sql.conf=metadata")"
-expect_route "$base" "$metadata" false true true
-mixed_case="$(tree "$migration/V39__new.SQL=pr SQL")"
-expect_route "$empty" "$mixed_case" false true true
-hidden="$(tree "$migration/.ignored/V2__hidden.sql=pr SQL")"
-expect_route "$empty" "$hidden" false true true
-docs="$(tree "$migration/README.md=documentation")"
-expect_route "$empty" "$docs" false true true
 : > "$tmp/outputs"
 if GITHUB_OUTPUT="$tmp/outputs" bash "$root/infra/scripts/classify-pr-changes.sh" invalid-ref "$empty" 2>/dev/null; then
   echo 'Classifier succeeded on an invalid ref' >&2

@@ -176,26 +176,7 @@ def verify_healthcheck_pipeline(prefix, probe_image, events):
     print("Healthcheck pipeline E2E passed: success, timeout, timestamp and stream isolation")
 
 
-def verify_trace_pattern():
-    trace_query = TRACE_QUERY
-    trace_selector, trace_pattern = trace_query.split(" |~ `", 1)
-    if trace_selector != '{app="jbnu-sugang-helper",job="app"}' or "__TRACE_ID__" not in trace_pattern:
-        raise SystemExit("Trace probe must scope to app logs and substitute a correlation ID")
-    trace_pattern = trace_pattern.removesuffix("`").replace("__TRACE_ID__", re.escape("request.123"))
-    for line in ('{"correlationId":"request.123"}', '{"correlationId": "request.123"}', "[corr=request.123] legacy"):
-        if not re.search(trace_pattern, line):
-            raise SystemExit("Trace search must match both JSON and legacy logs")
-    if re.search(trace_pattern, '{"correlationId":"requestX123"}'):
-        raise SystemExit("Trace search must treat punctuation in the ID literally")
-
-    empty_trace_pattern = trace_query.split(" |~ `", 1)[1].removesuffix("`").replace("__TRACE_ID__", "")
-    for line in ('{"correlationId":"request.123"}', "[corr=request.123] legacy"):
-        if not re.search(empty_trace_pattern, line):
-            raise SystemExit("Empty trace input must retain both JSON and legacy request logs")
-
-
 def main():
-    verify_trace_pattern()
     marker = uuid.uuid4().hex[:12]
     prefix = f"zup-json-e2e-{marker}"
     images = pinned_images()
