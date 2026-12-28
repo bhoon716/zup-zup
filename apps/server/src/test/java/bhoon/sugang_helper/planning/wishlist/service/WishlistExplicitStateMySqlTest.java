@@ -8,6 +8,7 @@ import bhoon.sugang_helper.academic.course.repository.CourseRepository;
 import bhoon.sugang_helper.academic.course.service.CourseCatalogQueryService;
 import bhoon.sugang_helper.common.api.error.CustomException;
 import bhoon.sugang_helper.common.api.error.ErrorCode;
+import bhoon.sugang_helper.common.config.TestContainerFixtures;
 import bhoon.sugang_helper.identity.user.entity.User;
 import bhoon.sugang_helper.identity.user.enums.Role;
 import bhoon.sugang_helper.identity.user.repository.UserRepository;
@@ -52,7 +53,7 @@ class WishlistExplicitStateMySqlTest {
     private static final String EQUIVALENT_KEY = "2026:2:abc:01";
 
     @Container
-    static final MySQLContainer<?> MYSQL = new MySQLContainer<>("mysql:8.4");
+    static final MySQLContainer<?> MYSQL = TestContainerFixtures.mysql();
 
     @Autowired private WishlistService wishlistService;
 
@@ -70,10 +71,7 @@ class WishlistExplicitStateMySqlTest {
 
     @DynamicPropertySource
     static void dataSource(DynamicPropertyRegistry properties) {
-        properties.add("spring.datasource.url", MYSQL::getJdbcUrl);
-        properties.add("spring.datasource.username", MYSQL::getUsername);
-        properties.add("spring.datasource.password", MYSQL::getPassword);
-        properties.add("spring.datasource.driver-class-name", MYSQL::getDriverClassName);
+        TestContainerFixtures.registerMySql(properties, MYSQL);
     }
 
     @Test

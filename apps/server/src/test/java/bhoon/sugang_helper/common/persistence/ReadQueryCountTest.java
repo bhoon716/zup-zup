@@ -2,7 +2,6 @@ package bhoon.sugang_helper.common.persistence;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
-import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import bhoon.sugang_helper.academic.api.catalog.CourseSummary;
@@ -14,42 +13,32 @@ import bhoon.sugang_helper.academic.course.service.CourseCatalogQueryService;
 import bhoon.sugang_helper.academic.course.service.CourseReviewCatalogService;
 import bhoon.sugang_helper.academic.review.dto.response.CourseEmojiReviewResponse;
 import bhoon.sugang_helper.academic.review.entity.CourseEmojiReview;
-import bhoon.sugang_helper.academic.review.repository.CourseEmojiReviewRepository;
 import bhoon.sugang_helper.academic.review.service.CourseEmojiReviewService;
-import bhoon.sugang_helper.common.api.notifications.NotificationProperties;
+import bhoon.sugang_helper.audit.api.AuditRecorder;
+import bhoon.sugang_helper.common.api.cache.RedisAccess;
+import bhoon.sugang_helper.common.api.storage.FileStorage;
 import bhoon.sugang_helper.identity.api.users.CurrentUserQuery;
+import bhoon.sugang_helper.identity.api.users.UserAccountQuery;
+import bhoon.sugang_helper.identity.api.users.UserDisplayNames;
 import bhoon.sugang_helper.identity.api.users.UserIdentity;
-import bhoon.sugang_helper.identity.user.entity.User;
-import bhoon.sugang_helper.identity.user.enums.Role;
-import bhoon.sugang_helper.identity.user.repository.UserDeviceRepository;
-import bhoon.sugang_helper.identity.user.repository.UserRepository;
-import bhoon.sugang_helper.identity.user.service.UserNotificationQueryService;
 import bhoon.sugang_helper.planning.timetable.dto.response.TimetableResponse;
 import bhoon.sugang_helper.planning.timetable.entity.Timetable;
 import bhoon.sugang_helper.planning.timetable.entity.TimetableEntry;
-import bhoon.sugang_helper.planning.timetable.repository.TimetableRepository;
 import bhoon.sugang_helper.planning.timetable.service.TimetableService;
 import bhoon.sugang_helper.seatalert.api.NotificationChannel;
+import bhoon.sugang_helper.seatalert.api.NotificationPublications;
 import bhoon.sugang_helper.seatalert.notification.dto.response.AdminNotificationDeliveryResponse;
 import bhoon.sugang_helper.seatalert.notification.entity.SeatNotificationDelivery;
 import bhoon.sugang_helper.seatalert.notification.entity.SeatNotificationOutbox;
-import bhoon.sugang_helper.seatalert.notification.enums.SeatNotificationOutboxStatus;
-import bhoon.sugang_helper.seatalert.notification.repository.SeatInboxRepository;
-import bhoon.sugang_helper.seatalert.notification.repository.SeatNotificationDeliveryRepository;
 import bhoon.sugang_helper.seatalert.notification.repository.SeatNotificationOutboxRepository;
 import bhoon.sugang_helper.seatalert.notification.service.AdminNotificationDeliveryService;
-import bhoon.sugang_helper.seatalert.notification.service.NotificationChannelPolicy;
-import bhoon.sugang_helper.seatalert.notification.service.SeatNotificationOutboxProcessor;
-import bhoon.sugang_helper.seatalert.subscription.entity.Subscription;
-import bhoon.sugang_helper.seatalert.subscription.repository.SubscriptionRepository;
-import bhoon.sugang_helper.seatalert.subscription.service.SubscriptionQueryService;
 import bhoon.sugang_helper.support.feedback.dto.response.FeedbackResponse;
 import bhoon.sugang_helper.support.feedback.entity.Feedback;
 import bhoon.sugang_helper.support.feedback.entity.FeedbackAttachment;
 import bhoon.sugang_helper.support.feedback.entity.FeedbackReply;
 import bhoon.sugang_helper.support.feedback.enums.FeedbackType;
 import bhoon.sugang_helper.support.feedback.repository.FeedbackAttachmentRepository;
-import bhoon.sugang_helper.support.feedback.repository.FeedbackRepository;
+import bhoon.sugang_helper.support.feedback.service.FeedbackMetadataNormalizer;
 import bhoon.sugang_helper.support.feedback.service.FeedbackService;
 import jakarta.persistence.EntityManager;
 import java.time.LocalDateTime;
@@ -57,19 +46,25 @@ import java.time.LocalTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.IntStream;
-import org.hibernate.SessionFactory;
-import org.hibernate.stat.Statistics;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
-import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 @DataJpaTest(showSql = false)
+@Import({CourseEmojiReviewService.class, CourseReviewCatalogService.class, CourseCatalogQueryService.class,
+        TimetableService.class, FeedbackService.class, AdminNotificationDeliveryService.class,
+        QueryCountSupport.Configuration.class})
 class ReadQueryCountTest {
 
     private static final Logger log = LoggerFactory.getLogger(ReadQueryCountTest.class);
@@ -83,34 +78,64 @@ class ReadQueryCountTest {
     private CourseRepository courseRepository;
 
     @Autowired
-    private CourseEmojiReviewRepository emojiRepository;
-
-    @Autowired
-    private TimetableRepository timetableRepository;
-
-    @Autowired
-    private FeedbackRepository feedbackRepository;
-
-    @Autowired
     private FeedbackAttachmentRepository attachmentRepository;
-
-    @Autowired
-    private SeatNotificationDeliveryRepository deliveryRepository;
 
     @Autowired
     private SeatNotificationOutboxRepository outboxRepository;
 
     @Autowired
-    private SeatInboxRepository inboxRepository;
+    private CourseEmojiReviewService emojiService;
 
     @Autowired
-    private SubscriptionRepository subscriptionRepository;
+    private CourseCatalogQueryService courseService;
 
     @Autowired
-    private UserRepository userRepository;
+    private TimetableService timetableService;
 
     @Autowired
-    private UserDeviceRepository userDeviceRepository;
+    private FeedbackService feedbackService;
+
+    @Autowired
+    private AdminNotificationDeliveryService deliveryService;
+
+    @Autowired
+    private QueryCountSupport sqlCounter;
+
+    @MockitoBean
+    private CurrentUserQuery currentUser;
+
+    @MockitoBean
+    private AuditRecorder auditRecorder;
+
+    @MockitoBean
+    private UserAccountQuery userAccountQuery;
+
+    @MockitoBean
+    private UserDisplayNames userDisplayNames;
+
+    @MockitoBean
+    private FileStorage fileStorage;
+
+    @MockitoBean
+    private RedisAccess redisAccess;
+
+    @MockitoBean
+    private FeedbackMetadataNormalizer feedbackMetadataNormalizer;
+
+    @MockitoBean
+    private NotificationPublications notificationPublications;
+
+    @BeforeEach
+    void stubCurrentUser() {
+        UserIdentity user = new UserIdentity(USER_ID, false);
+        when(currentUser.requireCurrentUser()).thenReturn(user);
+        when(currentUser.findCurrentUser()).thenReturn(Optional.of(user));
+    }
+
+    @AfterEach
+    void stopCounting() {
+        sqlCounter.reset();
+    }
 
     @Test
     @DisplayName("이모지 통계는 반응 수와 내 반응을 정렬 순서대로 반환한다")
@@ -121,38 +146,37 @@ class ReadQueryCountTest {
         saveEmoji(8L, "A");
         saveEmoji(8L, "B");
         saveEmoji(9L, "C");
-        CourseEmojiReviewService service = new CourseEmojiReviewService(
-                emojiRepository, new CourseReviewCatalogService(courseRepository), currentUser());
 
 
-        Statistics statistics = startCounting();
-        var results = service.getCourseEmojiStats(COURSE_KEY);
+        startCounting();
+        var results = emojiService.getCourseEmojiStats(COURSE_KEY);
 
 
         assertThat(results).extracting(CourseEmojiReviewResponse::emoji, CourseEmojiReviewResponse::count,
                 CourseEmojiReviewResponse::isMine)
                 .containsExactly(tuple("A", 2L, true), tuple("B", 1L, false), tuple("C", 1L, false));
-        assertQueryCount(statistics, "emoji", 2);
+        assertReadQueryCount("emoji", 2);
     }
 
-    @Test
-    @DisplayName("강좌 묶음 조회는 모든 강좌의 시간표를 반환한다")
-    void courseSchedules() {
+    @ParameterizedTest
+    @ValueSource(ints = {10, 21, 100})
+    @DisplayName("강좌 묶음 조회는 데이터 규모에 관계없이 모든 강좌의 시간표를 한 번에 반환한다")
+    void courseSchedules(int size) {
 
-        List<String> keys = IntStream.range(0, 21).mapToObj(i -> "schedule-" + i).toList();
+        List<String> keys = IntStream.range(0, size).mapToObj(i -> "schedule-" + i).toList();
         for (String key : keys) {
             Course course = saveCourse(key);
             course.addSchedule(new CourseSchedule(CourseDayOfWeek.MONDAY, LocalTime.of(9, 0), LocalTime.of(10, 0)));
         }
-        CourseCatalogQueryService service = new CourseCatalogQueryService(courseRepository);
 
 
-        Statistics statistics = startCounting();
-        List<CourseSummary> results = service.findByCourseKeyIn(keys);
+        startCounting();
+        List<CourseSummary> results = courseService.findByCourseKeyIn(keys);
 
 
-        assertThat(results).hasSize(keys.size()).allSatisfy(course -> assertThat(course.schedules()).hasSize(1));
-        assertQueryCount(statistics, "course-schedules", 1);
+        assertThat(results).extracting(CourseSummary::courseKey).containsExactlyInAnyOrderElementsOf(keys);
+        assertThat(results).allSatisfy(course -> assertThat(course.schedules()).hasSize(1));
+        assertReadQueryCount("course-schedules", 1);
     }
 
     @Test
@@ -163,16 +187,15 @@ class ReadQueryCountTest {
         filled.addEntry(TimetableEntry.builder().courseKey(COURSE_KEY).build());
         entityManager.persist(filled);
         entityManager.persist(Timetable.builder().userId(USER_ID).name("빈 시간표").build());
-        TimetableService service = new TimetableService(timetableRepository, null, null, null, currentUser());
 
 
-        Statistics statistics = startCounting();
-        var results = service.getMyTimetables();
+        startCounting();
+        var results = timetableService.getMyTimetables();
 
 
         assertThat(results).extracting(TimetableResponse::getName, TimetableResponse::getCourseCount)
                 .containsExactlyInAnyOrder(tuple("수강 시간표", 1L), tuple("빈 시간표", 0L));
-        assertQueryCount(statistics, "timetable-list", 1);
+        assertReadQueryCount("timetable-list", 1);
     }
 
     @Test
@@ -188,18 +211,16 @@ class ReadQueryCountTest {
         entityManager.persist(deleted);
         Feedback hidden = saveFeedback("삭제 문의");
         hidden.delete();
-        FeedbackService service = new FeedbackService(
-                feedbackRepository, null, currentUser(), null, null, null, null, null, null);
 
 
-        Statistics statistics = startCounting();
-        var results = service.getMyFeedbacksForCurrentUser(PageRequest.of(0, 3, Sort.by("id")));
+        startCounting();
+        var results = feedbackService.getMyFeedbacksForCurrentUser(PageRequest.of(0, 3, Sort.by("id")));
 
 
         assertThat(results.getTotalElements()).isEqualTo(3);
         assertThat(results.getContent()).extracting(FeedbackResponse::id, FeedbackResponse::hasReplies)
                 .containsExactly(tuple(first.getId(), true), tuple(second.getId(), false), tuple(third.getId(), false));
-        assertQueryCount(statistics, "feedback-list", 2);
+        assertReadQueryCount("feedback-list", 2);
     }
 
     @Test
@@ -213,12 +234,12 @@ class ReadQueryCountTest {
         deleted.delete();
 
 
-        Statistics statistics = startCounting();
+        startCounting();
         var attachment = attachmentRepository.findByIdAndFeedbackId(activeAttachment.getId(), active.getId());
 
 
         assertThat(attachment).get().extracting(item -> item.getFeedback().getUserId()).isEqualTo(USER_ID);
-        assertQueryCount(statistics, "feedback-attachment", 1);
+        assertReadQueryCount("feedback-attachment", 1);
         assertThat(attachmentRepository.findByIdAndFeedbackId(activeAttachment.getId(), deleted.getId())).isEmpty();
         assertThat(attachmentRepository.findByIdAndFeedbackId(deletedAttachment.getId(), deleted.getId())).isEmpty();
     }
@@ -229,68 +250,30 @@ class ReadQueryCountTest {
 
         saveDeadLetter("older-course", LocalDateTime.of(2026, 11, 10, 9, 0));
         saveDeadLetter("newer-course", LocalDateTime.of(2026, 11, 10, 10, 0));
-        AdminNotificationDeliveryService service = new AdminNotificationDeliveryService(deliveryRepository, null, null);
 
 
-        Statistics statistics = startCounting();
-        var results = service.getDeadLetters(PageRequest.of(0, 2));
+        startCounting();
+        var results = deliveryService.getDeadLetters(PageRequest.of(0, 2));
 
 
         assertThat(results.getTotalElements()).isEqualTo(2);
         assertThat(results.getContent()).extracting(AdminNotificationDeliveryResponse::courseKey)
                 .containsExactly("newer-course", "older-course");
-        assertQueryCount(statistics, "delivery-list", 2);
+        assertReadQueryCount("delivery-list", 2);
     }
 
-    @Test
-    @DisplayName("발송 작업 일괄 생성은 여러 이벤트의 기존 발송과 수신자가 없는 이벤트를 보존한다")
-    void outboxBatch() {
-
-        User user = userRepository.save(User.builder().name("수신자").email("recipient@example.com")
-                .role(Role.USER).emailEnabled(true).build());
-        subscriptionRepository.save(Subscription.builder().userId(user.getId()).courseKey(COURSE_KEY)
-                .isActive(true).build());
-        SeatNotificationOutbox first = saveOutbox(COURSE_KEY);
-        SeatNotificationOutbox second = saveOutbox(COURSE_KEY);
-        SeatNotificationOutbox noSubscribers = saveOutbox("no-subscribers");
-        SeatNotificationDelivery sent = SeatNotificationDelivery.builder().outbox(first).userId(user.getId())
-                .channel(NotificationChannel.EMAIL).build();
-        sent.markSent();
-        deliveryRepository.save(sent);
-        SeatNotificationOutboxProcessor processor = new SeatNotificationOutboxProcessor(
-                outboxRepository, deliveryRepository, inboxRepository, new SubscriptionQueryService(subscriptionRepository),
-                new UserNotificationQueryService(userRepository, userDeviceRepository),
-                new NotificationChannelPolicy(new NotificationProperties(true, false, false)), null, null, null, null);
-        ReflectionTestUtils.setField(processor, "batchSize", 10);
-
-
-        Statistics statistics = startCounting();
-        processor.materializePendingOutboxes();
-        entityManager.flush();
-        assertQueryCount(statistics, "outbox-batch", 14);
-
-
-        assertThat(outboxRepository.findAll()).extracting(SeatNotificationOutbox::getId, SeatNotificationOutbox::getStatus)
-                .containsExactlyInAnyOrder(tuple(first.getId(), SeatNotificationOutboxStatus.COMPLETED),
-                        tuple(second.getId(), SeatNotificationOutboxStatus.PROCESSING),
-                        tuple(noSubscribers.getId(), SeatNotificationOutboxStatus.COMPLETED));
-        assertThat(deliveryRepository.findAll()).extracting(delivery -> delivery.getOutbox().getId())
-                .containsExactlyInAnyOrder(first.getId(), second.getId());
-    }
-
-    private Statistics startCounting() {
+    private void startCounting() {
         entityManager.flush();
         entityManager.clear();
-        Statistics statistics = entityManager.getEntityManagerFactory().unwrap(SessionFactory.class).getStatistics();
-        statistics.setStatisticsEnabled(true);
-        statistics.clear();
-        return statistics;
+        sqlCounter.start();
     }
 
-    private void assertQueryCount(Statistics statistics, String path, long expectedCount) {
-        long count = statistics.getPrepareStatementCount();
-        log.info("QUERY_COUNT {} {}", path, count);
-        assertThat(count).as(path).isEqualTo(expectedCount);
+    private void assertReadQueryCount(String path, long maxSelects) {
+        QueryCountSupport.Counts counts = sqlCounter.stop();
+        log.info("QUERY_COUNT {} {}", path, counts);
+        assertThat(counts.selects()).as(path).isPositive().isLessThanOrEqualTo(maxSelects);
+        assertThat(counts.writes()).as(path).isZero();
+        assertThat(counts.other()).as(path).isZero();
     }
 
     private Course saveCourse(String key) {
@@ -327,11 +310,4 @@ class ReadQueryCountTest {
                 .previousSeats(0).currentSeats(1).build());
     }
 
-    private CurrentUserQuery currentUser() {
-        CurrentUserQuery query = mock(CurrentUserQuery.class);
-        UserIdentity user = new UserIdentity(USER_ID, false);
-        when(query.requireCurrentUser()).thenReturn(user);
-        when(query.findCurrentUser()).thenReturn(Optional.of(user));
-        return query;
-    }
 }

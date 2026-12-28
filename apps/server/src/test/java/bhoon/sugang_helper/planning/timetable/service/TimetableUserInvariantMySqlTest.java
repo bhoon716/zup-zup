@@ -6,12 +6,14 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import bhoon.sugang_helper.academic.api.catalog.CourseCatalog;
 import bhoon.sugang_helper.common.api.error.CustomException;
 import bhoon.sugang_helper.common.api.error.ErrorCode;
+import bhoon.sugang_helper.common.config.TestContainerFixtures;
 import bhoon.sugang_helper.identity.user.entity.User;
 import bhoon.sugang_helper.identity.user.enums.Role;
 import bhoon.sugang_helper.identity.user.repository.UserRepository;
 import bhoon.sugang_helper.identity.user.service.UserIdentityQueryService;
 import bhoon.sugang_helper.identity.user.service.UserOAuthAccountService;
 import bhoon.sugang_helper.planning.timetable.dto.request.TimetableRequest;
+import jakarta.persistence.EntityManager;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.util.ArrayList;
@@ -64,6 +66,8 @@ class TimetableUserInvariantMySqlTest {
 
     static final String OWNER_EMAIL = "timetable-user-invariants@example.invalid";
     private static final String EXISTING_PRIMARY = "기존 대표";
+    private static final String SUCCESSOR_NAME = "승계할 시간표";
+    private static final String WAITING_TIMETABLE = "대기한 시간표";
     private static final String OTHER_EMAIL = "timetable-independent-user@example.invalid";
     private static final int TIMETABLE_LIMIT = 10;
     private static final int REQUEST_TIMEOUT_SECONDS = 15;
@@ -84,7 +88,7 @@ class TimetableUserInvariantMySqlTest {
             """;
 
     @Container
-    static final MySQLContainer<?> MYSQL = new MySQLContainer<>("mysql:8.4")
+    static final MySQLContainer<?> MYSQL = TestContainerFixtures.mysql()
             .withEnv("MYSQL_ROOT_HOST", "%")
             .withUrlParam("connectTimeout", "5000")
             .withUrlParam("socketTimeout", "30000")
@@ -95,15 +99,13 @@ class TimetableUserInvariantMySqlTest {
     @Autowired private UserRepository userRepository;
     @Autowired private PlatformTransactionManager transactionManager;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private EntityManager entityManager;
 
     private Long ownerId;
 
     @DynamicPropertySource
     static void dataSource(DynamicPropertyRegistry properties) {
-        properties.add("spring.datasource.url", MYSQL::getJdbcUrl);
-        properties.add("spring.datasource.username", MYSQL::getUsername);
-        properties.add("spring.datasource.password", MYSQL::getPassword);
-        properties.add("spring.datasource.driver-class-name", MYSQL::getDriverClassName);
+        TestContainerFixtures.registerMySql(properties, MYSQL);
     }
 
     @BeforeEach
@@ -123,6 +125,23 @@ class TimetableUserInvariantMySqlTest {
         assertThat(second).contains(ErrorCode.MAX_TIMETABLE_LIMIT_EXCEEDED);
         assertThat(timetableNames(ownerId)).hasSize(TIMETABLE_LIMIT).contains("첫 생성").doesNotContain("두 번째 생성");
         assertThat(primaryNames(ownerId)).containsExactly("첫 생성");
+    }
+
+    @Test
+    @DisplayName("시간표가 8개일 때 동시 대표 생성은 둘 다 성공하고 마지막 시간표만 대표가 된다")
+    void concurrentPrimaryCreationsBothSucceedWhenSlotsRemain() throws Exception {
+        create(EXISTING_PRIMARY, true);
+        for (int index = 1; index < TIMETABLE_LIMIT - 2; index++) {
+            create("기존 시간표-" + index, false);
+        }
+
+        Optional<ErrorCode> outcome = contend(() -> create("첫 대표 생성", true),
+                () -> create("마지막 대표 생성", true), false);
+
+        assertThat(outcome).isEmpty();
+        assertThat(timetableNames(ownerId)).hasSize(TIMETABLE_LIMIT)
+                .contains("첫 대표 생성", "마지막 대표 생성");
+        assertThat(primaryNames(ownerId)).containsExactly("마지막 대표 생성");
     }
 
     @Test
@@ -160,14 +179,57 @@ class TimetableUserInvariantMySqlTest {
     @DisplayName("대표 삭제와 대표 생성이 겹쳐도 기존 대표 해제와 승계 후 새 대표만 남는다")
     void primaryDeletionAndCreationSerialize() throws Exception {
         Long oldPrimary = create(EXISTING_PRIMARY, true);
-        create("승계할 시간표", false);
+        create(SUCCESSOR_NAME, false);
 
         Optional<ErrorCode> outcome = contend(() -> timetableService.deleteTimetable(oldPrimary),
                 () -> create("새 대표", true), false);
 
         assertThat(outcome).isEmpty();
-        assertThat(timetableNames(ownerId)).containsExactlyInAnyOrder("승계할 시간표", "새 대표");
+        assertThat(timetableNames(ownerId)).containsExactlyInAnyOrder(SUCCESSOR_NAME, "새 대표");
         assertThat(primaryNames(ownerId)).containsExactly("새 대표");
+    }
+
+    @Test
+    @DisplayName("일반 시간표 생성 중 유일한 대표 삭제가 대기하면 생성된 시간표가 대표를 승계한다")
+    void creationBeforePrimaryDeletionPromotesNewTimetable() throws Exception {
+        Long oldPrimary = create(EXISTING_PRIMARY, true);
+
+        Optional<ErrorCode> outcome = contend(() -> create(SUCCESSOR_NAME, false),
+                () -> timetableService.deleteTimetable(oldPrimary), false);
+
+        assertThat(outcome).isEmpty();
+        assertThat(timetableNames(ownerId)).containsExactly(SUCCESSOR_NAME);
+        assertThat(primaryNames(ownerId)).containsExactly(SUCCESSOR_NAME);
+    }
+
+    @Test
+    @DisplayName("대표 삭제와 기존 시간표 대표 변경이 겹쳐도 지정한 기존 시간표만 대표가 된다")
+    void primaryDeletionAndExistingPrimaryChangeSerialize() throws Exception {
+        Long oldPrimary = create(EXISTING_PRIMARY, true);
+        create(SUCCESSOR_NAME, false);
+        Long target = create("지정할 기존 시간표", false);
+
+        Optional<ErrorCode> outcome = contend(() -> timetableService.deleteTimetable(oldPrimary),
+                () -> timetableService.setPrimary(target), false);
+
+        assertThat(outcome).isEmpty();
+        assertThat(timetableNames(ownerId)).containsExactlyInAnyOrder(SUCCESSOR_NAME, "지정할 기존 시간표");
+        assertThat(primaryNames(ownerId)).containsExactly("지정할 기존 시간표");
+    }
+
+    @Test
+    @DisplayName("대표 변경이 롤백되면 이전 대표가 복원되고 대기 중인 일반 시간표 생성은 성공한다")
+    void primaryChangeRollbackPreservesPreviousPrimary() throws Exception {
+        create(EXISTING_PRIMARY, true);
+        Long target = create("롤백할 대표 변경", false);
+
+        Optional<ErrorCode> outcome = contend(() -> timetableService.setPrimary(target),
+                () -> create(WAITING_TIMETABLE, false), true);
+
+        assertThat(outcome).isEmpty();
+        assertThat(timetableNames(ownerId))
+                .containsExactlyInAnyOrder(EXISTING_PRIMARY, "롤백할 대표 변경", WAITING_TIMETABLE);
+        assertThat(primaryNames(ownerId)).containsExactly(EXISTING_PRIMARY);
     }
 
     @Test
@@ -176,11 +238,11 @@ class TimetableUserInvariantMySqlTest {
         createNineTimetables();
 
         Optional<ErrorCode> outcome = contend(() -> create("롤백할 대표", true),
-                () -> create("대기한 시간표", false), true);
+                () -> create(WAITING_TIMETABLE, false), true);
 
         assertThat(outcome).isEmpty();
         assertThat(timetableNames(ownerId)).hasSize(TIMETABLE_LIMIT)
-                .contains("대기한 시간표").doesNotContain("롤백할 대표");
+                .contains(WAITING_TIMETABLE).doesNotContain("롤백할 대표");
         assertThat(primaryNames(ownerId)).containsExactly(EXISTING_PRIMARY);
     }
 
@@ -237,14 +299,16 @@ class TimetableUserInvariantMySqlTest {
     void registrationCreatesSinglePrimaryAndRollsBackTogether() {
         String email = "timetable-registered@example.invalid";
 
-        readCommittedTransaction().executeWithoutResult(status -> {
+        Long rolledBackUserId = readCommittedTransaction().execute(status -> {
             accountService.findOrCreate("https://example.invalid", "rollback", email, "가입 사용자");
             Long id = userRepository.findByEmail(email).orElseThrow().getId();
             assertThat(primaryNames(id)).containsExactly("기본 시간표");
             status.setRollbackOnly();
+            return id;
         });
 
         assertThat(userRepository.findByEmail(email)).isEmpty();
+        assertThat(timetableNames(rolledBackUserId)).isEmpty();
 
         accountService.findOrCreate("https://example.invalid", "commit", email, "가입 사용자");
         Long newUserId = userRepository.findByEmail(email).orElseThrow().getId();
@@ -278,6 +342,7 @@ class TimetableUserInvariantMySqlTest {
             firstWritten.countDown();
             awaitRelease(releaseFirst);
             if (rollback) {
+                entityManager.flush();
                 status.setRollbackOnly();
             }
         });
