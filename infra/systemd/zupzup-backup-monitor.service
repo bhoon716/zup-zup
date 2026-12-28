@@ -1,0 +1,14 @@
+[Unit]
+Description=Publish Zup-Zup backup verification status
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/local/libexec/zupzup-backup-monitor.py
+TimeoutStartSec=40
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+StateDirectory=sugang-helper-host-jobs
+StateDirectoryMode=0750
+ReadWritePaths=/var/lib/sugang-helper-host-jobs

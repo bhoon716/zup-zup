@@ -55,6 +55,9 @@ class AlertMessageTest(unittest.TestCase):
         self.assertIn('alertname="HostStorageCritical"', inhibition)
         self.assertIn('alertname="HostStorageWarning"', inhibition)
         self.assertIn("equal: [job, instance, filesystem]", inhibition)
+        self.assertIn('alertname="BackupBucketUsageCritical"', inhibition)
+        self.assertIn('alertname="BackupBucketUsageWarning"', inhibition)
+        self.assertNotIn('alertname="BackupExecutionFailed"', inhibition)
 
     def test_multi_target_title_and_per_alert_text(self):
         alerts = []
@@ -79,6 +82,14 @@ class AlertMessageTest(unittest.TestCase):
         self.assertIn("감지 조건 해제", resolved)
         self.assertIn("대상 경보: 공개 HTTPS web", resolved)
         self.assertNotIn("첫 대응: 공개 URL 상태 확인", resolved)
+
+    def test_backup_alert_clearance_is_not_verified_success(self):
+        alerts = [{"Labels": {"alertname": "BackupExecutionFailed", "severity": "warning", "task": "db"},
+                   "Annotations": {"summary": "백업 실행 실패", "first_action": "기록 확인"}}]
+        resolved = self.render("text", alerts, "resolved")
+        self.assertIn("백업 성공 확인은 별도 필요", resolved)
+        self.assertIn("기록 만료로 경보가 해제될 수 있습니다", resolved)
+        self.assertNotIn("첫 대응: 기록 확인", resolved)
 
     def test_existing_application_alert_preserves_message(self):
         summary = "앱 메트릭 수집이 중단되었습니다."

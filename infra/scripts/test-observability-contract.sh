@@ -20,7 +20,15 @@ APP_ENV_FILE="${repo_root}/apps/server/.env.example" \
     --profile observability \
     config --format json >"${compose_json}"
 
-python3 - "${compose_json}" "${repo_root}" "${images_file}" <<'PY'
+PROMETHEUS_BACKUP_RULES_FILE="${repo_root}/infra/prometheus/rules/backup-alerts.yml" \
+  APP_ENV_FILE="${repo_root}/apps/server/.env.example" \
+  docker compose \
+    --env-file "${compose_env}" \
+    -f "${compose_file}" \
+    --profile observability \
+    config --format json >"${temporary_dir}/enabled-compose.json"
+
+python3 - "${compose_json}" "${repo_root}" "${images_file}" "${temporary_dir}/enabled-compose.json" <<'PY'
 import json
 import sys
 from pathlib import Path
@@ -28,6 +36,7 @@ from pathlib import Path
 compose_path = Path(sys.argv[1])
 repo_root = Path(sys.argv[2])
 images_path = Path(sys.argv[3])
+enabled_compose = json.loads(Path(sys.argv[4]).read_text(encoding="utf-8"))
 compose = json.loads(compose_path.read_text(encoding="utf-8"))
 services = compose.get("services", {})
 
@@ -90,6 +99,19 @@ if host_job_rules.get("source") != str(disabled_rules) or not host_job_rules.get
     raise SystemExit("Host job rules must be disabled until the host jobs are activated")
 if disabled_rules.read_text(encoding="utf-8").strip() != "groups: []":
     raise SystemExit("Disabled host job rules must be empty")
+backup_mount = "/etc/prometheus/rules/backup-alerts.yml"
+backup_disabled = repo_root / "infra/prometheus/backup-rules-disabled.yml"
+backup_rules = prometheus_mounts.get(backup_mount, {})
+if backup_rules.get("source") != str(backup_disabled) or not backup_rules.get("read_only"):
+    raise SystemExit("Backup rules must be disabled until the backup monitor is verified")
+if backup_disabled.read_text(encoding="utf-8").strip() != "groups: []":
+    raise SystemExit("Disabled backup rules must be empty")
+enabled_mounts = {item["target"]: item for item in enabled_compose["services"]["prometheus"]["volumes"]}
+enabled_backup_rules = enabled_mounts.get(backup_mount, {})
+if enabled_backup_rules.get("source") != str(repo_root / "infra/prometheus/rules/backup-alerts.yml") or not enabled_backup_rules.get("read_only"):
+    raise SystemExit("Backup rules must support a durable read-only override")
+if services["alloy"].get("user") != "0:0":
+    raise SystemExit("Alloy must be able to read root-owned 0750 host job state")
 
 alloy = (repo_root / "infra/alloy/config.alloy").read_text(encoding="utf-8")
 discovery = alloy.split('discovery.docker "containers" {', 1)[1].split('discovery.relabel', 1)[0]
@@ -138,12 +160,13 @@ docker run --rm \
   --entrypoint /bin/promtool \
   -v "${repo_root}/infra/prometheus:/etc/prometheus:ro" \
   -v "${repo_root}/infra/prometheus/host-job-rules-disabled.yml:/etc/prometheus/rules/host-alerts.yml:ro" \
+  -v "${repo_root}/infra/prometheus/backup-rules-disabled.yml:/etc/prometheus/rules/backup-alerts.yml:ro" \
   "${prometheus_image}" check config /etc/prometheus/prometheus.yml
 
 docker run --rm \
   --entrypoint /bin/promtool \
   -v "${repo_root}/infra/prometheus:/etc/prometheus:ro" \
   --workdir /etc/prometheus \
-  "${prometheus_image}" test rules tests/alerts.test.yml tests/host-alerts.test.yml tests/availability-alerts.test.yml
+  "${prometheus_image}" test rules tests/alerts.test.yml tests/host-alerts.test.yml tests/availability-alerts.test.yml tests/backup-alerts.test.yml
 
 echo "observability config validation passed"

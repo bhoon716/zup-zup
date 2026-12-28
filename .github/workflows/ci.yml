@@ -59,6 +59,7 @@ jobs:
           python3 infra/scripts/test-storage-health.py
           python3 infra/scripts/test-host-jobs.py
           python3 infra/scripts/test-zupzup-host-probe.py
+          python3 infra/scripts/test-zupzup-backup-monitor.py
           python3 infra/scripts/test-availability-alert-message.py
           python3 infra/scripts/test-important-event-backup.py
           python3 infra/scripts/test-alert-delivery.py
