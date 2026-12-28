@@ -70,3 +70,4 @@
 | [전체 앱 HTTP 회귀 테스트 중복 정리](2026-11-05-spring-modulith.md#변경-결정-전체-앱-http-회귀-테스트-중복-정리) | Accepted | 독립적인 인증·롤백·모듈 연동 유지, 중복 검증 통합 |
 | [표준 테스트 소스 디렉터리와 JUnit 태그 사용](2026-11-05-spring-modulith.md#변경-결정-표준-테스트-소스-디렉터리와-junit-태그-사용) | Accepted | 표준 테스트 소스에 통합, 태그별 실행 경로와 격리 설정 유지 |
 | [시간표 생성·대표 변경·삭제의 사용자 단위 직렬화](2026-12-28-timetable-user-invariants.md) | Accepted | 사용자 행 잠금·READ_COMMITTED, 시간표 최대 10개 및 대표 최대 1개 유지 |
+| [서버 회귀 병렬 실행과 브라우저 검증 시점](2026-12-29-ci-validation.md) | Accepted | PR CI와 주간 E2E |

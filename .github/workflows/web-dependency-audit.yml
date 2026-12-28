@@ -22,16 +22,10 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Node.js 설정
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: "22"
-          cache: npm
-          cache-dependency-path: apps/web/package-lock.json
-
-      - name: 잠금 의존성 설치
-        working-directory: apps/web
-        run: npm ci --legacy-peer-deps
 
       - name: 프로덕션 의존성 보안 감사
         working-directory: apps/web
-        run: npm audit --omit=dev --audit-level=high --legacy-peer-deps
+        run: npm audit --package-lock-only --omit=dev --audit-level=high --legacy-peer-deps

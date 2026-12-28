@@ -24,7 +24,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0
+          fetch-depth: 2
 
       - id: filter
         name: 변경 경로 분류
@@ -69,28 +69,7 @@ jobs:
     name: Web 검증
     needs: changes
     if: needs.changes.outputs.web == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-          cache: npm
-          cache-dependency-path: apps/web/package-lock.json
-
-      - name: 의존성 설치
-        working-directory: apps/web
-        run: npm ci --legacy-peer-deps
-
-      - name: Unit test·production build
-        working-directory: apps/web
-        env:
-          NEXT_PUBLIC_API_URL: http://localhost:8080
-        run: |
-          npm run test -- --run
-          npm run build
+    uses: ./.github/workflows/e2e.yml
 
   server:
     name: Server 검증
@@ -116,15 +95,6 @@ jobs:
           --health-interval=10s
           --health-timeout=5s
           --health-retries=20
-      redis:
-        image: redis:6-alpine
-        ports:
-          - 6379:6379
-        options: >-
-          --health-cmd="redis-cli ping"
-          --health-interval=10s
-          --health-timeout=5s
-          --health-retries=20
     steps:
       - uses: actions/checkout@v7
 
@@ -133,7 +103,9 @@ jobs:
           java-version: "21"
           distribution: temurin
           cache: gradle
-          cache-dependency-path: apps/server/gradle/wrapper/gradle-wrapper.properties
+          cache-dependency-path: |
+            apps/server/*.gradle
+            apps/server/gradle/wrapper/gradle-wrapper.properties
 
       - name: Flyway 변경 시 복구 계약 검증
         if: needs.changes.outputs.restore_contract == 'true' && needs.changes.outputs.infra != 'true'
@@ -174,7 +146,7 @@ jobs:
             > "$contract/actual-version"
           diff -u "$contract/expected-version" "$contract/actual-version"
 
-      - name: Test·PMD·migration regression·HTTP 통합 테스트·JAR
+      - name: Test·PMD·HTTP 통합 테스트·JAR
         working-directory: apps/server
         env:
           AWS_ACCESS_KEY_ID: ci-access-key
@@ -184,12 +156,6 @@ jobs:
           SPRING_DATASOURCE_USERNAME: root
           SPRING_DATASOURCE_PASSWORD: ci-root-password
           SPRING_FLYWAY_ENABLED: "false"
-          SPRING_REDIS_HOST: 127.0.0.1
-          SPRING_REDIS_PORT: "6379"
-          SPRING_REDIS_PASSWORD: ""
-          REDIS_HOST: 127.0.0.1
-          REDIS_PORT: "6379"
-          REDIS_PASSWORD: ""
           APP_CORS_ALLOWED_ORIGINS: http://localhost:3000
           APP_CORS_REQUIRE_HTTPS: "false"
           APP_AUTH_REFRESH_COOKIE_SECURE: "false"
@@ -208,7 +174,7 @@ jobs:
           DISCORD_CLIENT_SECRET: ""
           DISCORD_REDIRECT_URI: http://localhost:8080/api/v1/users/discord/callback
         run: |
-          ./gradlew clean check migrationTest modulithIntegrationTest sessionTest bootJar -x checkstyleMain -x checkstyleTest --no-daemon
+          ./gradlew check modulithIntegrationTest sessionTest bootJar -x checkstyleMain -x checkstyleTest --no-daemon
 
       - name: QEMU 설정
         if: needs.changes.outputs.docker_image == 'true'
@@ -230,23 +196,54 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+  migration:
+    name: MySQL 회귀 검증
+    needs: changes
+    if: needs.changes.outputs.server == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v5
+        with:
+          java-version: "21"
+          distribution: temurin
+          cache: gradle
+          cache-dependency-path: |
+            apps/server/*.gradle
+            apps/server/gradle/wrapper/gradle-wrapper.properties
+
+      - name: MySQL Testcontainers 회귀 테스트
+        working-directory: apps/server
+        run: ./gradlew migrationTest --no-daemon
+
   result:
     name: CI
     if: always()
-    needs: [changes, infra, web, server]
+    needs: [changes, infra, web, server, migration]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: 필수 검증 결과 확인
         env:
           CHANGES_RESULT: ${{ needs.changes.result }}
+          INFRA_REQUIRED: ${{ needs.changes.outputs.infra }}
+          WEB_REQUIRED: ${{ needs.changes.outputs.web }}
+          SERVER_REQUIRED: ${{ needs.changes.outputs.server }}
           INFRA_RESULT: ${{ needs.infra.result }}
           WEB_RESULT: ${{ needs.web.result }}
           SERVER_RESULT: ${{ needs.server.result }}
+          MIGRATION_RESULT: ${{ needs.migration.result }}
         run: |
-          for result in "${CHANGES_RESULT}" "${INFRA_RESULT}" "${WEB_RESULT}" "${SERVER_RESULT}"; do
-            case "${result}" in
-              success|skipped) ;;
-              *) exit 1 ;;
+          check_result() {
+            case "$2:$3" in
+              true:success|false:skipped) ;;
+              *) echo "::error::$1 검증 결과 불일치 (required=$2, result=$3)"; exit 1 ;;
             esac
-          done
+          }
+          check_result changes true "$CHANGES_RESULT"
+          check_result infra "$INFRA_REQUIRED" "$INFRA_RESULT"
+          check_result web "$WEB_REQUIRED" "$WEB_RESULT"
+          check_result server "$SERVER_REQUIRED" "$SERVER_RESULT"
+          check_result migration "$SERVER_REQUIRED" "$MIGRATION_RESULT"
