@@ -1,0 +1,104 @@
+groups:
+  - name: sugang-helper-availability
+    rules:
+      - record: zupzup:host_probe:fresh
+        expr: |
+          (time() - zupzup_host_probe_last_run_timestamp_seconds{job="host-jobs"} <= 90)
+          and on(job,instance) (zupzup_host_probe_last_run_timestamp_seconds{job="host-jobs"} > 0)
+          and on(job,instance) (zupzup_host_probe_last_run_timestamp_seconds{job="host-jobs"} <= time())
+          and on(job,instance) (up{job="host-jobs"} == 1)
+      - alert: PublicHttpsUnavailable
+        expr: |
+          (zupzup_https_probe_success{job="host-jobs",endpoint=~"web|api"} == 0)
+          and on(job,instance) zupzup:host_probe:fresh
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "공개 HTTPS {{ $labels.endpoint }} 응답이 2분 이상 실패했습니다."
+          description: "호스트에서 공개 URL 응답 실패가 지속되었습니다. 외부 사용자 전체의 영향 여부는 별도로 확인해야 합니다."
+          threshold: "공개 URL 검사 실패 2분 연속"
+          first_action: "공개 URL의 HTTP 상태·TLS·DNS와 Nginx upstream, 앱 상태를 확인하세요."
+      - alert: PublicHttpsProbeUnavailable
+        expr: |
+          (up{job="host-jobs"} == 0 or absent(up{job="host-jobs"}))
+          or (up{job="host-jobs"} == 1 unless on(job,instance) zupzup:host_probe:fresh)
+          or (zupzup:host_probe:fresh unless on(job,instance) (zupzup_https_probe_success{job="host-jobs",endpoint="web"} == 0 or zupzup_https_probe_success{job="host-jobs",endpoint="web"} == 1))
+          or (zupzup:host_probe:fresh unless on(job,instance) (zupzup_https_probe_success{job="host-jobs",endpoint="api"} == 0 or zupzup_https_probe_success{job="host-jobs",endpoint="api"} == 1))
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "공개 HTTPS 검사 결과를 확인할 수 없습니다."
+          description: "검사 시각이 90초 초과 미갱신·미래·누락됐거나 검사 결과 또는 수집기가 비정상입니다. 서비스 장애 여부는 미확인입니다."
+          threshold: "검사 결과 무효 1분 지속"
+          first_action: "호스트 probe.timer/service, textfile 및 Alloy host-jobs 수집 상태를 확인하세요."
+      - alert: ApiErrorBurst
+        expr: |
+          (sum by(job) (increase(http_server_requests_seconds_count{job="sugang-helper-app",status=~"5.."}[5m])) >= 3)
+          and on(job) (
+            sum by(job) (increase(http_server_requests_seconds_count{job="sugang-helper-app",status=~"5.."}[5m]))
+            / sum by(job) (increase(http_server_requests_seconds_count{job="sugang-helper-app"}[5m])) >= 0.05
+          )
+          and on(job) (sum by(job) (increase(http_server_requests_seconds_count{job="sugang-helper-app"}[5m])) > 0)
+          and on(job) (up{job="sugang-helper-app"} == 1)
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "API 5xx 오류가 최근 5분간 3건 이상이고 오류율이 5% 이상입니다."
+          description: "요청량과 오류율을 함께 고려한 앱 측 오류 경보입니다. 공개 경로의 Nginx 오류는 HTTPS 검사로 구분합니다."
+          threshold: "5분간 5xx ≥3건 및 ≥5%, 2분 지속"
+          first_action: "Grafana API별 5xx와 해당 시간대의 앱 오류 로그를 확인하세요."
+      - alert: HostStorageProbeUnavailable
+        expr: |
+          (zupzup:host_probe:fresh unless on(job,instance) (zupzup_host_storage_probe_success{job="host-jobs"} == 1))
+          or (zupzup:host_probe:fresh unless on(job,instance) (
+            (zupzup_host_filesystem_used_percent{job="host-jobs",filesystem="root"} >= 0 and zupzup_host_filesystem_used_percent{job="host-jobs",filesystem="root"} <= 100)
+            and on(job,instance,filesystem) (zupzup_host_filesystem_available_bytes{job="host-jobs",filesystem="root"} >= 0)
+            and on(job,instance,filesystem) (zupzup_host_filesystem_inode_used_percent{job="host-jobs",filesystem="root"} >= 0 and zupzup_host_filesystem_inode_used_percent{job="host-jobs",filesystem="root"} <= 100)
+          ))
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "호스트 파일시스템 용량 또는 inode 검사 결과를 확인할 수 없습니다."
+          description: "저장 공간 검사 실패 또는 지표 누락입니다. 실제 디스크가 가득 찼다는 뜻은 아닙니다."
+          threshold: "저장 공간 검사 실패·누락 1분 지속"
+          first_action: "호스트에서 df -h 및 df -i, probe 실행 상태를 확인하세요."
+      - record: zupzup:filesystem:critical
+        expr: |
+          (
+            zupzup_host_filesystem_used_percent{job="host-jobs"} >= 90
+            or zupzup_host_filesystem_available_bytes{job="host-jobs"} < 10737418240
+            or zupzup_host_filesystem_inode_used_percent{job="host-jobs"} >= 90
+          )
+          and on(job,instance) zupzup:host_probe:fresh
+      - alert: HostStorageCritical
+        expr: zupzup:filesystem:critical
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "호스트 {{ $labels.filesystem }} 저장 공간 또는 inode가 긴급 기준을 넘었습니다."
+          description: "데이터 기록·DB·백업 작업에 영향이 생길 수 있습니다."
+          threshold: "사용률 ≥90% 또는 여유 <10GiB 또는 inode ≥90%, 5분 지속"
+          first_action: "df -h 및 df -i, Docker·DB·로그 증가 원인을 확인하세요. 원본·백업을 임의 삭제하지 마세요."
+      - alert: HostStorageWarning
+        expr: |
+          (
+            (
+              zupzup_host_filesystem_used_percent{job="host-jobs"} >= 80
+              or zupzup_host_filesystem_available_bytes{job="host-jobs"} < 19327352832
+              or zupzup_host_filesystem_inode_used_percent{job="host-jobs"} >= 80
+            )
+            and on(job,instance) zupzup:host_probe:fresh
+          )
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "호스트 {{ $labels.filesystem }} 저장 공간 또는 inode 여유가 낮습니다."
+          description: "지속적으로 사용량이 증가하는지 확인해야 합니다."
+          threshold: "사용률 ≥80% 또는 여유 <18GiB 또는 inode ≥80%, 10분 지속"
+          first_action: "df -h 및 df -i, 로그와 DB 용량 추이를 확인하세요. 원본·백업을 임의 삭제하지 마세요."

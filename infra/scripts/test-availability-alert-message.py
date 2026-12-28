@@ -1,0 +1,94 @@
+#!/usr/bin/env python3
+import json
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+import unittest
+
+CONFIG = Path(__file__).resolve().parents[1] / "alertmanager" / "alertmanager.yml"
+IMAGE = "prom/alertmanager@sha256:39d8bb3966c694a124428a3a88fbcffd40bd069129ecd47c059f8a3f17c55f3b"
+
+
+class AlertMessageTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        config = CONFIG.read_text(encoding="utf-8")
+        cls.templates = {}
+        for name in ("title", "fallback"):
+            cls.templates[name] = re.search(r"^        " + name + r": '(.*)'$", config, re.MULTILINE)[1]
+        cls.templates["text"] = "\n".join(line[10:] for line in config.split("        text: |-\n", 1)[1].splitlines())
+        cls.temp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(cls.temp.cleanup)
+        cls.directory = Path(cls.temp.name)
+        (cls.directory / "placeholder.tmpl").write_text('{{ define "placeholder" }}fixture{{ end }}')
+        (cls.directory / "webhook").write_text("https://example.invalid/fixture\n")
+
+    def amtool(self, args):
+        return subprocess.check_output([
+            "docker", "run", "--rm", "--network", "none", "--read-only",
+            "--cap-drop", "ALL", "--entrypoint", "/bin/amtool",
+            "-v", f"{self.directory}:/fixtures:ro",
+            "-v", f"{CONFIG}:/etc/alertmanager/alertmanager.yml:ro",
+            "-v", f"{self.directory / 'webhook'}:/run/secrets/alertmanager_slack_webhook:ro",
+            IMAGE, *args], text=True)
+
+    def render(self, field, alerts, status="firing", common=None):
+        for alert in alerts:
+            alert.update(Status=status, StartsAt="2026-12-28T22:00:00Z",
+                         EndsAt="2026-12-28T22:05:00Z")
+        data = {
+            "Status": status, "GroupLabels": {"alertname": alerts[0]["Labels"]["alertname"]},
+            "CommonAnnotations": common or {}, "Alerts": alerts,
+        }
+        (self.directory / "alerts.json").write_text(json.dumps(data), encoding="utf-8")
+        return self.amtool(["template", "render",
+                            "--template.glob=/fixtures/placeholder.tmpl",
+                            "--template.data=/fixtures/alerts.json",
+                            "--template.text=" + self.templates[field]])
+
+    def test_configuration_and_inhibition_scope(self):
+        self.assertIn("SUCCESS", self.amtool(["check-config", "/etc/alertmanager/alertmanager.yml"]))
+        config = CONFIG.read_text()
+        inhibition = config.split("inhibit_rules:", 1)[1].split("receivers:", 1)[0]
+        self.assertIn('alertname="HostStorageCritical"', inhibition)
+        self.assertIn('alertname="HostStorageWarning"', inhibition)
+        self.assertIn("equal: [job, instance, filesystem]", inhibition)
+
+    def test_multi_target_title_and_per_alert_text(self):
+        alerts = []
+        for target in ("web", "api"):
+            alerts.append({
+                "Labels": {"alertname": "PublicHttpsUnavailable", "severity": "critical", "endpoint": target},
+                "Annotations": {
+                    "summary": f"공개 HTTPS {target} 응답이 2분 이상 실패했습니다.",
+                    "description": "공개 URL 실패 지속",
+                    "first_action": "공개 URL 상태 확인",
+                    "threshold": "2분 지속",
+                },
+            })
+        for field in ("title", "fallback"):
+            self.assertIn("PublicHttpsUnavailable", self.render(field, alerts))
+        message = self.render("text", alerts)
+        for target in ("web", "api"):
+            self.assertIn(f"대상 경보: 공개 HTTPS {target}", message)
+        self.assertEqual(message.count("첫 대응: 공개 URL 상태 확인"), 2)
+        self.assertEqual(message.count("기준: 2분 지속"), 2)
+        resolved = self.render("text", alerts, "resolved")
+        self.assertIn("감지 조건 해제", resolved)
+        self.assertIn("대상 경보: 공개 HTTPS web", resolved)
+        self.assertNotIn("첫 대응: 공개 URL 상태 확인", resolved)
+
+    def test_existing_application_alert_preserves_message(self):
+        summary = "앱 메트릭 수집이 중단되었습니다."
+        alerts = [{"Labels": {"alertname": "ApplicationMetricsUnavailable", "severity": "critical"},
+                   "Annotations": {"summary": summary}}]
+        title = self.render("title", alerts, common={"summary": summary})
+        self.assertIn(summary, title)
+        message = self.render("text", alerts)
+        self.assertIn("앱 상태를 지표로 확인할 수 없습니다.", message)
+        self.assertNotIn("대상 경보:", message)
+
+
+if __name__ == "__main__":
+    unittest.main()

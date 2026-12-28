@@ -29,6 +29,7 @@
 
 | 결정 | 상태 | 범위 |
 | --- | --- | --- |
+| [공개 HTTPS와 실제 호스트 저장 공간의 독립 감시](2026-10-10-health-check-policy.md#추가-결정-공개-https와-실제-호스트-저장-공간을-독립적으로-감시한다) | Accepted | 30초 probe, 지속 실패·계측 불가 및 5xx·파일시스템 경보 구분 (12/29) |
 | [DB 구조 변경의 Flyway 관리](2026-10-10-database-migration-policy.md) | Accepted | Flyway 사용 유지, 실행 시점·계정·배포 순서는 후속 논의 |
 | [DB 백업의 서버 보관·외부 수동 복사](2026-10-10-database-backup-policy.md) | Accepted | 서버에 백업을 보관하고 필요할 때 본인 PC 등으로 직접 다운로드 |
 | [최근 로그 조회와 과거 로그 압축 보관](2026-10-10-log-retention-policy.md) | Accepted | 일반 30일·중요 사본 180일·복구 14일, Docker 로그 재전송 방지(12/29 변경) |
