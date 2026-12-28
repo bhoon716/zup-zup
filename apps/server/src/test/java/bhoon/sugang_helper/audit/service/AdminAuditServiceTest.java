@@ -90,9 +90,8 @@ class AdminAuditServiceTest {
         adminAuditService.recordDeliveryReplay(ADMIN_ID, 40L, "DLQ", 2);
 
 
-        ArgumentCaptor<AdminActionLog> captor = ArgumentCaptor.forClass(AdminActionLog.class);
-        verify(adminActionLogRepository, Mockito.times(5)).save(captor.capture());
-        assertThat(captor.getAllValues())
+        verify(adminActionLogRepository, Mockito.times(5)).save(actionLogCaptor.capture());
+        assertThat(actionLogCaptor.getAllValues())
                 .extracting(AdminActionLog::getActionType)
                 .containsExactly(
                         ActionType.STATUS_CHANGE,
@@ -100,11 +99,30 @@ class AdminAuditServiceTest {
                         ActionType.REPLY_DELETE,
                         ActionType.ATTACHMENT_ACCESS,
                         ActionType.DELIVERY_REPLAY);
-        for (AdminActionLog actionLog : captor.getAllValues()) {
+        for (AdminActionLog actionLog : actionLogCaptor.getAllValues()) {
             JsonNode metadata = objectMapper.readTree(actionLog.getMetaData());
             assertThat(metadata.path("schema").asText()).isEqualTo("admin-action");
             assertThat(metadata.path("version").asInt()).isEqualTo(1);
-            assertThat(metadata.path("data").toString())
+            assertThat(metadata.path("supported").asBoolean()).isTrue();
+            JsonNode data = metadata.path("data");
+            switch (actionLog.getActionType()) {
+                case REPLY_CREATE -> {
+                    assertThat(data.has("beforeContent")).isFalse();
+                    assertThat(data.hasNonNull("afterContent")).isTrue();
+                }
+                case REPLY_DELETE -> {
+                    assertThat(data.hasNonNull("beforeContent")).isTrue();
+                    assertThat(data.has("afterContent")).isFalse();
+                }
+                case STATUS_CHANGE -> assertThat(data.path("newStatus").asText()).isEqualTo("COMPLETED");
+                case ATTACHMENT_ACCESS -> assertThat(data.size()).isOne();
+                case DELIVERY_REPLAY -> {
+                    assertThat(data.path("attemptsBefore").asInt()).isEqualTo(2);
+                    assertThat(data.path("idempotencyKeyRetained").asBoolean()).isTrue();
+                }
+                default -> throw new AssertionError(actionLog.getActionType());
+            }
+            assertThat(data.toString())
                     .doesNotContain("답변")
                     .doesNotContain("secret-idempotency-key");
         }

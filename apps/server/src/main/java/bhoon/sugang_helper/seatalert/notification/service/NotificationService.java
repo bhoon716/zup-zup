@@ -1,7 +1,6 @@
 package bhoon.sugang_helper.seatalert.notification.service;
 
 import bhoon.sugang_helper.seatalert.api.NotificationOperations;
-import bhoon.sugang_helper.academic.events.SeatOpenedEvent;
 import bhoon.sugang_helper.common.api.error.CustomException;
 import bhoon.sugang_helper.common.api.error.ErrorCode;
 import bhoon.sugang_helper.common.api.cache.RedisAccess;
@@ -51,37 +50,47 @@ public class NotificationService implements NotificationOperations {
             return SeatDeliveryAttempt.skipped(channel == NotificationChannel.WEB);
         }
 
-        NotificationMessage message = createSeatOpenedMessage(new SeatOpenedEvent(
-                outbox.getCourseKey(), outbox.getCourseName(), outbox.getProfessor(),
-                outbox.getPreviousSeats(), outbox.getCurrentSeats()));
+        NotificationMessage message = createSeatOpenedMessage(outbox);
         List<SeatDeliveryAttempt.TargetFailure> failures = new ArrayList<>();
-        boolean delivered = false;
-        RuntimeException channelFailure = null;
         for (NotificationTarget target : targets) {
             try {
                 sendDelivery(channel, target, message.title(), message.body(), idempotencyKey, "/");
-                delivered = true;
             } catch (RuntimeException exception) {
                 failures.add(new SeatDeliveryAttempt.TargetFailure(target, exception));
-                if (channel == NotificationChannel.WEB && InboxWebPushNotices.isInvalidSubscription(exception)) {
-                    continue;
-                }
-                if (channelFailure == null || (!NotificationFailureClassifier.isRetryable(channelFailure)
-                        && NotificationFailureClassifier.isRetryable(exception))) {
-                    channelFailure = exception;
-                }
             }
         }
-        if (!delivered && channelFailure == null && !failures.isEmpty()) {
-            channelFailure = failures.getFirst().exception();
+        RuntimeException failure = channelFailure(channel, targets.size(), failures);
+        return new SeatDeliveryAttempt(message.title(), message.body(), failures, failure, false);
+    }
+
+    private RuntimeException channelFailure(NotificationChannel channel, int targetCount,
+                                            List<SeatDeliveryAttempt.TargetFailure> failures) {
+        RuntimeException firstPermanentFailure = null;
+        for (var failure : failures) {
+            RuntimeException error = failure.exception();
+            if (NotificationFailureClassifier.isRetryable(error)) {
+                return error;
+            }
+            if (channel == NotificationChannel.WEB && InboxWebPushNotices.isInvalidSubscription(error)) {
+                continue;
+            }
+            if (firstPermanentFailure == null) {
+                firstPermanentFailure = error;
+            }
         }
-        return new SeatDeliveryAttempt(message.title(), message.body(), failures, channelFailure, false);
+        if (firstPermanentFailure == null && targetCount > 0 && failures.size() == targetCount) {
+            return failures.getFirst().exception();
+        }
+        return firstPermanentFailure;
     }
 
     List<NotificationTarget> resolveDeliveryTargets(NotificationRecipient user, NotificationChannel channel) {
-        List<NotificationDevice> devices = channel == NotificationChannel.WEB
+        return notificationChannelPolicy.resolveDeliveryTargets(user, devicesFor(user, channel), channel);
+    }
+
+    private List<NotificationDevice> devicesFor(NotificationRecipient user, NotificationChannel channel) {
+        return channel == NotificationChannel.WEB
                 ? userNotificationQuery.findDevicesByUserId(user.id()) : List.of();
-        return notificationChannelPolicy.resolveDeliveryTargets(user, devices, channel);
     }
 
     void sendDelivery(NotificationChannel channel, NotificationTarget target, String title, String body,
@@ -92,29 +101,41 @@ public class NotificationService implements NotificationOperations {
                 () -> sender.sendDelivery(target, title, body, providerKey, path));
     }
 
-    public void sendAdminTestNotification(Long userId, List<NotificationChannel> channels) {
-        NotificationRecipient user = userNotificationQuery.findById(userId)
-                .orElseThrow(() -> new CustomException(ErrorCode.USER_NOT_FOUND));
+    @Override
+    public void sendAdminTestNotification(NotificationRecipient user) {
+        List<NotificationChannel> channels = notificationChannelPolicy.userEnabledChannels(user);
+        if (channels.isEmpty()) {
+            throw new CustomException(ErrorCode.INVALID_INPUT, "활성화된 알림 채널이 없습니다. 설정에서 알림을 활성화해주세요.");
+        }
         sendTestNotification(user, channels, true);
     }
 
     private boolean sendTestNotification(NotificationRecipient user, List<NotificationChannel> channels,
                                          boolean failOnMissingTarget) {
-        NotificationMessage notification = createTestMessage();
-        List<NotificationDevice> devices = userNotificationQuery.findDevicesByUserId(user.id());
+        NotificationMessage message = createTestMessage();
         boolean delivered = false;
-
         for (NotificationChannel channel : channels) {
             logNotificationTestSendStarted(channel, user.id());
-            delivered = sendNotification(user, devices, notification, channel, failOnMissingTarget) || delivered;
+            List<NotificationTarget> targets = notificationChannelPolicy.resolveTargets(
+                    user, devicesFor(user, channel), channel);
+            if (targets.isEmpty()) {
+                if (failOnMissingTarget) {
+                    throw new CustomException(ErrorCode.NOT_FOUND, notificationChannelPolicy.buildNoTargetMessage(channel));
+                }
+                continue;
+            }
+            NotificationSender sender = requireSender(channel);
+            for (NotificationTarget target : targets) {
+                notificationProviderResilience.execute(channel,
+                        () -> sender.send(target, message.title(), message.body()));
+            }
+            delivered = true;
         }
         return delivered;
     }
 
-    public void sendUserTestNotification(Long userId) {
-        acquireUserTestCooldown(userId);
-        NotificationRecipient user = userNotificationQuery.findById(userId)
-                .orElseThrow(() -> new CustomException(ErrorCode.USER_NOT_FOUND));
+    void sendUserTestNotification(NotificationRecipient user) {
+        acquireUserTestCooldown(user.id());
         List<NotificationChannel> channels = notificationChannelPolicy.userEnabledChannels(user);
         boolean delivered = sendTestNotification(user, channels, false);
         if (!delivered) {
@@ -172,29 +193,11 @@ public class NotificationService implements NotificationOperations {
         }
     }
 
-    private boolean sendNotification(NotificationRecipient user, List<NotificationDevice> devices,
-                                     NotificationMessage message,
-                                     NotificationChannel channel, boolean failOnMissingTarget) {
-        List<NotificationTarget> targets = notificationChannelPolicy.resolveTargets(user, devices, channel);
-
-        if (targets.isEmpty()) {
-            if (failOnMissingTarget) {
-                throw new CustomException(ErrorCode.NOT_FOUND, notificationChannelPolicy.buildNoTargetMessage(channel));
-            }
-            return false;
-        }
-
-        for (NotificationTarget target : targets) {
-            dispatch(target, message.title(), message.body(), channel);
-        }
-        return true;
-    }
-
-    private NotificationMessage createSeatOpenedMessage(SeatOpenedEvent event) {
-        String professor = StringUtils.hasText(event.professor()) ? event.professor() : "미지정";
-        String title = String.format("[줍줍] %s (%s) 빈자리가 생겼어요!", event.courseName(), professor);
+    private NotificationMessage createSeatOpenedMessage(SeatNotificationOutbox outbox) {
+        String professor = StringUtils.hasText(outbox.getProfessor()) ? outbox.getProfessor() : "미지정";
+        String title = String.format("[줍줍] %s (%s) 빈자리가 생겼어요!", outbox.getCourseName(), professor);
         String body = String.format("과목명: %s (%s)\\n과목코드: %s\\n현재 빈자리가 %d석 있어요.",
-                event.courseName(), professor, event.courseKey(), event.currentSeats());
+                outbox.getCourseName(), professor, outbox.getCourseKey(), outbox.getCurrentSeats());
         return new NotificationMessage(title, body);
     }
 
@@ -202,13 +205,6 @@ public class NotificationService implements NotificationOperations {
         return new NotificationMessage(
                 "[줍줍] 시스템 테스트 알림",
                 "줍줍 테스트 알림입니다. 수신이 정상적인지 확인해 주세요.");
-    }
-
-    private void dispatch(NotificationTarget target, String title, String message, NotificationChannel channel) {
-        notificationSenders.stream()
-                .filter(sender -> sender.supports(channel))
-                .forEach(sender -> notificationProviderResilience.execute(channel,
-                        () -> sender.send(target, title, message)));
     }
 
     private void logNotificationTestSendStarted(NotificationChannel channel, Long userId) {
