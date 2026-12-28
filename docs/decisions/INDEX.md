@@ -66,3 +66,4 @@
 | 결정 | 상태 | 범위 |
 | --- | --- | --- |
 | [Dependabot 보안 업데이트만 유지](2026-12-28-dependabot-security-only.md) | Accepted | 일반 버전 업데이트 PR 중단, 보안 권고 및 PR 유지 |
+| [운영 배포 이력 기반 버전 관리](2026-12-28-release-versioning.md) | Accepted | 실제 운영 배포 기준 Semantic Versioning, 앱 빌드 버전 일치 |
