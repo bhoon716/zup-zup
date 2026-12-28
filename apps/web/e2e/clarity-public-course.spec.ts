@@ -24,7 +24,14 @@ test.beforeEach(async ({ page, context, baseURL }) => {
     if (path === "/api/v1/courses/search") return fulfill({ content: [course, { ...course, courseKey: "PRIVATE", name: "비공개 강의", disclosure: "비공개" }], last: true, number: 0, size: 30 });
     if (path === "/api/v1/subscriptions") return fulfill([{ id: 1, courseKey: course.courseKey, courseName: course.name, professorName: course.professor }]);
     if (path === "/api/v1/wishlist") return fulfill([]);
-    if (path === "/api/v1/notifications/inbox") return fulfill({ content: [], number: 0, totalPages: 0, totalElements: 0 });
+    if (path === "/api/v1/notifications/inbox") {
+      const seatAlerts = new URL(route.request().url()).searchParams.get("view") === "SEAT_ALERTS";
+      const content = seatAlerts ? [{
+        id: 1, type: "SEAT_OPENED", courseKey: course.courseKey, courseName: course.name,
+        availableSeats: 2, occurredAt: "2026-11-02T09:00:00", readAt: "2026-11-02T10:00:00",
+      }] : [];
+      return fulfill({ content, number: 0, totalPages: content.length, totalElements: content.length });
+    }
     if (path === "/api/v1/notifications/history" || path.endsWith("/reviews")) return fulfill({ content: [], last: true, number: 0 });
     if (path.endsWith("/emojis")) return fulfill([]);
     if (path === "/api/v1/timetables") return fulfill([{ id: 1, name: "개인 시간표", primary: true }]);
@@ -63,23 +70,18 @@ test("공개 검색의 허용 텍스트와 popup만 예외이며 개인 필터·
   }
 });
 
-test.use({ timezoneId: "Asia/Seoul" });
-
-for (const { path, label, now } of [
-  { path: "/notifications", label: "월요일", now: "2026-11-02T03:00:00Z" },
-  { path: "/timetable", label: "월요일", now: "2026-11-02T03:00:00Z" },
-  { path: "/timetable", label: "화요일", now: "2026-11-03T03:00:00Z" },
+for (const [path, region] of [
+  ["/notifications", "알림 목록"],
+  ["/profile/subscriptions", "구독 중인 강의"],
+  ["/timetable", "담은 강의"],
 ]) {
-  test(`${path}의 공개 강의도 ${label} 개인 맥락과 상세 popup은 보호한다`, async ({ page }) => {
-    await page.clock.setFixedTime(new Date(now));
+  test(`${path}의 공개 강의도 개인 목록과 상세 popup은 보호한다`, async ({ page }) => {
     await page.goto(path);
-    const sidebar = page.locator("aside");
-    const privateCourse = path === "/timetable"
-      ? sidebar.getByRole("region", { name: "담은 강의" }).getByText(course.name, { exact: true })
-      : sidebar.getByRole("heading", { name: course.name, exact: true });
-    if (path === "/timetable") {
-      await expect(sidebar.getByText(course.name, { exact: true })).toHaveCount(label === "월요일" ? 2 : 1);
+    if (path === "/notifications") {
+      await page.getByRole("tab", { name: "빈자리 알림" }).click();
     }
+    const list = page.getByRole(path === "/notifications" ? "list" : "region", { name: region });
+    const privateCourse = list.getByText(course.name, { exact: true });
     await expect(privateCourse).toHaveCount(1);
     await expect(privateCourse).toBeVisible();
     await expect(page.locator("body")).toHaveAttribute("data-clarity-mask", "true");
