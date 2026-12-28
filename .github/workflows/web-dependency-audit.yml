@@ -19,7 +19,7 @@ jobs:
 
     steps:
       - name: 코드 체크아웃
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
       - name: Node.js 설정
         uses: actions/setup-node@v4

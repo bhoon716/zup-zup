@@ -69,8 +69,8 @@ public class DiscordNotificationSender implements NotificationSender {
     @Override
     public void send(NotificationTarget target, String title, String message, String idempotencyKey) {
         if (!isConfigured()) {
-            logMissingBotToken();
-            return;
+            throw new NotificationProviderException(
+                    ErrorCode.DISCORD_SEND_ERROR, false, "BOT_TOKEN_MISSING", null, null);
         }
 
         String userId = target.getRecipient();
@@ -93,10 +93,11 @@ public class DiscordNotificationSender implements NotificationSender {
                 .body(Map.of("recipient_id", userId))
                 .retrieve()
                 .body(new ParameterizedTypeReference<Map<String, Object>>() {});
-        if (channelResponse == null || !channelResponse.containsKey(CHANNEL_ID_FIELD)) {
+        if (channelResponse == null || !(channelResponse.get(CHANNEL_ID_FIELD) instanceof String channelId)
+                || !StringUtils.hasText(channelId)) {
             throw new RuntimeException("디스코드 개인 메시지 채널 생성에 실패했습니다.");
         }
-        return (String) channelResponse.get(CHANNEL_ID_FIELD);
+        return channelId;
     }
 
     private void sendMessageToChannel(String channelId, String title, String message, String idempotencyKey) {
@@ -130,12 +131,6 @@ public class DiscordNotificationSender implements NotificationSender {
             reason = "OUTAGE";
         }
         return new NotificationProviderException(ErrorCode.DISCORD_SEND_ERROR, retryable, reason, statusCode, failure);
-    }
-
-    private void logMissingBotToken() {
-        log.atWarn().addKeyValue(EVENT_KEY, "discord_notification_skipped")
-                .addKeyValue("reason", "BOT_TOKEN_MISSING")
-                .log("[Discord] 봇 토큰 미설정으로 알림 발송 생략.");
     }
 
     private void logMessageSent(String userIdFingerprint) {
