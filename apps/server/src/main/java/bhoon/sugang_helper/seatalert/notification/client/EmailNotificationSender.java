@@ -6,12 +6,14 @@ import bhoon.sugang_helper.common.api.security.SensitiveDataRedactor;
 import bhoon.sugang_helper.common.api.templates.EmailTemplates;
 import bhoon.sugang_helper.seatalert.api.NotificationChannel;
 import bhoon.sugang_helper.seatalert.notification.dto.provider.NotificationTarget;
+import bhoon.sugang_helper.seatalert.notification.exception.NotificationProviderException;
 import jakarta.mail.internet.InternetAddress;
 import jakarta.mail.internet.MimeMessage;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.mail.MailAuthenticationException;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Component;
@@ -73,6 +75,10 @@ public class EmailNotificationSender implements NotificationSender {
             logEmailSent(recipientFingerprint, SensitiveDataRedactor.fingerprint(from));
         } catch (Exception e) {
             logEmailFailed(recipientFingerprint, ErrorCode.EMAIL_SEND_ERROR.getCode(), SensitiveDataRedactor.exceptionType(e));
+            if (e instanceof MailAuthenticationException) {
+                throw new NotificationProviderException(
+                        ErrorCode.EMAIL_SEND_ERROR, true, "SMTP_AUTHENTICATION_FAILED", null, null);
+            }
             throw new CustomException(ErrorCode.EMAIL_SEND_ERROR);
         }
     }

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import bhoon.sugang_helper.common.api.error.ErrorCode;
+import bhoon.sugang_helper.common.api.error.CustomException;
 import bhoon.sugang_helper.seatalert.api.NotificationChannel;
 import bhoon.sugang_helper.seatalert.notification.exception.NotificationProviderException;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -85,6 +86,7 @@ class NotificationProviderResilienceTest {
                 .isEqualTo("CIRCUIT_OPEN");
 
         assertThat(invocations).hasValue(2);
+        assertThat(meterRegistry.get("notification.provider.failure.sustained").tag("provider", "EMAIL").gauge().value()).isEqualTo(1);
         assertThat(meterRegistry.get("notification.provider.circuit.open")
                 .tag("provider", "EMAIL").counter().count()).isEqualTo(1);
     }
@@ -106,10 +108,59 @@ class NotificationProviderResilienceTest {
 
         assertThat(meterRegistry.get("notification.provider.circuit.open")
                 .tag("provider", "WEB").counter().count()).isZero();
+        assertThat(meterRegistry.get("notification.provider.failure.sustained").tag("provider", "WEB").gauge().value()).isZero();
+        assertThat(meterRegistry.get("notification.provider.authorization.failures").tag("provider", "WEB").counter().count()).isZero();
         assertThat(meterRegistry.get("notification.provider.http.status")
                 .tag("provider", "WEB").tag("status", "404").counter().count()).isEqualTo(2);
         assertThat(meterRegistry.get("notification.provider.failures")
                 .tag("provider", "WEB").tag("classification", "permanent").counter().count()).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("인증·권한 오류는 수신자 만료 오류와 별도 집계하되 회로 정책을 변경하지 않는다")
+    void authorizationFailuresAreMeasuredSeparatelyWithoutOpeningCircuit() {
+
+        NotificationChannel provider = NotificationChannel.DISCORD;
+        assertThat(meterRegistry.get("notification.provider.authorization.failures")
+                .tag("provider", provider.name()).counter().count()).isZero();
+        for (int status : new int[]{401, 403}) {
+            assertThatThrownBy(() -> resilience.execute(provider, () -> {
+                throw new NotificationProviderException(ErrorCode.DISCORD_SEND_ERROR, false, "ERROR", status, null);
+            })).isInstanceOf(NotificationProviderException.class);
+        }
+
+
+        assertThatCode(() -> resilience.execute(provider, () -> { })).doesNotThrowAnyException();
+        assertThat(meterRegistry.get("notification.provider.authorization.failures")
+                .tag("provider", provider.name()).counter().count()).isEqualTo(2);
+        assertThat(meterRegistry.get("notification.provider.failure.sustained")
+                .tag("provider", provider.name()).gauge().value()).isZero();
+    }
+
+    @Test
+    @DisplayName("제공자 설정 실패는 HTTP 상태 없이도 집계하고 기기 키 누락은 제외한다")
+    void configurationFailuresAreMeasuredWithoutChangingRetryability() {
+
+        assertThatThrownBy(() -> resilience.execute(NotificationChannel.DISCORD, () -> {
+            throw new NotificationProviderException(ErrorCode.DISCORD_SEND_ERROR, false, "BOT_TOKEN_MISSING", null, null);
+        })).isInstanceOf(NotificationProviderException.class).extracting("retryable").isEqualTo(false);
+        assertThatThrownBy(() -> resilience.execute(NotificationChannel.WEB, () -> {
+            throw new CustomException(ErrorCode.WEB_PUSH_NOT_INITIALIZED);
+        })).isInstanceOf(NotificationProviderException.class).extracting("retryable").isEqualTo(true);
+        assertThatThrownBy(() -> resilience.execute(NotificationChannel.WEB, () -> {
+            throw new CustomException(ErrorCode.WEB_PUSH_MISSING_KEYS);
+        })).isInstanceOf(NotificationProviderException.class).extracting("retryable").isEqualTo(false);
+        assertThatThrownBy(() -> resilience.execute(NotificationChannel.EMAIL, () -> {
+            throw new NotificationProviderException(ErrorCode.EMAIL_SEND_ERROR, true, "SMTP_AUTHENTICATION_FAILED", null, null);
+        })).isInstanceOf(NotificationProviderException.class).extracting("retryable").isEqualTo(true);
+
+
+        for (NotificationChannel provider : NotificationChannel.values()) {
+            assertThat(meterRegistry.get("notification.provider.authorization.failures")
+                    .tag("provider", provider.name()).counter().count()).isEqualTo(1);
+            assertThat(meterRegistry.get("notification.provider.failure.sustained")
+                    .tag("provider", provider.name()).gauge().value()).isZero();
+        }
     }
 
     @Test

@@ -33,7 +33,7 @@ class SeatNotificationBacklogRepositoryTest {
         SeatNotificationDelivery ready = delivery(outbox, 1L, NotificationChannel.EMAIL);
         ready.replay(readyAt);
         SeatNotificationDelivery expired = delivery(outbox, 2L, NotificationChannel.EMAIL);
-        expired.replay(now.minusMinutes(2));
+        expired.replay(now.minusHours(1));
         expired.claim(now.minusSeconds(1));
         SeatNotificationDelivery future = delivery(outbox, 3L, NotificationChannel.EMAIL);
         future.replay(now.plusHours(1));
@@ -49,13 +49,14 @@ class SeatNotificationBacklogRepositoryTest {
 
 
         var backlogs = deliveryRepository.findReadyBacklog(SeatNotificationDeliveryStatus.PENDING,
-                SeatNotificationDeliveryStatus.PROCESSING, now);
+                SeatNotificationDeliveryStatus.PROCESSING, SeatNotificationDeliveryStatus.DLQ, now);
 
 
         assertThat(backlogs).hasSize(2).anySatisfy(backlog -> {
             assertThat(backlog.getChannel()).isEqualTo(NotificationChannel.EMAIL);
             assertThat(backlog.getDepth()).isEqualTo(2);
             assertThat(backlog.getOldestReadyAt()).isEqualTo(readyAt);
+            assertThat(backlog.getDeadLettered()).isEqualTo(1);
         }).anySatisfy(backlog -> {
             assertThat(backlog.getChannel()).isEqualTo(NotificationChannel.WEB);
             assertThat(backlog.getDepth()).isEqualTo(1);

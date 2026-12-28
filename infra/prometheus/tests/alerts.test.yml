@@ -173,7 +173,7 @@ tests:
               job: "sugang-helper-app"
               severity: "warning"
             exp_annotations:
-              summary: "강의 최신성 점검이 실패했거나 3분 이상 갱신되지 않았습니다."
+              summary: "강의 최신성을 확인할 수 없습니다. 점검 실패·미수집 또는 성공 기록 누락입니다."
   - name: "CrawlerFreshnessCheck failed"
     interval: 1m
     input_series:
@@ -191,49 +191,7 @@ tests:
               job: "sugang-helper-app"
               severity: "warning"
             exp_annotations:
-              summary: "강의 최신성 점검이 실패했거나 3분 이상 갱신되지 않았습니다."
-  - name: "old notification backlog 2x20"
-    interval: 1m
-    input_series:
-      - series: "notification_outbox_queue_depth{job=\"sugang-helper-app\",channel=\"WEB_PUSH\"}"
-        values: "2x20"
-      - series: "notification_outbox_oldest_ready_timestamp_seconds{job=\"sugang-helper-app\",channel=\"WEB_PUSH\"}"
-        values: "1x20"
-    alert_rule_test:
-      - eval_time: 12m
-        alertname: NotificationReadyBacklogOld
-        exp_alerts:
-          - exp_labels:
-              job: "sugang-helper-app"
-              channel: "WEB_PUSH"
-              severity: "warning"
-            exp_annotations:
-              summary: "전송 가능한 알림이 5분 이상 밀려 있습니다."
-  - name: "old notification backlog 0x20"
-    interval: 1m
-    input_series:
-      - series: "notification_outbox_queue_depth{job=\"sugang-helper-app\",channel=\"WEB_PUSH\"}"
-        values: "0x20"
-      - series: "notification_outbox_oldest_ready_timestamp_seconds{job=\"sugang-helper-app\",channel=\"WEB_PUSH\"}"
-        values: "1x20"
-    alert_rule_test:
-      - eval_time: 12m
-        alertname: NotificationReadyBacklogOld
-        exp_alerts: []
-  - name: "materialization pending"
-    interval: 1m
-    input_series:
-      - series: "notification_outbox_materialization_pending{job=\"sugang-helper-app\"}"
-        values: "1x20"
-    alert_rule_test:
-      - eval_time: 12m
-        alertname: NotificationMaterializationBacklog
-        exp_alerts:
-          - exp_labels:
-              job: "sugang-helper-app"
-              severity: "warning"
-            exp_annotations:
-              summary: "알림 대상 생성 대기가 10분 이상 지속됩니다."
+              summary: "강의 최신성을 확인할 수 없습니다. 점검 실패·미수집 또는 성공 기록 누락입니다."
   - name: "rule evaluation errors"
     interval: 1m
     input_series:
@@ -262,100 +220,6 @@ tests:
               severity: "warning"
             exp_annotations:
               summary: "Prometheus 설정 재적용이 실패했습니다."
-  - name: "crawler frozen timestamp crosses threshold despite stale flag remaining zero"
-    interval: 1m
-    input_series:
-      - series: "up{job=\"sugang-helper-app\"}"
-        values: "1x30"
-      - series: "crawler_data_freshness_threshold_seconds{job=\"sugang-helper-app\"}"
-        values: "300x30"
-      - series: "crawler_data_last_success_timestamp_seconds{job=\"sugang-helper-app\"}"
-        values: "60x30"
-      - series: "crawler_data_stale{job=\"sugang-helper-app\"}"
-        values: "0x30"
-    alert_rule_test:
-      - eval_time: 6m
-        alertname: CrawlerDataStale
-        exp_alerts: []
-      - eval_time: 10m
-        alertname: CrawlerDataStale
-        exp_alerts: []
-      - eval_time: 12m
-        alertname: CrawlerDataStale
-        exp_alerts:
-          - exp_labels:
-              job: "sugang-helper-app"
-              severity: "warning"
-            exp_annotations:
-              summary: "강의 수집 데이터가 허용 시간을 넘었습니다."
-  - name: "crawler no successful run"
-    interval: 1m
-    input_series:
-      - series: "up{job=\"sugang-helper-app\"}"
-        values: "1x30"
-      - series: "crawler_data_freshness_threshold_seconds{job=\"sugang-helper-app\"}"
-        values: "300x30"
-      - series: "crawler_data_last_success_timestamp_seconds{job=\"sugang-helper-app\"}"
-        values: "0x30"
-    alert_rule_test:
-      - eval_time: 6m
-        alertname: CrawlerDataStale
-        exp_alerts:
-          - exp_labels:
-              job: "sugang-helper-app"
-              severity: "warning"
-            exp_annotations:
-              summary: "강의 수집 데이터가 허용 시간을 넘었습니다."
-  - name: "crawler missing timestamp"
-    interval: 1m
-    input_series:
-      - series: "up{job=\"sugang-helper-app\"}"
-        values: "1x30"
-      - series: "crawler_data_freshness_threshold_seconds{job=\"sugang-helper-app\"}"
-        values: "300x30"
-    alert_rule_test:
-      - eval_time: 6m
-        alertname: CrawlerDataStale
-        exp_alerts:
-          - exp_labels:
-              job: "sugang-helper-app"
-              severity: "warning"
-            exp_annotations:
-              summary: "강의 수집 데이터가 허용 시간을 넘었습니다."
-  - name: "crawler missing threshold"
-    interval: 1m
-    input_series:
-      - series: "up{job=\"sugang-helper-app\"}"
-        values: "1x30"
-      - series: "crawler_data_last_success_timestamp_seconds{job=\"sugang-helper-app\"}"
-        values: "1+60x30"
-    alert_rule_test:
-      - eval_time: 6m
-        alertname: CrawlerDataStale
-        exp_alerts:
-          - exp_labels:
-              job: "sugang-helper-app"
-              severity: "warning"
-            exp_annotations:
-              summary: "강의 수집 데이터가 허용 시간을 넘었습니다."
-  - name: "crawler invalid threshold"
-    interval: 1m
-    input_series:
-      - series: "up{job=\"sugang-helper-app\"}"
-        values: "1x30"
-      - series: "crawler_data_last_success_timestamp_seconds{job=\"sugang-helper-app\"}"
-        values: "1+60x30"
-      - series: "crawler_data_freshness_threshold_seconds{job=\"sugang-helper-app\"}"
-        values: "0x30"
-    alert_rule_test:
-      - eval_time: 6m
-        alertname: CrawlerDataStale
-        exp_alerts:
-          - exp_labels:
-              job: "sugang-helper-app"
-              severity: "warning"
-            exp_annotations:
-              summary: "강의 수집 데이터가 허용 시간을 넘었습니다."
   - name: "crawler app down suppresses unknown freshness"
     interval: 1m
     input_series:
@@ -365,24 +229,415 @@ tests:
       - eval_time: 20m
         alertname: CrawlerDataStale
         exp_alerts: []
-  - name: "crawler new success clears stale condition"
+  - name: "ready escalates and clears"
     interval: 1m
     input_series:
       - series: "up{job=\"sugang-helper-app\"}"
-        values: "1x30"
-      - series: "crawler_data_freshness_threshold_seconds{job=\"sugang-helper-app\"}"
-        values: "300x30"
-      - series: "crawler_data_last_success_timestamp_seconds{job=\"sugang-helper-app\"}"
-        values: "60x12 780+60x17"
+        values: "1x50"
+      - series: "notification_outbox_monitor_last_success_timestamp_seconds{job=\"sugang-helper-app\"}"
+        values: "0+60x50"
+      - series: "notification_outbox_monitor_healthy{job=\"sugang-helper-app\"}"
+        values: "1x50"
+      - series: "notification_outbox_queue_depth{job=\"sugang-helper-app\",channel=\"WEB\"}"
+        values: "1x9 0x40"
+      - series: "notification_outbox_oldest_ready_timestamp_seconds{job=\"sugang-helper-app\",channel=\"WEB\"}"
+        values: "1x9 0x40"
     alert_rule_test:
+      - eval_time: 2m
+        alertname: NotificationReadyBacklogOld
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: NotificationReadyBacklogOld
+        exp_alerts:
+          - exp_labels:
+              job: "sugang-helper-app"
+              severity: "warning"
+              channel: "WEB"
+            exp_annotations:
+              summary: "전송 가능한 알림이 60초 넘게 밀려 있습니다."
+      - eval_time: 6m
+        alertname: NotificationReadyBacklogCritical
+        exp_alerts: []
+      - eval_time: 7m
+        alertname: NotificationReadyBacklogCritical
+        exp_alerts:
+          - exp_labels:
+              job: "sugang-helper-app"
+              severity: "critical"
+              channel: "WEB"
+            exp_annotations:
+              summary: "전송 가능한 알림이 300초 넘게 밀려 있습니다."
+      - eval_time: 10m
+        alertname: NotificationReadyBacklogOld
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: NotificationReadyBacklogCritical
+        exp_alerts: []
+  - name: "materialization age"
+    interval: 1m
+    input_series:
+      - series: "up{job=\"sugang-helper-app\"}"
+        values: "1x50"
+      - series: "notification_outbox_monitor_last_success_timestamp_seconds{job=\"sugang-helper-app\"}"
+        values: "0+60x50"
+      - series: "notification_outbox_monitor_healthy{job=\"sugang-helper-app\"}"
+        values: "1x50"
+      - series: "notification_outbox_materialization_pending{job=\"sugang-helper-app\"}"
+        values: "1x4 0x45"
+      - series: "notification_outbox_materialization_oldest_pending_timestamp_seconds{job=\"sugang-helper-app\"}"
+        values: "1x4 0x45"
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: NotificationMaterializationBacklog
+        exp_alerts:
+          - exp_labels:
+              job: "sugang-helper-app"
+              severity: "warning"
+            exp_annotations:
+              summary: "알림 대상 생성 대기가 60초를 넘었습니다."
+      - eval_time: 5m
+        alertname: NotificationMaterializationBacklog
+        exp_alerts: []
+  - name: "durable dlq counter first increase and reset"
+    interval: 1m
+    input_series:
+      - series: "up{job=\"sugang-helper-app\"}"
+        values: "1x50"
+      - series: "notification_outbox_monitor_last_success_timestamp_seconds{job=\"sugang-helper-app\"}"
+        values: "0+60x50"
+      - series: "notification_outbox_monitor_healthy{job=\"sugang-helper-app\"}"
+        values: "1x50"
+      - series: "notification_outbox_dlq_total{job=\"sugang-helper-app\",channel=\"WEB\"}"
+        values: "0x2 1x3 0x44"
+      - series: "notification_outbox_dlq_unresolved{job=\"sugang-helper-app\",channel=\"WEB\"}"
+        values: "0x2 1x12 0x35"
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: NotificationDeadLettered
+        exp_alerts: []
+      - eval_time: 4m
+        alertname: NotificationDeadLettered
+        exp_alerts:
+          - exp_labels:
+              job: "sugang-helper-app"
+              severity: "warning"
+              channel: "WEB"
+            exp_annotations:
+              summary: "채널에 최종 실패한 알림이 있습니다."
       - eval_time: 12m
+        alertname: NotificationDeadLettered
+        exp_alerts:
+          - exp_labels:
+              job: "sugang-helper-app"
+              severity: "warning"
+              channel: "WEB"
+            exp_annotations:
+              summary: "채널에 최종 실패한 알림이 있습니다."
+      - eval_time: 17m
+        alertname: NotificationDeadLettered
+        exp_alerts: []
+  - name: "provider failure sustained then recovered"
+    interval: 1m
+    input_series:
+      - series: "up{job=\"sugang-helper-app\"}"
+        values: "1x50"
+      - series: "notification_provider_failure_sustained{job=\"sugang-helper-app\",provider=\"WEB\"}"
+        values: "0x2 1x3 0x44"
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: NotificationProviderSustainedFailure
+        exp_alerts: []
+      - eval_time: 4m
+        alertname: NotificationProviderSustainedFailure
+        exp_alerts:
+          - exp_labels:
+              job: "sugang-helper-app"
+              severity: "warning"
+              provider: "WEB"
+            exp_annotations:
+              summary: "알림 제공자의 연속 오류가 지속되고 있습니다."
+      - eval_time: 7m
+        alertname: NotificationProviderSustainedFailure
+        exp_alerts: []
+  - name: "crawler threshold and recovery"
+    interval: 1m
+    input_series:
+      - series: "up{job=\"sugang-helper-app\"}"
+        values: "1x50"
+      - series: "crawler_data_freshness_check_last_success_timestamp_seconds{job=\"sugang-helper-app\"}"
+        values: "0+60x50"
+      - series: "crawler_data_freshness_check_healthy{job=\"sugang-helper-app\"}"
+        values: "1x50"
+      - series: "crawler_data_last_success_timestamp_seconds{job=\"sugang-helper-app\"}"
+        values: "1x34 2100+60x15"
+    alert_rule_test:
+      - eval_time: 16m
+        alertname: CrawlerDataStale
+        exp_alerts: []
+      - eval_time: 17m
         alertname: CrawlerDataStale
         exp_alerts:
           - exp_labels:
               job: "sugang-helper-app"
               severity: "warning"
             exp_annotations:
-              summary: "강의 수집 데이터가 허용 시간을 넘었습니다."
-      - eval_time: 14m
+              summary: "강의 데이터가 15분 넘게 갱신되지 않았습니다."
+      - eval_time: 31m
+        alertname: CrawlerDataStaleCritical
+        exp_alerts: []
+      - eval_time: 32m
+        alertname: CrawlerDataStaleCritical
+        exp_alerts:
+          - exp_labels:
+              job: "sugang-helper-app"
+              severity: "critical"
+            exp_annotations:
+              summary: "강의 데이터가 30분 넘게 갱신되지 않았습니다."
+      - eval_time: 36m
         alertname: CrawlerDataStale
         exp_alerts: []
+      - eval_time: 36m
+        alertname: CrawlerDataStaleCritical
+        exp_alerts: []
+  - name: "missing timestamp"
+    interval: 1m
+    input_series:
+      - series: "up{job=\"sugang-helper-app\"}"
+        values: "1x50"
+      - series: "crawler_data_freshness_check_last_success_timestamp_seconds{job=\"sugang-helper-app\"}"
+        values: "0+60x50"
+      - series: "crawler_data_freshness_check_healthy{job=\"sugang-helper-app\"}"
+        values: "1x50"
+    alert_rule_test:
+      - eval_time: 35m
+        alertname: CrawlerFreshnessCheckStale
+        exp_alerts:
+          - exp_labels:
+              job: "sugang-helper-app"
+              severity: "warning"
+            exp_annotations:
+              summary: "강의 최신성을 확인할 수 없습니다. 점검 실패·미수집 또는 성공 기록 누락입니다."
+      - eval_time: 35m
+        alertname: CrawlerDataStale
+        exp_alerts: []
+      - eval_time: 35m
+        alertname: CrawlerDataStaleCritical
+        exp_alerts: []
+  - name: "zero timestamp"
+    interval: 1m
+    input_series:
+      - series: "up{job=\"sugang-helper-app\"}"
+        values: "1x50"
+      - series: "crawler_data_freshness_check_last_success_timestamp_seconds{job=\"sugang-helper-app\"}"
+        values: "0+60x50"
+      - series: "crawler_data_freshness_check_healthy{job=\"sugang-helper-app\"}"
+        values: "1x50"
+      - series: "crawler_data_last_success_timestamp_seconds{job=\"sugang-helper-app\"}"
+        values: "0x50"
+    alert_rule_test:
+      - eval_time: 35m
+        alertname: CrawlerFreshnessCheckStale
+        exp_alerts:
+          - exp_labels:
+              job: "sugang-helper-app"
+              severity: "warning"
+            exp_annotations:
+              summary: "강의 최신성을 확인할 수 없습니다. 점검 실패·미수집 또는 성공 기록 누락입니다."
+      - eval_time: 35m
+        alertname: CrawlerDataStale
+        exp_alerts: []
+      - eval_time: 35m
+        alertname: CrawlerDataStaleCritical
+        exp_alerts: []
+  - name: "failed check"
+    interval: 1m
+    input_series:
+      - series: "up{job=\"sugang-helper-app\"}"
+        values: "1x50"
+      - series: "crawler_data_freshness_check_last_success_timestamp_seconds{job=\"sugang-helper-app\"}"
+        values: "0+60x50"
+      - series: "crawler_data_freshness_check_healthy{job=\"sugang-helper-app\"}"
+        values: "0x50"
+      - series: "crawler_data_last_success_timestamp_seconds{job=\"sugang-helper-app\"}"
+        values: "1x50"
+    alert_rule_test:
+      - eval_time: 35m
+        alertname: CrawlerFreshnessCheckStale
+        exp_alerts:
+          - exp_labels:
+              job: "sugang-helper-app"
+              severity: "warning"
+            exp_annotations:
+              summary: "강의 최신성을 확인할 수 없습니다. 점검 실패·미수집 또는 성공 기록 누락입니다."
+      - eval_time: 35m
+        alertname: CrawlerDataStale
+        exp_alerts: []
+      - eval_time: 35m
+        alertname: CrawlerDataStaleCritical
+        exp_alerts: []
+  - name: "mixed channels and incomplete telemetry during sequential deploy"
+    interval: 1m
+    input_series:
+      - series: "up{job=\"sugang-helper-app\"}"
+        values: "1x30"
+      - series: "notification_outbox_monitor_last_success_timestamp_seconds{job=\"sugang-helper-app\"}"
+        values: "0+60x30"
+      - series: "notification_outbox_monitor_healthy{job=\"sugang-helper-app\"}"
+        values: "1x30"
+      - series: "notification_outbox_materialization_pending{job=\"sugang-helper-app\"}"
+        values: "0x2 1x8 0x19"
+      - series: "notification_outbox_materialization_oldest_pending_timestamp_seconds{job=\"sugang-helper-app\"}"
+        values: "0x2 stale _x2 0x2 420x2 0x19"
+      - series: "notification_outbox_queue_depth{job=\"sugang-helper-app\",channel=\"EMAIL\"}"
+        values: "0x2 1x11 0x16"
+      - series: "notification_outbox_oldest_ready_timestamp_seconds{job=\"sugang-helper-app\",channel=\"EMAIL\"}"
+        values: "0x2 180x11 0x16"
+      - series: "notification_outbox_dlq_unresolved{job=\"sugang-helper-app\",channel=\"EMAIL\"}"
+        values: "0x2 1x4 0x23"
+      - series: "notification_outbox_dlq_total{job=\"sugang-helper-app\",channel=\"EMAIL\"}"
+        values: "0x30"
+      - series: "notification_provider_failure_sustained{job=\"sugang-helper-app\",provider=\"EMAIL\"}"
+        values: "0x2 1x5 0x22"
+      - series: "notification_provider_authorization_failures_total{job=\"sugang-helper-app\",provider=\"EMAIL\"}"
+        values: "0x30"
+      - series: "notification_outbox_queue_depth{job=\"sugang-helper-app\",channel=\"WEB\"}"
+        values: "0x2 1x11 0x16"
+      - series: "notification_outbox_oldest_ready_timestamp_seconds{job=\"sugang-helper-app\",channel=\"WEB\"}"
+        values: "0x2 180x11 0x16"
+      - series: "notification_outbox_dlq_unresolved{job=\"sugang-helper-app\",channel=\"WEB\"}"
+        values: "0x2 1x4 0x23"
+      - series: "notification_outbox_dlq_total{job=\"sugang-helper-app\",channel=\"WEB\"}"
+        values: "0x30"
+      - series: "notification_provider_failure_sustained{job=\"sugang-helper-app\",provider=\"WEB\"}"
+        values: "0x2 1x5 0x22"
+      - series: "notification_provider_authorization_failures_total{job=\"sugang-helper-app\",provider=\"WEB\"}"
+        values: "0x2 1 2 3 4 4x23"
+      - series: "notification_outbox_queue_depth{job=\"sugang-helper-app\",channel=\"DISCORD\"}"
+        values: "0x30"
+      - series: "notification_outbox_oldest_ready_timestamp_seconds{job=\"sugang-helper-app\",channel=\"DISCORD\"}"
+        values: "0x30"
+      - series: "notification_outbox_dlq_unresolved{job=\"sugang-helper-app\",channel=\"DISCORD\"}"
+        values: "0x30"
+      - series: "notification_outbox_dlq_total{job=\"sugang-helper-app\",channel=\"DISCORD\"}"
+        values: "0x30"
+      - series: "notification_provider_failure_sustained{job=\"sugang-helper-app\",provider=\"DISCORD\"}"
+        values: "0x30"
+      - series: "notification_provider_authorization_failures_total{job=\"sugang-helper-app\",provider=\"DISCORD\"}"
+        values: "0x15 stale _x2 0x10"
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: NotificationTelemetryUnavailable
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: NotificationTelemetryUnavailable
+        exp_alerts:
+          - exp_labels:
+              job: "sugang-helper-app"
+              severity: "warning"
+            exp_annotations:
+              summary: "알림 지연·실패 지표를 확인할 수 없습니다. 필수 지표가 없거나 유효하지 않습니다."
+      - eval_time: 8m
+        alertname: NotificationTelemetryUnavailable
+        exp_alerts:
+          - exp_labels:
+              job: "sugang-helper-app"
+              severity: "warning"
+            exp_annotations:
+              summary: "알림 지연·실패 지표를 확인할 수 없습니다. 필수 지표가 없거나 유효하지 않습니다."
+      - eval_time: 15m
+        alertname: NotificationTelemetryUnavailable
+        exp_alerts: []
+      - eval_time: 18m
+        alertname: NotificationTelemetryUnavailable
+        exp_alerts:
+          - exp_labels:
+              job: "sugang-helper-app"
+              severity: "warning"
+            exp_annotations:
+              summary: "알림 지연·실패 지표를 확인할 수 없습니다. 필수 지표가 없거나 유효하지 않습니다."
+      - eval_time: 23m
+        alertname: NotificationTelemetryUnavailable
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: NotificationReadyBacklogOld
+        exp_alerts:
+          - exp_labels:
+              job: "sugang-helper-app"
+              severity: "warning"
+              channel: "EMAIL"
+            exp_annotations:
+              summary: "전송 가능한 알림이 60초 넘게 밀려 있습니다."
+          - exp_labels:
+              job: "sugang-helper-app"
+              severity: "warning"
+              channel: "WEB"
+            exp_annotations:
+              summary: "전송 가능한 알림이 60초 넘게 밀려 있습니다."
+      - eval_time: 10m
+        alertname: NotificationReadyBacklogCritical
+        exp_alerts:
+          - exp_labels:
+              job: "sugang-helper-app"
+              severity: "critical"
+              channel: "EMAIL"
+            exp_annotations:
+              summary: "전송 가능한 알림이 300초 넘게 밀려 있습니다."
+          - exp_labels:
+              job: "sugang-helper-app"
+              severity: "critical"
+              channel: "WEB"
+            exp_annotations:
+              summary: "전송 가능한 알림이 300초 넘게 밀려 있습니다."
+      - eval_time: 16m
+        alertname: NotificationReadyBacklogCritical
+        exp_alerts: []
+      - eval_time: 9m
+        alertname: NotificationMaterializationBacklog
+        exp_alerts: []
+      - eval_time: 11m
+        alertname: NotificationMaterializationBacklog
+        exp_alerts:
+          - exp_labels:
+              job: "sugang-helper-app"
+              severity: "warning"
+            exp_annotations:
+              summary: "알림 대상 생성 대기가 60초를 넘었습니다."
+      - eval_time: 5m
+        alertname: NotificationDeadLettered
+        exp_alerts:
+          - exp_labels:
+              job: "sugang-helper-app"
+              severity: "warning"
+              channel: "EMAIL"
+            exp_annotations:
+              summary: "채널에 최종 실패한 알림이 있습니다."
+          - exp_labels:
+              job: "sugang-helper-app"
+              severity: "warning"
+              channel: "WEB"
+            exp_annotations:
+              summary: "채널에 최종 실패한 알림이 있습니다."
+      - eval_time: 5m
+        alertname: NotificationProviderSustainedFailure
+        exp_alerts:
+          - exp_labels:
+              job: "sugang-helper-app"
+              severity: "warning"
+              provider: "EMAIL"
+            exp_annotations:
+              summary: "알림 제공자의 연속 오류가 지속되고 있습니다."
+          - exp_labels:
+              job: "sugang-helper-app"
+              severity: "warning"
+              provider: "WEB"
+            exp_annotations:
+              summary: "알림 제공자의 연속 오류가 지속되고 있습니다."
+      - eval_time: 7m
+        alertname: NotificationProviderAuthorizationFailures
+        exp_alerts:
+          - exp_labels:
+              job: "sugang-helper-app"
+              severity: "warning"
+              provider: "WEB"
+            exp_annotations:
+              summary: "알림 제공자 인증·권한·설정 오류가 반복됩니다. 제공자 설정과 수신자 권한을 확인하세요."
