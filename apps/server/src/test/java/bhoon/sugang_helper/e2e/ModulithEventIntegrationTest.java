@@ -71,7 +71,6 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import javax.sql.DataSource;
-import lombok.RequiredArgsConstructor;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -104,6 +103,7 @@ import org.springframework.session.data.redis.RedisIndexedSessionRepository;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -122,56 +122,9 @@ import org.testcontainers.utility.DockerImageName;
 @Testcontainers(disabledWithoutDocker = false)
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 @SpringBootTest(classes = {SugangHelperApplication.class, ModulithEventIntegrationTest.Fixture.class},
-        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
-        "spring.config.location=classpath:/application.yml",
-        "spring.profiles.active=modulith-e2e",
-        "server.address=127.0.0.1",
-        "logging.structured.json.add.environment=E2E",
-        "spring.datasource.url=jdbc:h2:mem:modulith-e2e;MODE=MySQL;DB_CLOSE_DELAY=-1",
-        "spring.datasource.username=sa",
-        "spring.datasource.password=",
-        "spring.datasource.driver-class-name=org.h2.Driver",
-        "spring.jpa.hibernate.ddl-auto=create-drop",
-        "spring.jpa.open-in-view=false",
-        "spring.flyway.enabled=false",
-        "spring.data.redis.password=",
-        "spring.data.redis.repositories.enabled=false",
-        "spring.cloud.aws.ses.enabled=false",
-        "management.health.mail.enabled=false",
-        "app.notification.channels.email=true",
-        "spring.cloud.aws.region.static=us-east-1",
-        "spring.cloud.aws.credentials.access-key=isolated-e2e",
-        "spring.cloud.aws.credentials.secret-key=isolated-e2e",
-        "spring.mail.from=module-e2e@example.invalid",
-        "spring.mail.from-name=Module E2E",
-        "app.cors.allowed-origins=http://localhost:3000",
-        "app.oauth2.success-redirect-uri=http://localhost:3000",
-        "app.oauth2.failure-redirect-uri=http://localhost:3000/login",
-        "app.oauth2.authorized-redirect-uri=http://localhost:3000",
-        "app.discord.client-id=isolated-e2e",
-        "app.discord.client-secret=isolated-e2e",
-        "app.discord.redirect-uri=http://127.0.0.1/disabled-discord",
-        "app.admin-audit.fingerprint-secret=isolated-modulith-e2e-fingerprint-key",
-        "app.admin-audit.retention-cron=-",
-        "app.notification.outbox.dlq-retention-cron=-",
-        "app.notification.outbox.poll-ms=3600000",
-        "file.upload.orphan-cleanup-cron=-",
-        "file.upload.dir=${java.io.tmpdir}/zup-modulith-e2e-unused",
-        "jbnu.crawler.run-on-startup=false",
-        "jbnu.crawler.cron=-",
-        "jbnu.crawler.default-year=2026",
-        "jbnu.crawler.default-semester=U211600010",
-        "jbnu.api.cert-divisions=6",
-        "jbnu.api.inter-request-delay-ms=0",
-        "spring.security.oauth2.client.registration.google.client-id=isolated-e2e",
-        "spring.security.oauth2.client.registration.google.client-secret=isolated-e2e",
-        "spring.security.oauth2.client.registration.google.scope=profile,email",
-        "spring.security.oauth2.client.registration.google.authorization-grant-type=authorization_code",
-        "spring.security.oauth2.client.provider.google.authorization-uri=http://127.0.0.1/disabled-oauth",
-        "spring.security.oauth2.client.provider.google.token-uri=http://127.0.0.1/disabled-token",
-        "spring.security.oauth2.client.provider.google.user-info-uri=http://127.0.0.1/disabled-userinfo",
-        "spring.security.oauth2.client.provider.google.user-name-attribute=sub"
-})
+        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = "spring.config.location=optional:classpath:/modulith-e2e-absent.yml")
+@TestPropertySource("classpath:/modulith-e2e.properties")
 @SuppressWarnings("PMD.AvoidDuplicateLiterals")
 class ModulithEventIntegrationTest {
 
@@ -859,26 +812,25 @@ class ModulithEventIntegrationTest {
     @TestComponent
     @RestController
     @RequestMapping(PREFIX)
-    @RequiredArgsConstructor
     static class FixtureController {
 
-        private final DataSource dataSource;
-        private final JdbcTemplate jdbc;
-        private final CourseRepository courses;
-        private final UserRepository users;
-        private final UserDeviceRepository devices;
-        private final SubscriptionRepository subscriptions;
-        private final WishlistRepository wishlists;
-        private final SeatNotificationOutboxRepository outboxes;
-        private final SeatNotificationDeliveryRepository deliveries;
-        private final SeatNotificationOutboxProcessor processor;
-        private final SeatNotificationDeliveryStateService deliveryStateService;
-        private final InboxChannelDeliveryWorker inboxDeliveryWorker;
-        private final FeedbackRepository feedback;
-        private final CourseCrawlCompletionService completion;
-        private final UserService userService;
-        private final ApplicationEventPublisher events;
-        private final PlatformTransactionManager transactions;
+        @Autowired private DataSource dataSource;
+        @Autowired private JdbcTemplate jdbc;
+        @Autowired private CourseRepository courses;
+        @Autowired private UserRepository users;
+        @Autowired private UserDeviceRepository devices;
+        @Autowired private SubscriptionRepository subscriptions;
+        @Autowired private WishlistRepository wishlists;
+        @Autowired private SeatNotificationOutboxRepository outboxes;
+        @Autowired private SeatNotificationDeliveryRepository deliveries;
+        @Autowired private SeatNotificationOutboxProcessor processor;
+        @Autowired private SeatNotificationDeliveryStateService deliveryStateService;
+        @Autowired private InboxChannelDeliveryWorker inboxDeliveryWorker;
+        @Autowired private FeedbackRepository feedback;
+        @Autowired private CourseCrawlCompletionService completion;
+        @Autowired private UserService userService;
+        @Autowired private ApplicationEventPublisher events;
+        @Autowired private PlatformTransactionManager transactions;
 
         @PostMapping("/reset")
         void reset() throws Exception {

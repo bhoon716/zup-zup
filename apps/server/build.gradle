@@ -131,7 +131,7 @@ dependencies {
 tasks.named('test') {
     useJUnitPlatform {
         excludeTags 'manual', 'performance', 'migration'
-        excludeTags 'session', 'modulith-docs'
+        excludeTags 'session', 'modulith-docs', 'modulith-e2e'
     }
 }
 
@@ -186,25 +186,12 @@ tasks.register('modulithDocs', Test) {
     reports.junitXml.outputLocation = layout.buildDirectory.dir('test-results/modulithDocs')
 }
 
-sourceSets {
-    modulithIntegrationTest {
-        compileClasspath += sourceSets.main.output
-        runtimeClasspath += sourceSets.main.output
-    }
-}
-
-configurations {
-    modulithIntegrationTestImplementation.extendsFrom testImplementation
-    modulithIntegrationTestRuntimeOnly.extendsFrom testRuntimeOnly
-    modulithIntegrationTestCompileOnly.extendsFrom compileOnly
-    modulithIntegrationTestAnnotationProcessor.extendsFrom annotationProcessor
-}
-
 tasks.register('modulithIntegrationTest', Test) {
     group = 'verification'
     description = 'Runs full-application HTTP integration tests with isolated H2 and Redis.'
-    testClassesDirs = sourceSets.modulithIntegrationTest.output.classesDirs
-    classpath = sourceSets.modulithIntegrationTest.runtimeClasspath
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    shouldRunAfter tasks.named('test')
     useJUnitPlatform {
         includeTags 'modulith-e2e'
     }
