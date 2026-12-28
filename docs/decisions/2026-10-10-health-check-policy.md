@@ -192,3 +192,44 @@
 안내 생성의 중복 방지와 점검 수단 재시작 시 상태 복구, Discord 요청 실패·성공 여부 미확정 처리 및 장애·복구 판정 기준은 상세 설계에서 정한다. 발생·복구 각각 한 번이라는 안내 정책만으로 외부 서비스에 메시지가 정확히 한 번 전달되는 보장을 주장하지 않는다. 안내 발송 실패의 재시도 여부는 이번 선택으로 확정하지 않는다.
 
 이번 변경은 의사결정 기록이며 실제 장애 감지·메시지 발송, 코드·배포·운영 설정 변경이나 테스트 실행은 하지 않았다.
+
+## 추가 결정: 공개 HTTPS와 실제 호스트 저장 공간을 독립적으로 감시한다
+
+- 상태: Accepted
+- 결정일: 2026-12-29
+- 범위: 운영 경보, 앱·DB 재시작/백업 정책 변경 없음
+
+### 확인된 사실과 결정
+
+- 12/28 공개 API probe에서 502가 연속 관측되었으나 앱 지표 수집 실패 경보만 발생했다. 앱 메트릭 정상은 공개 서비스 정상의 증거가 아니다.
+- 운영의 기존 호스트 probe(30초)는 공개 web/API HTTPS에 무인 인증 없는 GET을 보내며, 같은 VM에서 실행된다. 별도 외부 관측 지점이나 사용자 전체 가용성을 보장하지 않는다.
+- 기존 probe를 저장소에 보존하고 HTTP 상태·성공 여부·응답 시간·최종 검사 시각 및 JSONL 로그 계약을 유지한다. 응답 본문이나 인증 정보를 저장하지 않는다.
+- 공개 URL 실패 2분 지속은 긴급, 결과 미수집·90초 초과 미갱신·미래 시각·누락된 endpoint는 계측 불가 1분 지속 경고로 구분한다. 오래된 실패 값은 장애의 근거로 쓰지 않는다.
+- 앱 5분간 5xx 3건 및 오류율 5% 이상이 2분 계속되면 경고한다. 무트래픽·4xx는 장애가 아니다. p95는 표본 부족으로 보류한다.
+- 호스트 / 및 /var/lib/docker 저장 공간을 filesystem device 단위로 중복 제거하여 고정 역할만 계측한다. 사용률 80% 또는 여유 18GiB 미만 또는 inode 80%를 10분 경고, 90%·10GiB 미만·inode 90%를 5분 긴급으로 판단한다. 경고는 긴급 기준 진입 중에도 유지하여 거짓 해제나 경보 공백을 방지한다. 동일 파일시스템의 긴급 경보가 실제 발동했을 때만 Alertmanager가 경고 발송을 억제한다. 지표를 얻지 못하면 용량 부족으로 가정하지 않는다.
+- 새 경보는 기존 Prometheus 및 Slack 경보 전달 설정을 유지한다. 기존 백업 경보·비활성 호스트 작업·자동 재시작 정책은 변경하지 않는다.
+- 경보 규칙·Alertmanager 전달 설정은 저장소의 코드로 관리하고 PR·CI 검증을 거쳐 적용한다. Grafana 대시보드만 웹에서 직접 관리하며 Grafana 자체 경보 규칙은 중복 생성하지 않는다.
+
+### 적용 및 검증
+
+운영 배포는 별도 승인 후 기존 host probe의 파일·서비스·타이머를 백업한 다음, 동일 운영 경로로 스크립트를 교체한다. 기존 프로세스와 백업은 변경하지 않는다.
+
+1. 릴리스로 전달된 `systemd/zupzup-host-probe.py`, `.service`, `.timer`를 검토한다.
+2. 기존 스크립트·systemd 유닛 파일을 root 전용 백업 경로에 복사하여 롤백할 수 있게 한다. 기존 예약 실행을 중단한 상태에서 다음 설치 명령을 사용하고 이전 실패/성공 로그는 보존한다.
+
+   ```sh
+   sudo systemctl stop zupzup-host-probe.timer
+   sudo systemctl stop zupzup-host-probe.service
+   sudo install -m 0755 systemd/zupzup-host-probe.py /usr/local/sbin/zupzup-host-probe
+   sudo install -m 0644 systemd/zupzup-host-probe.service /etc/systemd/system/zupzup-host-probe.service
+   sudo install -m 0644 systemd/zupzup-host-probe.timer /etc/systemd/system/zupzup-host-probe.timer
+   sudo systemctl daemon-reload
+   sudo systemctl start zupzup-host-probe.service
+   sudo systemctl enable --now zupzup-host-probe.timer
+   ```
+
+3. `zupzup_host_probe_last_run_timestamp_seconds`와 web/api, filesystem 역할별 지표를 확인한 뒤 새 규칙을 로딩한다. 호스트 미설치 시 저장 공간 검사 경고가 정상적으로 발생한다.
+4. 합성 시계열과 고정 이미지 promtool로 장애·복구·누락·시간 경계·저트래픽을 검증한다. 운영 장애를 유발하지 않는다. 기존 raw probe 로그의 7일 수준 회전, Loki 30일 정책은 유지한다.
+5. 이상이 있으면 기존 규칙·Alertmanager 설정을 복구한 후 타이머를 중지하고 백업해 둔 probe/유닛을 원래 경로에 복원한다. daemon-reload, service 시작, timer 재시작과 정상 HTTPS 지표 확인까지 수행한다. 타이머를 끈 채 종료하지 않는다. 백업과 데이터 및 볼륨은 삭제하지 않는다.
+
+실제 외부 관측점, 임계값의 충분한 표본, 추가 경보 전달 설계는 후속 검토한다.

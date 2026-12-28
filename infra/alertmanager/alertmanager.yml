@@ -10,13 +10,22 @@ route:
   group_interval: 1m
   repeat_interval: 4h
 
+inhibit_rules:
+  - source_matchers:
+      - alertname="HostStorageCritical"
+      - severity="critical"
+    target_matchers:
+      - alertname="HostStorageWarning"
+      - severity="warning"
+    equal: [job, instance, filesystem]
+
 receivers:
   - name: operations-slack
     slack_configs:
       - api_url_file: /run/secrets/alertmanager_slack_webhook
         send_resolved: true
-        title: '{{ if eq .Status "firing" }}[줍줍 문제 발생]{{ end }}{{ if eq .Status "resolved" }}[줍줍 경보 해제]{{ end }} {{ .CommonAnnotations.summary }}'
-        fallback: '{{ if eq .Status "firing" }}[줍줍 문제 발생]{{ end }}{{ if eq .Status "resolved" }}[줍줍 경보 해제]{{ end }} {{ .CommonAnnotations.summary }}'
+        title: '{{ if eq .Status "firing" }}[줍줍 문제 발생]{{ end }}{{ if eq .Status "resolved" }}[줍줍 경보 해제]{{ end }} {{ if .CommonAnnotations.summary }}{{ .CommonAnnotations.summary }}{{ else }}{{ .GroupLabels.alertname }}{{ end }}'
+        fallback: '{{ if eq .Status "firing" }}[줍줍 문제 발생]{{ end }}{{ if eq .Status "resolved" }}[줍줍 경보 해제]{{ end }} {{ if .CommonAnnotations.summary }}{{ .CommonAnnotations.summary }}{{ else }}{{ .GroupLabels.alertname }}{{ end }}'
         title_link: ''
         footer: ''
         text: |-
@@ -31,6 +40,10 @@ receivers:
           첫 대응: 마지막 수집 성공 시각 → 학교 API 응답 → 수집 실패 로그 확인.{{ end }}{{ if or (eq .Labels.alertname "NotificationReadyBacklogOld") (eq .Labels.alertname "NotificationMaterializationBacklog") }}영향: 사용자에게 빈자리 알림이 늦게 전달될 수 있습니다.
           첫 대응: 가장 오래 대기한 알림 → 발송 작업 상태 → 제공자 오류 확인.{{ end }}{{ if eq .Labels.alertname "ApplicationMetricsUnavailable" }}영향: 앱 상태를 지표로 확인할 수 없습니다. 서비스 전체 장애 여부는 아직 확인되지 않았습니다.
           첫 대응: 앱 상태 확인 경로 → 프로세스 상태 → Prometheus 수집 오류 확인.{{ end }}{{ end }}
+          {{ if .Annotations.first_action }}대상 경보: {{ .Annotations.summary }}
+          {{ if eq .Status "firing" }}영향: {{ .Annotations.description }}
+          기준: {{ .Annotations.threshold }}
+          첫 대응: {{ .Annotations.first_action }}{{ end }}{{ end }}
           경보 ID: {{ .Labels.alertname }}
           {{ if .Labels.test_id }}점검 ID: {{ .Labels.test_id }}{{ end }}
           {{ end }}
