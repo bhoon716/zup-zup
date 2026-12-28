@@ -78,6 +78,7 @@ public class NotificationProviderResilience implements AutoCloseable {
         for (NotificationChannel provider : NotificationChannel.values()) {
             Circuit circuit = new Circuit();
             circuits.put(provider, circuit);
+            counter("notification.provider.authorization.failures", PROVIDER_TAG, provider.name());
             meterRegistry.gauge("notification.provider.failure.sustained", Tags.of(PROVIDER_TAG, provider.name()),
                     circuit, Circuit::failureSustained);
         }
@@ -153,6 +154,9 @@ public class NotificationProviderResilience implements AutoCloseable {
             counter("notification.provider.timeout", PROVIDER_TAG, provider.name()).increment();
         }
         if (statusCode != null) {
+            if (statusCode == 401 || statusCode == 403) {
+                counter("notification.provider.authorization.failures", PROVIDER_TAG, provider.name()).increment();
+            }
             counter("notification.provider.http.status", PROVIDER_TAG, provider.name(),
                     "status", Integer.toString(statusCode)).increment();
         }

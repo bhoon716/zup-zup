@@ -475,3 +475,169 @@ tests:
       - eval_time: 35m
         alertname: CrawlerDataStaleCritical
         exp_alerts: []
+  - name: "mixed channels and incomplete telemetry during sequential deploy"
+    interval: 1m
+    input_series:
+      - series: "up{job=\"sugang-helper-app\"}"
+        values: "1x30"
+      - series: "notification_outbox_monitor_last_success_timestamp_seconds{job=\"sugang-helper-app\"}"
+        values: "0+60x30"
+      - series: "notification_outbox_monitor_healthy{job=\"sugang-helper-app\"}"
+        values: "1x30"
+      - series: "notification_outbox_materialization_pending{job=\"sugang-helper-app\"}"
+        values: "0x2 1x8 0x19"
+      - series: "notification_outbox_materialization_oldest_pending_timestamp_seconds{job=\"sugang-helper-app\"}"
+        values: "0x2 stale _x2 0x2 420x2 0x19"
+      - series: "notification_outbox_queue_depth{job=\"sugang-helper-app\",channel=\"EMAIL\"}"
+        values: "0x2 1x11 0x16"
+      - series: "notification_outbox_oldest_ready_timestamp_seconds{job=\"sugang-helper-app\",channel=\"EMAIL\"}"
+        values: "0x2 180x11 0x16"
+      - series: "notification_outbox_dlq_unresolved{job=\"sugang-helper-app\",channel=\"EMAIL\"}"
+        values: "0x2 1x4 0x23"
+      - series: "notification_outbox_dlq_total{job=\"sugang-helper-app\",channel=\"EMAIL\"}"
+        values: "0x30"
+      - series: "notification_provider_failure_sustained{job=\"sugang-helper-app\",provider=\"EMAIL\"}"
+        values: "0x2 1x5 0x22"
+      - series: "notification_provider_authorization_failures_total{job=\"sugang-helper-app\",provider=\"EMAIL\"}"
+        values: "0x30"
+      - series: "notification_outbox_queue_depth{job=\"sugang-helper-app\",channel=\"WEB\"}"
+        values: "0x2 1x11 0x16"
+      - series: "notification_outbox_oldest_ready_timestamp_seconds{job=\"sugang-helper-app\",channel=\"WEB\"}"
+        values: "0x2 180x11 0x16"
+      - series: "notification_outbox_dlq_unresolved{job=\"sugang-helper-app\",channel=\"WEB\"}"
+        values: "0x2 1x4 0x23"
+      - series: "notification_outbox_dlq_total{job=\"sugang-helper-app\",channel=\"WEB\"}"
+        values: "0x30"
+      - series: "notification_provider_failure_sustained{job=\"sugang-helper-app\",provider=\"WEB\"}"
+        values: "0x2 1x5 0x22"
+      - series: "notification_provider_authorization_failures_total{job=\"sugang-helper-app\",provider=\"WEB\"}"
+        values: "0x2 1 2 3 4 4x23"
+      - series: "notification_outbox_queue_depth{job=\"sugang-helper-app\",channel=\"DISCORD\"}"
+        values: "0x30"
+      - series: "notification_outbox_oldest_ready_timestamp_seconds{job=\"sugang-helper-app\",channel=\"DISCORD\"}"
+        values: "0x30"
+      - series: "notification_outbox_dlq_unresolved{job=\"sugang-helper-app\",channel=\"DISCORD\"}"
+        values: "0x30"
+      - series: "notification_outbox_dlq_total{job=\"sugang-helper-app\",channel=\"DISCORD\"}"
+        values: "0x30"
+      - series: "notification_provider_failure_sustained{job=\"sugang-helper-app\",provider=\"DISCORD\"}"
+        values: "0x30"
+      - series: "notification_provider_authorization_failures_total{job=\"sugang-helper-app\",provider=\"DISCORD\"}"
+        values: "0x15 stale _x2 0x10"
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: NotificationTelemetryUnavailable
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: NotificationTelemetryUnavailable
+        exp_alerts:
+          - exp_labels:
+              job: "sugang-helper-app"
+              severity: "warning"
+            exp_annotations:
+              summary: "알림 지연·실패 지표를 확인할 수 없습니다. 필수 지표가 없거나 유효하지 않습니다."
+      - eval_time: 8m
+        alertname: NotificationTelemetryUnavailable
+        exp_alerts:
+          - exp_labels:
+              job: "sugang-helper-app"
+              severity: "warning"
+            exp_annotations:
+              summary: "알림 지연·실패 지표를 확인할 수 없습니다. 필수 지표가 없거나 유효하지 않습니다."
+      - eval_time: 15m
+        alertname: NotificationTelemetryUnavailable
+        exp_alerts: []
+      - eval_time: 18m
+        alertname: NotificationTelemetryUnavailable
+        exp_alerts:
+          - exp_labels:
+              job: "sugang-helper-app"
+              severity: "warning"
+            exp_annotations:
+              summary: "알림 지연·실패 지표를 확인할 수 없습니다. 필수 지표가 없거나 유효하지 않습니다."
+      - eval_time: 23m
+        alertname: NotificationTelemetryUnavailable
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: NotificationReadyBacklogOld
+        exp_alerts:
+          - exp_labels:
+              job: "sugang-helper-app"
+              severity: "warning"
+              channel: "EMAIL"
+            exp_annotations:
+              summary: "전송 가능한 알림이 60초 넘게 밀려 있습니다."
+          - exp_labels:
+              job: "sugang-helper-app"
+              severity: "warning"
+              channel: "WEB"
+            exp_annotations:
+              summary: "전송 가능한 알림이 60초 넘게 밀려 있습니다."
+      - eval_time: 10m
+        alertname: NotificationReadyBacklogCritical
+        exp_alerts:
+          - exp_labels:
+              job: "sugang-helper-app"
+              severity: "critical"
+              channel: "EMAIL"
+            exp_annotations:
+              summary: "전송 가능한 알림이 300초 넘게 밀려 있습니다."
+          - exp_labels:
+              job: "sugang-helper-app"
+              severity: "critical"
+              channel: "WEB"
+            exp_annotations:
+              summary: "전송 가능한 알림이 300초 넘게 밀려 있습니다."
+      - eval_time: 16m
+        alertname: NotificationReadyBacklogCritical
+        exp_alerts: []
+      - eval_time: 9m
+        alertname: NotificationMaterializationBacklog
+        exp_alerts: []
+      - eval_time: 11m
+        alertname: NotificationMaterializationBacklog
+        exp_alerts:
+          - exp_labels:
+              job: "sugang-helper-app"
+              severity: "warning"
+            exp_annotations:
+              summary: "알림 대상 생성 대기가 60초를 넘었습니다."
+      - eval_time: 5m
+        alertname: NotificationDeadLettered
+        exp_alerts:
+          - exp_labels:
+              job: "sugang-helper-app"
+              severity: "warning"
+              channel: "EMAIL"
+            exp_annotations:
+              summary: "채널에 최종 실패한 알림이 있습니다."
+          - exp_labels:
+              job: "sugang-helper-app"
+              severity: "warning"
+              channel: "WEB"
+            exp_annotations:
+              summary: "채널에 최종 실패한 알림이 있습니다."
+      - eval_time: 5m
+        alertname: NotificationProviderSustainedFailure
+        exp_alerts:
+          - exp_labels:
+              job: "sugang-helper-app"
+              severity: "warning"
+              provider: "EMAIL"
+            exp_annotations:
+              summary: "알림 제공자의 연속 오류가 지속되고 있습니다."
+          - exp_labels:
+              job: "sugang-helper-app"
+              severity: "warning"
+              provider: "WEB"
+            exp_annotations:
+              summary: "알림 제공자의 연속 오류가 지속되고 있습니다."
+      - eval_time: 7m
+        alertname: NotificationProviderAuthorizationFailures
+        exp_alerts:
+          - exp_labels:
+              job: "sugang-helper-app"
+              severity: "warning"
+              provider: "WEB"
+            exp_annotations:
+              summary: "알림 제공자 인증·권한 오류가 반복됩니다. 제공자 설정과 수신자 권한을 확인하세요."

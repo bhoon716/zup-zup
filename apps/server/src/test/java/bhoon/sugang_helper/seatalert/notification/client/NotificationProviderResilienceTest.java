@@ -108,10 +108,32 @@ class NotificationProviderResilienceTest {
         assertThat(meterRegistry.get("notification.provider.circuit.open")
                 .tag("provider", "WEB").counter().count()).isZero();
         assertThat(meterRegistry.get("notification.provider.failure.sustained").tag("provider", "WEB").gauge().value()).isZero();
+        assertThat(meterRegistry.get("notification.provider.authorization.failures").tag("provider", "WEB").counter().count()).isZero();
         assertThat(meterRegistry.get("notification.provider.http.status")
                 .tag("provider", "WEB").tag("status", "404").counter().count()).isEqualTo(2);
         assertThat(meterRegistry.get("notification.provider.failures")
                 .tag("provider", "WEB").tag("classification", "permanent").counter().count()).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("인증·권한 오류는 수신자 만료 오류와 별도 집계하되 회로 정책을 변경하지 않는다")
+    void authorizationFailuresAreMeasuredSeparatelyWithoutOpeningCircuit() {
+
+        NotificationChannel provider = NotificationChannel.DISCORD;
+        assertThat(meterRegistry.get("notification.provider.authorization.failures")
+                .tag("provider", provider.name()).counter().count()).isZero();
+        for (int status : new int[]{401, 403}) {
+            assertThatThrownBy(() -> resilience.execute(provider, () -> {
+                throw new NotificationProviderException(ErrorCode.DISCORD_SEND_ERROR, false, "ERROR", status, null);
+            })).isInstanceOf(NotificationProviderException.class);
+        }
+
+
+        assertThatCode(() -> resilience.execute(provider, () -> { })).doesNotThrowAnyException();
+        assertThat(meterRegistry.get("notification.provider.authorization.failures")
+                .tag("provider", provider.name()).counter().count()).isEqualTo(2);
+        assertThat(meterRegistry.get("notification.provider.failure.sustained")
+                .tag("provider", provider.name()).gauge().value()).isZero();
     }
 
     @Test

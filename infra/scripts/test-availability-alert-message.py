@@ -91,6 +91,20 @@ class AlertMessageTest(unittest.TestCase):
         self.assertIn("기록 만료로 경보가 해제될 수 있습니다", resolved)
         self.assertNotIn("첫 대응: 기록 확인", resolved)
 
+    def test_notification_alerts_identify_each_channel_and_provider(self):
+        for label, display, alertname in (
+            ("channel", "채널", "NotificationDeadLettered"),
+            ("provider", "제공자", "NotificationProviderSustainedFailure"),
+        ):
+            alerts = [{"Labels": {"alertname": alertname, "severity": "warning", label: target},
+                       "Annotations": {"summary": "알림 장애"}} for target in ("EMAIL", "WEB")]
+            message = self.render("text", alerts)
+            self.assertEqual(message.count(f"{display}: EMAIL"), 1)
+            self.assertEqual(message.count(f"{display}: WEB"), 1)
+            resolved = self.render("text", alerts, "resolved")
+            self.assertIn(f"{display}: EMAIL", resolved)
+            self.assertIn(f"{display}: WEB", resolved)
+
     def test_existing_application_alert_preserves_message(self):
         summary = "앱 메트릭 수집이 중단되었습니다."
         alerts = [{"Labels": {"alertname": "ApplicationMetricsUnavailable", "severity": "critical"},
