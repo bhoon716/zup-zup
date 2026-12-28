@@ -42,6 +42,21 @@ class AlertDeliveryTest(unittest.TestCase):
             self.assertEqual(event["reason"], "send_confirmation_required")
             send.assert_not_called()
 
+    def test_synthetic_alert_is_warning_and_resolution_reuses_start(self):
+        first = DELIVERY.build_alert(TEST_ID, "firing", NOW)
+        self.assertEqual(first["labels"]["severity"], "warning")
+        self.assertEqual(first["labels"]["environment"], "TEST")
+        original = DELIVERY.start_timestamp(first["startsAt"])
+        resolved = DELIVERY.build_alert(TEST_ID, "resolved", NOW, original)
+        self.assertEqual(resolved["startsAt"], first["startsAt"])
+        self.assertEqual(resolved["labels"], first["labels"])
+        self.assertEqual(resolved["endsAt"], DELIVERY.utc_timestamp(NOW))
+        with patch.object(DELIVERY, "send_alert") as send:
+            code, event = self.invoke("--phase", "resolved", "--send", "--confirm-send")
+            self.assertEqual(code, 2)
+            self.assertEqual(event["reason"], "original_start_required")
+            send.assert_not_called()
+
     def test_post_is_json_and_uses_no_proxy_or_redirects(self):
         response = MagicMock()
         response.status = 200

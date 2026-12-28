@@ -231,6 +231,8 @@ public class SlackAlertService implements OperationalAlerts {
         return String.join("\n",
                 "[줍줍 오류][" + label(properties.environment()) + "] " + summary,
                 "상태: " + statusFor(category) + " · 복구 여부 미확인",
+                "등급: 초기 상세 진단 · 대상: " + category.name(),
+                "관측값: 이번 실패 1건 · 기준: 개별 오류 (지속 경보와 별도)",
                 "영향: " + impact,
                 "감지: " + ALERT_TIME_FORMAT.format(Instant.now()) + " (한국 시간)",
                 "첫 대응: " + nextCheck,
@@ -238,7 +240,9 @@ public class SlackAlertService implements OperationalAlerts {
                 "진단 단서: " + diagnosticDescription(detail),
                 "재시도: " + retry,
                 "추적: 요청=" + label(MDC.get(CORRELATION_ID_KEY)) + " · 수집=" + label(MDC.get(CRAWLER_RUN_ID_KEY)),
-                "Grafana 검색: " + logQuery());
+                "Grafana 검색: " + logQuery(),
+                "<https://grafana.zup-zup.com/d/zup-zup-operations|운영 Grafana> · "
+                        + "<https://github.com/bhoon716/zup-zup/blob/dev/docs/decisions/2026-12-29-operational-alert-messages.md|대응 문서>");
     }
 
     private String statusFor(SlackAlertCategory category) {

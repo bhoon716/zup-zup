@@ -13,6 +13,7 @@ groups:
           description: "경보 전달 경로가 중단됐을 수 있습니다. 이 경보 자체도 Slack으로 전달되지 않을 수 있습니다."
           threshold: "대상 누락 또는 응답 실패 2분 지속"
           first_action: "Prometheus 대상 상태, Alertmanager 컨테이너 및 기존 앱 직접 경보 경로를 확인하세요."
+          observed_value: "{{ if eq $value 0.0 }}응답 실패 (up=0){{ else }}응답 대상 또는 발견 증거 미확인{{ end }}"
       - alert: PrometheusAlertDeliveryFailed
         expr: |
           (sum by(job,instance) (increase(prometheus_notifications_errors_total{job="prometheus"}[5m])) > 0
@@ -25,6 +26,7 @@ groups:
           description: "Alertmanager로 전송하는 경보에 오류 또는 드롭이 발생했습니다."
           threshold: "5분간 전송 오류·드롭 증가, 1분 지속"
           first_action: "Prometheus 경보 큐와 Alertmanager 응답을 확인하세요."
+          observed_value: "{{ printf \"%.1f\" $value }}건 (최근 5분 증가량 추정)"
       - alert: PrometheusAlertQueueHigh
         expr: |
           (sum by(job,instance) (prometheus_notifications_queue_length{job="prometheus"}) >= 0.8 * prometheus_notifications_queue_capacity{job="prometheus"} and prometheus_notifications_queue_capacity{job="prometheus"} > 0) and on(job,instance) (up{job="prometheus"} == 1)
@@ -33,6 +35,10 @@ groups:
           severity: warning
         annotations:
           summary: "Prometheus 경보 전송 대기열이 용량의 80% 이상입니다."
+          observed_value: "{{ printf \"%.0f\" $value }}건 (대기열) / {{ with query (printf \"prometheus_notifications_queue_capacity{job=%q,instance=%q}\" $labels.job $labels.instance) }}{{ printf \"%.0f\" (value (first .)) }}건 (용량){{ else }}용량 미확인{{ end }}"
+          threshold: "용량 ≥80%, 2분"
+          first_action: "Prometheus 경보 큐 용량과 Alertmanager 응답을 확인하세요."
+          description: "감지 조건이 충족되었습니다. 실제 사용자 영향과 복구 여부는 별도로 확인해야 합니다."
       - alert: AlertmanagerSlackDeliveryFailed
         expr: |
           (sum by(job,instance) (increase(alertmanager_notifications_failed_total{job="alertmanager",integration="slack"}[5m])) > 0
@@ -45,6 +51,7 @@ groups:
           description: "Slack 요청 또는 최종 전송 실패를 관측했습니다. 재시도 성공 여부는 별도로 확인하세요."
           threshold: "5분간 전송 실패 증가, 1분 지속"
           first_action: "Alertmanager 요청 상태와 웹훅 설정을 확인하세요. 같은 전달 경로의 장애는 Slack 경보를 막을 수 있습니다."
+          observed_value: "{{ printf \"%.1f\" $value }}건 (최근 5분 증가량 추정)"
       - alert: AlertmanagerAlertRejected
         expr: |
           (sum by(job,instance) (increase(alertmanager_alerts_invalid_total{job="alertmanager"}[5m])) > 0
@@ -56,6 +63,10 @@ groups:
           severity: warning
         annotations:
           summary: "Alertmanager 경보 수신 또는 그룹 생성 거부가 발생했습니다."
+          observed_value: "{{ printf \"%.1f\" $value }}건 (최근 5분 증가량 추정)"
+          threshold: "5분간 경보 수신·그룹 생성 거부 증가, 1분"
+          first_action: "Alertmanager 요청·그룹 제한과 오류 기록을 확인하세요."
+          description: "감지 조건이 충족되었습니다. 실제 사용자 영향과 복구 여부는 별도로 확인해야 합니다."
       - alert: AlertDeliveryTelemetryUnavailable
         expr: |
           ((up{job="prometheus"} == 1 and on(job,instance) (prometheus_notifications_alertmanagers_discovered{job="prometheus"} > 0))
@@ -69,3 +80,7 @@ groups:
           severity: warning
         annotations:
           summary: "경보 전달 실패·거부 지표를 확인할 수 없습니다."
+          observed_value: "미확인 (필수 측정값 또는 상태 증거 누락·실패)"
+          threshold: "전달 실패·거부 지표 누락 2분"
+          first_action: "Prometheus 및 Alertmanager 수집 지표를 확인하세요."
+          description: "감지 조건이 충족되었습니다. 실제 사용자 영향과 복구 여부는 별도로 확인해야 합니다."

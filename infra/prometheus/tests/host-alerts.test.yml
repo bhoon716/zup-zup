@@ -14,6 +14,10 @@ tests:
               severity: "warning"
             exp_annotations:
               summary: "호스트 주기 작업 지표 수집이 중단되었습니다."
+              description: "감지 조건이 충족되었습니다. 실제 사용자 영향과 복구 여부는 별도로 확인해야 합니다."
+              first_action: "호스트 주기 작업 지표 수집 대상을 확인하세요."
+              observed_value: "수집 대상 또는 지표 누락 (미확인)"
+              threshold: "수집 실패·누락 2분"
   - name: "target recovered"
     interval: "1m"
     input_series:
@@ -39,6 +43,10 @@ tests:
               severity: "warning"
             exp_annotations:
               summary: "호스트 주기 작업 지표 파일을 읽지 못했습니다."
+              description: "감지 조건이 충족되었습니다. 실제 사용자 영향과 복구 여부는 별도로 확인해야 합니다."
+              first_action: "호스트 지표 파일과 권한을 확인하세요."
+              observed_value: "지표 읽기 오류 (1)"
+              threshold: "textfile scrape error ≠0, 2분"
   - name: "release unhealthy"
     interval: "1m"
     input_series:
@@ -58,6 +66,10 @@ tests:
               role: "release"
             exp_annotations:
               summary: "호스트 디스크 또는 inode 여유가 부족하거나 측정할 수 없습니다."
+              description: "감지 조건이 충족되었습니다. 실제 사용자 영향과 복구 여부는 별도로 확인해야 합니다."
+              first_action: "df -h 및 df -i와 주기 검사 로그를 확인하세요."
+              observed_value: "미확인 (필수 측정값 또는 상태 증거 누락·실패)"
+              threshold: "저장 공간 검사 비정상 또는 누락 2분"
   - name: "release missing"
     interval: "1m"
     input_series:
@@ -75,6 +87,10 @@ tests:
               role: "release"
             exp_annotations:
               summary: "호스트 디스크 또는 inode 여유가 부족하거나 측정할 수 없습니다."
+              description: "감지 조건이 충족되었습니다. 실제 사용자 영향과 복구 여부는 별도로 확인해야 합니다."
+              first_action: "df -h 및 df -i와 주기 검사 로그를 확인하세요."
+              observed_value: "미확인 (필수 측정값 또는 상태 증거 누락·실패)"
+              threshold: "저장 공간 검사 비정상 또는 누락 2분"
   - name: "docker_data unhealthy"
     interval: "1m"
     input_series:
@@ -94,6 +110,10 @@ tests:
               role: "docker_data"
             exp_annotations:
               summary: "호스트 디스크 또는 inode 여유가 부족하거나 측정할 수 없습니다."
+              description: "감지 조건이 충족되었습니다. 실제 사용자 영향과 복구 여부는 별도로 확인해야 합니다."
+              first_action: "df -h 및 df -i와 주기 검사 로그를 확인하세요."
+              observed_value: "미확인 (필수 측정값 또는 상태 증거 누락·실패)"
+              threshold: "저장 공간 검사 비정상 또는 누락 2분"
   - name: "storage healthy"
     interval: "1m"
     input_series:
@@ -122,6 +142,10 @@ tests:
               task: "storage"
             exp_annotations:
               summary: "호스트 저장 공간 점검의 최근 성공이 확인되지 않습니다."
+              description: "감지 조건이 충족되었습니다. 실제 사용자 영향과 복구 여부는 별도로 확인해야 합니다."
+              first_action: "저장 공간 점검 로그와 성공 시각을 확인하세요."
+              observed_value: "미확인 (필수 측정값 또는 상태 증거 누락·실패)"
+              threshold: "마지막 성공 >900초 또는 누락·무효, 2분"
   - name: "storage stale success"
     interval: "1m"
     input_series:
@@ -139,6 +163,10 @@ tests:
               task: "storage"
             exp_annotations:
               summary: "호스트 저장 공간 점검의 최근 성공이 확인되지 않습니다."
+              description: "감지 조건이 충족되었습니다. 실제 사용자 영향과 복구 여부는 별도로 확인해야 합니다."
+              first_action: "저장 공간 점검 로그와 성공 시각을 확인하세요."
+              observed_value: "미확인 (필수 측정값 또는 상태 증거 누락·실패)"
+              threshold: "마지막 성공 >900초 또는 누락·무효, 2분"
   - name: "storage future clock"
     interval: "1m"
     input_series:
@@ -156,6 +184,10 @@ tests:
               task: "storage"
             exp_annotations:
               summary: "호스트 저장 공간 점검의 최근 성공이 확인되지 않습니다."
+              description: "감지 조건이 충족되었습니다. 실제 사용자 영향과 복구 여부는 별도로 확인해야 합니다."
+              first_action: "저장 공간 점검 로그와 성공 시각을 확인하세요."
+              observed_value: "미확인 (필수 측정값 또는 상태 증거 누락·실패)"
+              threshold: "마지막 성공 >900초 또는 누락·무효, 2분"
   - name: "storage target unavailable suppresses freshness"
     interval: "1m"
     input_series:
@@ -184,6 +216,10 @@ tests:
               task: "storage"
             exp_annotations:
               summary: "호스트 주기 작업이 실패했습니다."
+              description: "감지 조건이 충족되었습니다. 실제 사용자 영향과 복구 여부는 별도로 확인해야 합니다."
+              first_action: "호스트 작업 로그와 마지막 성공 시각을 확인하세요."
+              observed_value: "최근 완료 실패 (0)"
+              threshold: "최근 완료 실패 2분"
   - name: "storage running is not failure"
     interval: "1m"
     input_series:
@@ -229,6 +265,10 @@ tests:
               task: "storage"
             exp_annotations:
               summary: "호스트 주기 작업이 제한 시간 안에 끝나지 않았습니다."
+              description: "감지 조건이 충족되었습니다. 실제 사용자 영향과 복구 여부는 별도로 확인해야 합니다."
+              first_action: "해당 작업의 systemd 상태와 로그를 확인하세요."
+              observed_value: "1199.0초"
+              threshold: "작업별 제한 60/960/270초 초과, 2분"
   - name: "event_backup stale success"
     interval: "1m"
     input_series:
@@ -246,6 +286,10 @@ tests:
               task: "event_backup"
             exp_annotations:
               summary: "중요 사건 로그 내보내기의 최근 성공이 확인되지 않습니다."
+              description: "감지 조건이 충족되었습니다. 실제 사용자 영향과 복구 여부는 별도로 확인해야 합니다."
+              first_action: "중요 사건 로그 내보내기 기록을 확인하세요."
+              observed_value: "미확인 (필수 측정값 또는 상태 증거 누락·실패)"
+              threshold: "마지막 성공 >900초 또는 누락·무효, 2분"
   - name: "event_backup failure"
     interval: "1m"
     input_series:
@@ -265,6 +309,10 @@ tests:
               task: "event_backup"
             exp_annotations:
               summary: "호스트 주기 작업이 실패했습니다."
+              description: "감지 조건이 충족되었습니다. 실제 사용자 영향과 복구 여부는 별도로 확인해야 합니다."
+              first_action: "호스트 작업 로그와 마지막 성공 시각을 확인하세요."
+              observed_value: "최근 완료 실패 (0)"
+              threshold: "최근 완료 실패 2분"
   - name: "event_backup hung"
     interval: "1m"
     input_series:
@@ -284,6 +332,10 @@ tests:
               task: "event_backup"
             exp_annotations:
               summary: "호스트 주기 작업이 제한 시간 안에 끝나지 않았습니다."
+              description: "감지 조건이 충족되었습니다. 실제 사용자 영향과 복구 여부는 별도로 확인해야 합니다."
+              first_action: "해당 작업의 systemd 상태와 로그를 확인하세요."
+              observed_value: "1199.0초"
+              threshold: "작업별 제한 60/960/270초 초과, 2분"
   - name: "backup stale success"
     interval: "1m"
     input_series:
@@ -301,6 +353,10 @@ tests:
               task: "backup"
             exp_annotations:
               summary: "DB·감사·업로드 내보내기의 최근 성공이 확인되지 않습니다."
+              description: "감지 조건이 충족되었습니다. 실제 사용자 영향과 복구 여부는 별도로 확인해야 합니다."
+              first_action: "DB·첨부 내보내기 기록과 검증 파일을 확인하세요."
+              observed_value: "미확인 (필수 측정값 또는 상태 증거 누락·실패)"
+              threshold: "마지막 성공 >93600초 또는 누락·무효, 2분"
   - name: "backup failure"
     interval: "1m"
     input_series:
@@ -320,6 +376,10 @@ tests:
               task: "backup"
             exp_annotations:
               summary: "호스트 주기 작업이 실패했습니다."
+              description: "감지 조건이 충족되었습니다. 실제 사용자 영향과 복구 여부는 별도로 확인해야 합니다."
+              first_action: "호스트 작업 로그와 마지막 성공 시각을 확인하세요."
+              observed_value: "최근 완료 실패 (0)"
+              threshold: "최근 완료 실패 2분"
   - name: "backup hung"
     interval: "1m"
     input_series:
@@ -339,3 +399,7 @@ tests:
               task: "backup"
             exp_annotations:
               summary: "호스트 주기 작업이 제한 시간 안에 끝나지 않았습니다."
+              description: "감지 조건이 충족되었습니다. 실제 사용자 영향과 복구 여부는 별도로 확인해야 합니다."
+              first_action: "해당 작업의 systemd 상태와 로그를 확인하세요."
+              observed_value: "1199.0초"
+              threshold: "작업별 제한 60/960/270초 초과, 2분"

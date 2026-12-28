@@ -19,6 +19,7 @@ groups:
           description: "호스트에서 공개 URL 응답 실패가 지속되었습니다. 외부 사용자 전체의 영향 여부는 별도로 확인해야 합니다."
           threshold: "공개 URL 검사 실패 2분 연속"
           first_action: "공개 URL의 HTTP 상태·TLS·DNS와 Nginx upstream, 앱 상태를 확인하세요."
+          observed_value: "검사 실패 (0)"
       - alert: PublicHttpsProbeUnavailable
         expr: |
           (up{job="host-jobs"} == 0 or absent(up{job="host-jobs"}))
@@ -33,6 +34,7 @@ groups:
           description: "검사 시각이 90초 초과 미갱신·미래·누락됐거나 검사 결과 또는 수집기가 비정상입니다. 서비스 장애 여부는 미확인입니다."
           threshold: "검사 결과 무효 1분 지속"
           first_action: "호스트 probe.timer/service, textfile 및 Alloy host-jobs 수집 상태를 확인하세요."
+          observed_value: "미확인 (필수 측정값 또는 상태 증거 누락·실패)"
       - alert: ApiErrorBurst
         expr: |
           (sum by(job) (increase(http_server_requests_seconds_count{job="sugang-helper-app",status=~"5.."}[5m])) >= 3)
@@ -50,6 +52,7 @@ groups:
           description: "요청량과 오류율을 함께 고려한 앱 측 오류 경보입니다. 공개 경로의 Nginx 오류는 HTTPS 검사로 구분합니다."
           threshold: "5분간 5xx ≥3건 및 ≥5%, 2분 지속"
           first_action: "Grafana API별 5xx와 해당 시간대의 앱 오류 로그를 확인하세요."
+          observed_value: "{{ printf \"%.1f\" $value }}건 (최근 5분 추정) · 오류율 {{ with query \"sum(increase(http_server_requests_seconds_count{job=\\\"sugang-helper-app\\\",status=~\\\"5..\\\"}[5m])) / sum(increase(http_server_requests_seconds_count{job=\\\"sugang-helper-app\\\"}[5m]))\" }}{{ humanizePercentage (value (first .)) }}{{ else }}미확인{{ end }}"
       - alert: HostStorageProbeUnavailable
         expr: |
           (zupzup:host_probe:fresh unless on(job,instance) (zupzup_host_storage_probe_success{job="host-jobs"} == 1))
@@ -66,6 +69,7 @@ groups:
           description: "저장 공간 검사 실패 또는 지표 누락입니다. 실제 디스크가 가득 찼다는 뜻은 아닙니다."
           threshold: "저장 공간 검사 실패·누락 1분 지속"
           first_action: "호스트에서 df -h 및 df -i, probe 실행 상태를 확인하세요."
+          observed_value: "미확인 (필수 측정값 또는 상태 증거 누락·실패)"
       - record: zupzup:filesystem:critical
         expr: |
           (
@@ -84,6 +88,7 @@ groups:
           description: "데이터 기록·DB·백업 작업에 영향이 생길 수 있습니다."
           threshold: "사용률 ≥90% 또는 여유 <10GiB 또는 inode ≥90%, 5분 지속"
           first_action: "df -h 및 df -i, Docker·DB·로그 증가 원인을 확인하세요. 원본·백업을 임의 삭제하지 마세요."
+          observed_value: "디스크 사용률 {{ with query (printf \"zupzup_host_filesystem_used_percent{job=%q,instance=%q,filesystem=%q}\" $labels.job $labels.instance $labels.filesystem) }}{{ printf \"%.1f\" (value (first .)) }}%{{ else }}미확인{{ end }} · 여유 {{ with query (printf \"zupzup_host_filesystem_available_bytes{job=%q,instance=%q,filesystem=%q}\" $labels.job $labels.instance $labels.filesystem) }}{{ printf \"%.0f\" (value (first .)) }}B{{ else }}미확인{{ end }} · inode {{ with query (printf \"zupzup_host_filesystem_inode_used_percent{job=%q,instance=%q,filesystem=%q}\" $labels.job $labels.instance $labels.filesystem) }}{{ printf \"%.1f\" (value (first .)) }}%{{ else }}미확인{{ end }}"
       - alert: HostStorageWarning
         expr: |
           (
@@ -102,3 +107,4 @@ groups:
           description: "지속적으로 사용량이 증가하는지 확인해야 합니다."
           threshold: "사용률 ≥80% 또는 여유 <18GiB 또는 inode ≥80%, 10분 지속"
           first_action: "df -h 및 df -i, 로그와 DB 용량 추이를 확인하세요. 원본·백업을 임의 삭제하지 마세요."
+          observed_value: "디스크 사용률 {{ with query (printf \"zupzup_host_filesystem_used_percent{job=%q,instance=%q,filesystem=%q}\" $labels.job $labels.instance $labels.filesystem) }}{{ printf \"%.1f\" (value (first .)) }}%{{ else }}미확인{{ end }} · 여유 {{ with query (printf \"zupzup_host_filesystem_available_bytes{job=%q,instance=%q,filesystem=%q}\" $labels.job $labels.instance $labels.filesystem) }}{{ printf \"%.0f\" (value (first .)) }}B{{ else }}미확인{{ end }} · inode {{ with query (printf \"zupzup_host_filesystem_inode_used_percent{job=%q,instance=%q,filesystem=%q}\" $labels.job $labels.instance $labels.filesystem) }}{{ printf \"%.1f\" (value (first .)) }}%{{ else }}미확인{{ end }}"
