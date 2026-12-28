@@ -22,35 +22,27 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.time.LocalTime;
+import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import lombok.AccessLevel;
+import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-import lombok.ToString;
 import org.springframework.util.StringUtils;
 
 @Getter
 @Setter
-@NoArgsConstructor(access = AccessLevel.PUBLIC)
-@ToString
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor(access = AccessLevel.PRIVATE)
 public class CourseSearchCondition {
 
-    private static final String KEYWORD_AND_NAME_FIELD = "keyword/name";
-    private static final String CLASSIFICATIONS_FIELD = "classifications";
-    private static final String GRADING_METHODS_FIELD = "gradingMethods";
-    private static final String LECTURE_LANGUAGES_FIELD = "lectureLanguages";
-    private static final String STATUSES_FIELD = "statuses";
-    private static final String COURSE_DIRECTION_FIELD = "courseDirection";
-    private static final String DAY_OF_WEEK_FIELD = "dayOfWeek";
-    private static final String DISCLOSURE_FIELD = "disclosure";
-    private static final String LECTURE_HOURS_FIELD = "lectureHours";
     private static final String CREDITS_FIELD = "credits";
     private static final String SELECTED_SCHEDULES_FIELD = "selectedSchedules";
     private static final int MAX_SELECTED_SCHEDULES = 84;
@@ -95,7 +87,6 @@ public class CourseSearchCondition {
     @Size(max = 10)
     private String dayOfWeek;
 
-    @Valid
     @Size(max = MAX_SELECTED_SCHEDULES)
     private List<@Valid ScheduleCondition> selectedSchedules;
 
@@ -136,56 +127,13 @@ public class CourseSearchCondition {
     @Size(max = 20)
     private String disclosure;
 
-    @Pattern(regexp = "name|popular|rating|current|available")
-    private String sortBy = DEFAULT_SORT_BY;
+    private String sortBy;
 
     @Pattern(regexp = "asc|desc")
     private String sortOrder;
 
-    private Long userId;
-
-    @Builder
-    public CourseSearchCondition(String name, String keyword, String professor, String subjectCode, String academicYear,
-                                 String semester, List<String> classifications,
-                                 String department, List<String> gradingMethods, List<String> lectureLanguages,
-                                 Boolean isAvailableOnly, String dayOfWeek, List<String> credits, Integer lectureHours,
-                                 Integer minLectureHours, String generalCategory, String generalDetail,
-                                 List<ScheduleCondition> selectedSchedules, Long timetableId, Boolean isWishedOnly,
-                                 List<String> statuses, String courseDirection, Double minCredits,
-                                 List<TargetGrade> targetGrades,
-                                 String disclosure,
-                                 String sortBy, String sortOrder, Long userId) {
-        this.name = name;
-        this.keyword = keyword;
-        this.professor = professor;
-        this.subjectCode = subjectCode;
-        this.academicYear = academicYear;
-        this.semester = semester;
-        this.classifications = classifications;
-        this.department = department;
-        this.gradingMethods = gradingMethods;
-        this.lectureLanguages = lectureLanguages;
-        this.isAvailableOnly = isAvailableOnly;
-        this.dayOfWeek = dayOfWeek;
-        this.credits = credits;
-        this.lectureHours = lectureHours;
-        this.minLectureHours = minLectureHours;
-        this.generalCategory = generalCategory;
-        this.generalDetail = generalDetail;
-        this.selectedSchedules = selectedSchedules;
-        this.timetableId = timetableId;
-        this.isWishedOnly = isWishedOnly;
-        this.statuses = statuses;
-        this.courseDirection = courseDirection;
-        this.minCredits = minCredits;
-        this.targetGrades = targetGrades;
-        this.disclosure = disclosure;
-        this.sortBy = normalizeSortBy(sortBy);
-        this.sortOrder = Objects.requireNonNullElse(sortOrder, DEFAULT_SORT_ORDER);
-        this.userId = userId;
-    }
-
     public CourseSearchCriteria toCriteria(Long userId) {
+        validateSearchValues();
         return CourseSearchCriteria.builder()
                 .name(name)
                 .keyword(keyword)
@@ -199,9 +147,7 @@ public class CourseSearchCondition {
                 .lectureLanguages(lectureLanguages)
                 .isAvailableOnly(isAvailableOnly)
                 .dayOfWeek(dayOfWeek)
-                .selectedSchedules(Optional.ofNullable(selectedSchedules)
-                        .map(this::toSelectedSchedules)
-                        .orElse(null))
+                .selectedSchedules(toSelectedSchedules())
                 .credits(credits)
                 .lectureHours(lectureHours)
                 .minLectureHours(minLectureHours)
@@ -210,59 +156,68 @@ public class CourseSearchCondition {
                 .timetableId(timetableId)
                 .isWishedOnly(isWishedOnly)
                 .statuses(statuses)
-                .courseDirectionTerms(CourseSearchCriteria.normalizeCourseDirectionTerms(courseDirection))
+                .courseDirectionTerms(courseDirectionTerms())
                 .minCredits(minCredits)
                 .targetGrades(targetGrades)
                 .disclosure(disclosure)
-                .sortBy(sortBy)
+                .sortBy(getSortBy())
                 .sortOrder(Objects.requireNonNullElse(sortOrder, DEFAULT_SORT_ORDER))
                 .userId(userId)
                 .build();
     }
 
-    private List<CourseSelectedSchedule> toSelectedSchedules(List<ScheduleCondition> schedules) {
-        return schedules.stream()
+    private List<CourseSelectedSchedule> toSelectedSchedules() {
+        if (selectedSchedules == null) {
+            return List.of();
+        }
+        return selectedSchedules.stream()
                 .map(this::toSelectedSchedule)
                 .toList();
     }
 
     private CourseSelectedSchedule toSelectedSchedule(ScheduleCondition schedule) {
-        return CourseSelectedSchedule.builder()
-                .dayOfWeek(schedule.getDayOfWeek())
-                .startTime(schedule.getStartTime())
-                .endTime(schedule.getEndTime())
-                .build();
+        if (schedule == null || schedule.getStartTime() == null || schedule.getEndTime() == null) {
+            throw invalidInput(SELECTED_SCHEDULES_FIELD);
+        }
+        try {
+            return new CourseSelectedSchedule(schedule.getDayOfWeek(),
+                    LocalTime.parse(schedule.getStartTime()), LocalTime.parse(schedule.getEndTime()));
+        } catch (DateTimeParseException | IllegalArgumentException exception) {
+            throw invalidInput(SELECTED_SCHEDULES_FIELD);
+        }
     }
 
-    public void setSortBy(String sortBy) {
-        this.sortBy = normalizeSortBy(sortBy);
+    private List<String> courseDirectionTerms() {
+        try {
+            return CourseSearchCriteria.normalizeCourseDirectionTerms(courseDirection);
+        } catch (IllegalArgumentException exception) {
+            throw invalidInput("courseDirection");
+        }
     }
 
-    public void validateSearchValues() {
+    @Pattern(regexp = "name|popular|rating|current|available")
+    public String getSortBy() {
+        return normalizeSortBy(sortBy);
+    }
+
+    private void validateSearchValues() {
         if (StringUtils.hasText(keyword) && StringUtils.hasText(name)) {
-            reject(KEYWORD_AND_NAME_FIELD);
+            throw invalidInput("keyword/name");
         }
-        validateEnumValues(classifications, CourseClassification::from, CLASSIFICATIONS_FIELD);
-        validateEnumValues(gradingMethods, GradingMethod::from, GRADING_METHODS_FIELD);
-        validateEnumValues(lectureLanguages, LectureLanguage::from, LECTURE_LANGUAGES_FIELD);
-        validateEnumValues(statuses, CourseStatus::from, STATUSES_FIELD);
-        statuses = normalizeTextValues(statuses);
-        if (!isCourseDirectionComplexityValid()) {
-            reject(COURSE_DIRECTION_FIELD);
-        }
-        List<String> directionTerms = CourseSearchCriteria.normalizeCourseDirectionTerms(courseDirection);
-        courseDirection = String.join(",", directionTerms);
+        validateEnumValues(classifications, CourseClassification::from, "classifications");
+        validateEnumValues(gradingMethods, GradingMethod::from, "gradingMethods");
+        validateEnumValues(lectureLanguages, LectureLanguage::from, "lectureLanguages");
+        validateEnumValues(statuses, CourseStatus::from, "statuses");
         if (StringUtils.hasText(dayOfWeek) && CourseDayOfWeek.from(dayOfWeek) == null) {
-            reject(DAY_OF_WEEK_FIELD);
+            throw invalidInput("dayOfWeek");
         }
         if (StringUtils.hasText(disclosure) && DisclosureStatus.from(disclosure) == null) {
-            reject(DISCLOSURE_FIELD);
+            throw invalidInput("disclosure");
         }
         validateCredits();
         if (minLectureHours != null && lectureHours != null && minLectureHours > lectureHours) {
-            reject(LECTURE_HOURS_FIELD);
+            throw invalidInput("lectureHours");
         }
-        validateSelectedSchedules();
     }
 
     private void validateCredits() {
@@ -270,25 +225,16 @@ public class CourseSearchCondition {
             return;
         }
         for (String credit : credits) {
+            if (credit == null) {
+                throw invalidInput(CREDITS_FIELD);
+            }
             try {
                 double value = Double.parseDouble(credit);
-                if (value < 0 || value > 30) {
-                    reject(CREDITS_FIELD);
+                if (!Double.isFinite(value) || value < 0 || value > 30) {
+                    throw invalidInput(CREDITS_FIELD);
                 }
             } catch (NumberFormatException ex) {
-                reject(CREDITS_FIELD);
-            }
-        }
-    }
-
-    private void validateSelectedSchedules() {
-        if (selectedSchedules == null) {
-            return;
-        }
-        for (ScheduleCondition schedule : selectedSchedules) {
-            if (schedule == null || schedule.getDayOfWeek() == null
-                    || !isValidTimeRange(schedule.getStartTime(), schedule.getEndTime())) {
-                reject(SELECTED_SCHEDULES_FIELD);
+                throw invalidInput(CREDITS_FIELD);
             }
         }
     }
@@ -311,35 +257,13 @@ public class CourseSearchCondition {
         }
         for (String value : values) {
             if (value == null || mapper.apply(value) == null) {
-                reject(field);
+                throw invalidInput(field);
             }
         }
     }
 
-    private List<String> normalizeTextValues(List<String> values) {
-        if (values == null) {
-            return List.of();
-        }
-        return values.stream().map(String::trim).distinct().toList();
-    }
-
-    private boolean isValidTimeRange(String start, String end) {
-        try {
-            return start != null && end != null && parseScheduleTime(start).isBefore(parseScheduleTime(end));
-        } catch (RuntimeException ex) {
-            return false;
-        }
-    }
-
-    private LocalTime parseScheduleTime(String value) {
-        if (value.length() == 5) {
-            return LocalTime.parse(value + ":00");
-        }
-        return LocalTime.parse(value);
-    }
-
-    private void reject(String field) {
-        throw new CustomException(ErrorCode.INVALID_INPUT, "검색 조건이 올바르지 않습니다: " + field);
+    private CustomException invalidInput(String field) {
+        return new CustomException(ErrorCode.INVALID_INPUT, "검색 조건이 올바르지 않습니다: " + field);
     }
 
     private String normalizeSortBy(String value) {

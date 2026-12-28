@@ -69,7 +69,7 @@ public class AdminFeedbackService {
                 .orElseThrow(() -> new CustomException(ErrorCode.FEEDBACK_NOT_FOUND));
         var file = fileUploadService.loadFile(attachment.fileUrl());
         adminAuditRecorder.recordAttachmentAccess(admin.id(), attachmentId, feedbackId);
-        return new FeedbackAttachmentDownload(file.resource(), attachment.originalName(), file.contentType());
+        return FeedbackAttachmentDownload.from(file, attachment.originalName());
     }
 
     @Transactional(readOnly = true)

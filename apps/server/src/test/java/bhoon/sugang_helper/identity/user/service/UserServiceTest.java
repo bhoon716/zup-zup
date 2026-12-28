@@ -16,9 +16,7 @@ import bhoon.sugang_helper.identity.auth.service.SessionInvalidator;
 import bhoon.sugang_helper.identity.events.UserWithdrawnEvent;
 import bhoon.sugang_helper.identity.user.dto.command.CompleteOnboardingCommand;
 import bhoon.sugang_helper.identity.user.dto.command.UpdateSettingsCommand;
-import bhoon.sugang_helper.identity.user.dto.result.UserOnboardingResult;
 import bhoon.sugang_helper.identity.user.dto.result.UserProfileResult;
-import bhoon.sugang_helper.identity.user.dto.result.UserSettingsResult;
 import bhoon.sugang_helper.identity.user.entity.User;
 import bhoon.sugang_helper.identity.user.enums.Role;
 import bhoon.sugang_helper.identity.user.repository.UserDeviceRepository;
@@ -201,7 +199,7 @@ class UserServiceTest {
         when(emailVerificationService.isVerified(1L, NEW_EMAIL)).thenReturn(true);
 
 
-        UserSettingsResult result = userService.updateSettings(request);
+        UserProfileResult result = userService.updateSettings(request);
 
 
         assertThat(result.notificationEmail()).isEqualTo(NEW_EMAIL);
@@ -231,7 +229,7 @@ class UserServiceTest {
         when(emailVerificationService.isVerified(1L, NOTIFY_EMAIL)).thenReturn(true);
 
 
-        UserOnboardingResult result = userService.completeOnboarding(request);
+        UserProfileResult result = userService.completeOnboarding(request);
 
 
         assertThat(result.onboardingCompleted()).isTrue();

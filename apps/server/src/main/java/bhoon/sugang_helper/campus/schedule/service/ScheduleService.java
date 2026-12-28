@@ -22,7 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class ScheduleService implements AcademicSchedules {
 
-    private static final String SEOUL_ZONE_ID = "Asia/Seoul";
+    private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
     private static final String SCHEDULE_NOT_FOUND_MESSAGE = "해당 일정을 찾을 수 없습니다.";
 
     private final ScheduleRepository scheduleRepository;
@@ -30,12 +30,12 @@ public class ScheduleService implements AcademicSchedules {
 
     @Autowired
     public ScheduleService(ScheduleRepository scheduleRepository) {
-        this(scheduleRepository, Clock.system(ZoneId.of(SEOUL_ZONE_ID)));
+        this(scheduleRepository, Clock.systemUTC());
     }
 
     ScheduleService(ScheduleRepository scheduleRepository, Clock clock) {
         this.scheduleRepository = scheduleRepository;
-        this.clock = clock.withZone(ZoneId.of(SEOUL_ZONE_ID));
+        this.clock = clock.withZone(SEOUL);
     }
 
     public List<ScheduleResponse> getUpcomingSchedules() {
@@ -67,10 +67,10 @@ public class ScheduleService implements AcademicSchedules {
     }
 
     public List<ScheduleResponse> getAllSchedules() {
-        LocalDateTime now = LocalDateTime.now(clock);
+        LocalDate today = LocalDate.now(clock);
         return scheduleRepository.findAllByOrderByStartDateDescStartTimeDesc()
                 .stream()
-                .map(schedule -> ScheduleResponse.from(schedule, now.toLocalDate()))
+                .map(schedule -> ScheduleResponse.from(schedule, today))
                 .toList();
     }
 
@@ -85,29 +85,29 @@ public class ScheduleService implements AcademicSchedules {
                 .endTime(request.getEndTime())
                 .ddayEnabled(Boolean.TRUE.equals(request.getDdayEnabled()))
                 .build();
-        return ScheduleResponse.from(scheduleRepository.save(schedule), LocalDateTime.now(clock).toLocalDate());
+        return ScheduleResponse.from(scheduleRepository.save(schedule), LocalDate.now(clock));
     }
 
     @Transactional
     public ScheduleResponse updateSchedule(Long id, ScheduleRequest request) {
-        Schedule schedule = getActiveSchedule(id);
+        Schedule schedule = requireActiveSchedule(id);
         validatePeriod(request);
         schedule.update(request.getScheduleType(), request.getStartDate(),
                 request.getEndDate(), request.getStartTime(), request.getEndTime(),
                 request.getDdayEnabled() == null ? schedule.isDdayEnabled() : request.getDdayEnabled());
-        return ScheduleResponse.from(schedule, LocalDateTime.now(clock).toLocalDate());
+        return ScheduleResponse.from(schedule, LocalDate.now(clock));
     }
 
     @Transactional
     public void deleteSchedule(Long id) {
-        getActiveSchedule(id).delete(LocalDateTime.now(clock));
+        requireActiveSchedule(id).delete(LocalDateTime.now(clock));
     }
 
     @Transactional
     public ScheduleResponse restoreSchedule(Long id) {
-        Schedule schedule = getScheduleEntity(id);
+        Schedule schedule = requireSchedule(id);
         schedule.restore();
-        return ScheduleResponse.from(schedule, LocalDateTime.now(clock).toLocalDate());
+        return ScheduleResponse.from(schedule, LocalDate.now(clock));
     }
 
     private static ScheduleSummary toSummary(Schedule schedule, LocalDate today) {
@@ -115,8 +115,8 @@ public class ScheduleService implements AcademicSchedules {
                 schedule.getEndDate(), schedule.getStartTime(), schedule.getEndTime(), schedule.dDayLabel(today));
     }
 
-    private Schedule getActiveSchedule(Long id) {
-        Schedule schedule = getScheduleEntity(id);
+    private Schedule requireActiveSchedule(Long id) {
+        Schedule schedule = requireSchedule(id);
         if (schedule.getDeletedAt() != null) {
             throw new CustomException(ErrorCode.NOT_FOUND, SCHEDULE_NOT_FOUND_MESSAGE);
         }
@@ -129,7 +129,7 @@ public class ScheduleService implements AcademicSchedules {
         }
     }
 
-    private Schedule getScheduleEntity(Long id) {
+    private Schedule requireSchedule(Long id) {
         return scheduleRepository.findById(id)
                 .orElseThrow(() -> new CustomException(ErrorCode.NOT_FOUND, SCHEDULE_NOT_FOUND_MESSAGE));
     }

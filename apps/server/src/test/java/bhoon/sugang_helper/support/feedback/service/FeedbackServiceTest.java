@@ -454,7 +454,7 @@ class FeedbackServiceTest {
 
         assertThat(feedback.getDeletedAt()).isNotNull();
         verify(notificationPublications).hideFeedbackReplies(feedbackId);
-        verify(feedbackAttachmentRepository, never()).findAllByFeedbackId(feedbackId);
+        verifyNoInteractions(feedbackAttachmentRepository);
         verify(fileUploadService, never()).deleteFilesAfterTransactionCommit(anyList());
     }
 

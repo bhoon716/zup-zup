@@ -2,7 +2,6 @@ package bhoon.sugang_helper.academic.review.service;
 
 import bhoon.sugang_helper.academic.course.dto.result.CourseReference;
 import bhoon.sugang_helper.academic.course.service.CourseReviewCatalogService;
-import bhoon.sugang_helper.academic.review.dto.criteria.ReviewScopeKey;
 import bhoon.sugang_helper.academic.review.dto.response.CourseEmojiReviewResponse;
 import bhoon.sugang_helper.academic.review.entity.CourseEmojiReview;
 import bhoon.sugang_helper.academic.review.repository.CourseEmojiReviewRepository;
@@ -37,21 +36,20 @@ public class CourseEmojiReviewService {
             throw new CustomException(ErrorCode.INVALID_INPUT, "이모지는 비어 있을 수 없습니다.");
         }
 
-        CourseReference course = getCourse(courseKey);
-        ReviewScopeKey scope = ReviewScopeKey.from(course.subjectCode(), course.professor());
+        CourseReference course = requireCourse(courseKey);
         UserIdentity user = currentUserQuery.requireCurrentUser();
 
         List<String> courseKeys = courseReviewCatalog.findReviewCourseKeys(course);
         emojiReviewRepository.findByCourseKeysAndUserIdAndEmoji(courseKeys, user.id(), emoji)
                 .ifPresentOrElse(
-                        existing -> removeReaction(existing, courseKey, scope.subjectCode(), user.id()),
-                        () -> addReaction(courseKey, scope.subjectCode(), user.id(), emoji)
+                        existing -> removeReaction(existing, course.courseKey(), course.subjectCode(), user.id()),
+                        () -> addReaction(course.courseKey(), course.subjectCode(), user.id(), emoji)
                 );
     }
 
     @Transactional(readOnly = true)
     public List<CourseEmojiReviewResponse> getCourseEmojiStats(String courseKey) {
-        CourseReference course = getCourse(courseKey);
+        CourseReference course = requireCourse(courseKey);
         Long currentUserId = currentUserQuery.findCurrentUser().map(UserIdentity::id).orElse(null);
         List<String> courseKeys = courseReviewCatalog.findReviewCourseKeys(course);
         return emojiReviewRepository.findEmojiStatsByCourseKeys(courseKeys, currentUserId)
@@ -70,7 +68,7 @@ public class CourseEmojiReviewService {
         logCourseEmojiReactionAdded(courseKey, subjectCode, userId);
     }
 
-    private CourseReference getCourse(String courseKey) {
+    private CourseReference requireCourse(String courseKey) {
         return courseReviewCatalog.findByCourseKey(courseKey)
                 .orElseThrow(() -> new CustomException(ErrorCode.NOT_FOUND, "유효하지 않은 강의입니다."));
     }

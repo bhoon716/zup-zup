@@ -155,11 +155,9 @@ public class FeedbackService {
 
         FeedbackAttachment attachment = feedbackAttachmentRepository.findByIdAndFeedbackId(attachmentId, feedbackId)
                 .orElseThrow(() -> new CustomException(ErrorCode.FEEDBACK_NOT_FOUND));
-        if (!requester.id().equals(attachment.getFeedback().getUserId())) {
-            throw new CustomException(ErrorCode.FEEDBACK_UNAUTHORIZED);
-        }
+        requireOwner(attachment.getFeedback(), requester.id());
         var file = fileUploadService.loadFile(attachment.getFileUrl());
-        return new FeedbackAttachmentDownload(file.resource(), attachment.getOriginalName(), file.contentType());
+        return FeedbackAttachmentDownload.from(file, attachment.getOriginalName());
     }
 
     private void requireOwner(Feedback feedback, Long userId) {

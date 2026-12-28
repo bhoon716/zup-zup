@@ -32,6 +32,19 @@ class MdcTaskDecoratorTest {
     }
 
     @Test
+    @DisplayName("같은 스레드에서 중첩 실행해도 호출자의 로그 문맥을 복원한다")
+    void restoresCallerContextAfterInlineExecution() {
+        MDC.put(CORRELATION_ID_KEY, REQUEST_CORRELATION_ID);
+        Runnable task = new MdcTaskDecorator().decorate(() ->
+                assertThat(MDC.get(CORRELATION_ID_KEY)).isEqualTo(REQUEST_CORRELATION_ID));
+        MDC.put(CORRELATION_ID_KEY, "outer");
+
+        task.run();
+
+        assertThat(MDC.get(CORRELATION_ID_KEY)).isEqualTo("outer");
+    }
+
+    @Test
     @DisplayName("제출 스레드의 문맥을 복사하고 작업자 재사용 전에 제거한다")
     void copiesSubmittingContextAndClearsItBeforeWorkerReuse() throws Exception {
 

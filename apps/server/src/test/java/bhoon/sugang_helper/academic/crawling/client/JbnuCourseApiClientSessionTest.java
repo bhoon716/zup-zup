@@ -99,6 +99,16 @@ class JbnuCourseApiClientSessionTest {
     }
 
     @Test
+    @DisplayName("응답 크기 제한을 끄면 세션에서 받은 강의 본문을 끝까지 읽는다")
+    void readsCoursesWithoutResponseLimit() {
+        ReflectionTestUtils.setField(client, "maximumResponseBytes", 0);
+
+        var courses = fetcher.fetch(YEAR, SEMESTER);
+
+        assertThat(courses).hasSize(2);
+    }
+
+    @Test
     @DisplayName("수집마다 세션을 한 번 열고 해당 수집의 분류별 요청에 같은 쿠키를 보낸다")
     void reusesSessionWithinEachCrawl() {
 

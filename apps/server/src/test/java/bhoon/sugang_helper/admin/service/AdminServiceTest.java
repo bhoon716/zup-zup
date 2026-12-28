@@ -2,7 +2,6 @@ package bhoon.sugang_helper.admin.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -17,11 +16,9 @@ import bhoon.sugang_helper.common.api.security.SecurityUtil;
 import bhoon.sugang_helper.identity.api.notifications.NotificationRecipient;
 import bhoon.sugang_helper.identity.user.service.UserIdentityQueryService;
 import bhoon.sugang_helper.identity.user.service.UserNotificationQueryService;
-import bhoon.sugang_helper.seatalert.api.NotificationChannel;
 import bhoon.sugang_helper.seatalert.notification.service.NotificationService;
 import bhoon.sugang_helper.seatalert.subscription.service.SubscriptionQueryService;
 import java.time.LocalDateTime;
-import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -100,8 +97,7 @@ class AdminServiceTest {
 
             adminService.sendTestNotification();
 
-            verify(notificationTestSender).sendAdminTestNotification(
-                    eq(7L), eq(List.of(NotificationChannel.EMAIL, NotificationChannel.WEB)));
+            verify(notificationTestSender).sendAdminTestNotification(recipient);
         }
     }
 
@@ -118,7 +114,7 @@ class AdminServiceTest {
 
             assertThatThrownBy(() -> adminService.sendTestNotification())
                     .isInstanceOf(CustomException.class)
-                    .hasMessage(ErrorCode.USER_NOT_FOUND.getMessage());
+                    .hasFieldOrPropertyWithValue("errorCode", ErrorCode.USER_NOT_FOUND);
         }
     }
 }

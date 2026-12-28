@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -116,7 +117,7 @@ class CourseReviewServiceTest {
             ReviewCreateRequest request = new ReviewCreateRequest(5);
 
             CourseReference course = createCourse();
-            lenient().when(courseReviewCatalog.findByCourseKey(COURSE_KEY)).thenReturn(Optional.of(course));
+            lenient().when(courseReviewCatalog.findByCourseKeyForUpdate(COURSE_KEY)).thenReturn(Optional.of(course));
             lenient().when(reviewRepository.countByCourseKeysAndUserId(List.of(COURSE_KEY), user.getId()))
                     .thenReturn(0L);
 
@@ -140,33 +141,16 @@ class CourseReviewServiceTest {
         }
 
         @Test
-        @DisplayName("리뷰 작성 성공 - 코멘트 없이 별점만 작성")
-        void createReview_Success_WithoutContent() {
+        @DisplayName("입력한 강의 키의 대소문자가 달라도 조회한 강의의 키로 리뷰를 저장한다")
+        void savesCanonicalCourseKey() {
+            mockCurrentUser(createUser(USER_ID, Role.USER));
+            when(courseReviewCatalog.findByCourseKeyForUpdate("c1")).thenReturn(Optional.of(createCourse()));
+            when(reviewRepository.saveAndFlush(any(CourseReview.class))).thenAnswer(call -> call.getArgument(0));
+            mockCourseStats(5.0, 1L);
 
-            User user = createUser(USER_ID, Role.USER);
-            mockCurrentUser(user);
-            ReviewCreateRequest request = new ReviewCreateRequest(5);
+            ReviewResponse response = reviewService.createReview("c1", new ReviewCreateRequest(5));
 
-            CourseReference course = createCourse();
-            lenient().when(courseReviewCatalog.findByCourseKey(COURSE_KEY)).thenReturn(Optional.of(course));
-            lenient().when(reviewRepository.countByCourseKeysAndUserId(List.of(COURSE_KEY), user.getId()))
-                    .thenReturn(0L);
-
-            CourseReview savedReview = CourseReview.builder()
-                    .courseKey(COURSE_KEY)
-                    .userId(user.getId())
-                    .rating(request.rating())
-                    .build();
-
-            when(reviewRepository.saveAndFlush(any(CourseReview.class))).thenReturn(savedReview);
-            mockCourseStats(4.1, 11L);
-
-
-            ReviewResponse response = reviewService.createReview(COURSE_KEY, request);
-
-
-            assertThat(response.rating()).isEqualTo(5);
-            verify(reviewRepository).saveAndFlush(any());
+            assertThat(response.courseKey()).isEqualTo(COURSE_KEY);
         }
 
         @Test
@@ -177,7 +161,7 @@ class CourseReviewServiceTest {
             mockCurrentUser(user);
             ReviewCreateRequest request = new ReviewCreateRequest(5);
             CourseReference course = createCourse("교수 미지정");
-            when(courseReviewCatalog.findByCourseKey(COURSE_KEY)).thenReturn(Optional.of(course));
+            when(courseReviewCatalog.findByCourseKeyForUpdate(COURSE_KEY)).thenReturn(Optional.of(course));
             when(reviewRepository.countByCourseKeysAndUserId(List.of(COURSE_KEY), user.getId())).thenReturn(0L);
             when(reviewRepository.saveAndFlush(any(CourseReview.class))).thenReturn(createReview(COURSE_KEY, user.getId()));
             when(reviewRepository.findStatsByCourseKeys(List.of(COURSE_KEY))).thenReturn(new CourseReviewStats(5.0, 1L));
@@ -200,12 +184,14 @@ class CourseReviewServiceTest {
             String invalidCourseKey = "INVALID";
             ReviewCreateRequest request = new ReviewCreateRequest(5);
 
-            when(courseReviewCatalog.findByCourseKey(invalidCourseKey)).thenReturn(Optional.empty());
+            when(courseReviewCatalog.findByCourseKeyForUpdate(invalidCourseKey)).thenReturn(Optional.empty());
 
 
             assertThatThrownBy(() -> reviewService.createReview(invalidCourseKey, request))
                     .isInstanceOf(CustomException.class)
+                    .hasFieldOrPropertyWithValue("errorCode", ErrorCode.NOT_FOUND)
                     .hasFieldOrPropertyWithValue("detail", "유효하지 않은 강의입니다.");
+            verify(courseReviewCatalog, never()).findByCourseKey(invalidCourseKey);
         }
 
         @Test
@@ -216,7 +202,7 @@ class CourseReviewServiceTest {
             mockCurrentUser(user);
             ReviewCreateRequest request = new ReviewCreateRequest(5);
 
-            when(courseReviewCatalog.findByCourseKey(COURSE_KEY)).thenReturn(Optional.of(createCourse()));
+            when(courseReviewCatalog.findByCourseKeyForUpdate(COURSE_KEY)).thenReturn(Optional.of(createCourse()));
             when(reviewRepository.countByCourseKeysAndUserId(List.of(COURSE_KEY), user.getId())).thenReturn(1L);
 
 
@@ -321,7 +307,7 @@ class CourseReviewServiceTest {
             when(reviewRepository.findById(REVIEW_ID)).thenReturn(Optional.of(review));
 
             CourseReference course = createCourse();
-            when(courseReviewCatalog.findByCourseKey(COURSE_KEY)).thenReturn(Optional.of(course));
+            when(courseReviewCatalog.findByCourseKeyForUpdate(COURSE_KEY)).thenReturn(Optional.of(course));
             mockCourseStats(4.2, 10L);
 
 

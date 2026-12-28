@@ -318,16 +318,10 @@ class CourseSearchReadRepositoryTest {
 
         CourseSearchCriteria condition = baseCondition()
                 .selectedSchedules(List.of(
-                        CourseSelectedSchedule.builder()
-                                .dayOfWeek(CourseDayOfWeek.MONDAY)
-                                .startTime("09:00:00")
-                                .endTime("10:00:00")
-                                .build(),
-                        CourseSelectedSchedule.builder()
-                                .dayOfWeek(CourseDayOfWeek.MONDAY)
-                                .startTime("10:00:00")
-                                .endTime("11:00:00")
-                                .build()
+                        new CourseSelectedSchedule(CourseDayOfWeek.MONDAY,
+                                LocalTime.of(9, 0), LocalTime.of(10, 0)),
+                        new CourseSelectedSchedule(CourseDayOfWeek.MONDAY,
+                                LocalTime.of(10, 0), LocalTime.of(11, 0))
                 ))
                 .build();
 
@@ -377,16 +371,10 @@ class CourseSearchReadRepositoryTest {
 
         CourseSearchCriteria condition = baseCondition()
                 .selectedSchedules(List.of(
-                        CourseSelectedSchedule.builder()
-                                .dayOfWeek(CourseDayOfWeek.MONDAY)
-                                .startTime("09:00:00")
-                                .endTime("10:00:00")
-                                .build(),
-                        CourseSelectedSchedule.builder()
-                                .dayOfWeek(CourseDayOfWeek.WEDNESDAY)
-                                .startTime("13:00:00")
-                                .endTime("14:00:00")
-                                .build()
+                        new CourseSelectedSchedule(CourseDayOfWeek.MONDAY,
+                                LocalTime.of(9, 0), LocalTime.of(10, 0)),
+                        new CourseSelectedSchedule(CourseDayOfWeek.WEDNESDAY,
+                                LocalTime.of(13, 0), LocalTime.of(14, 0))
                 ))
                 .build();
 

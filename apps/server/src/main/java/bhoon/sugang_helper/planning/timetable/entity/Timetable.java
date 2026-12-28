@@ -51,10 +51,6 @@ public class Timetable extends BaseTimeEntity {
         this.isPrimary = isPrimary;
     }
 
-    public void updateName(String name) {
-        this.name = name;
-    }
-
     public void setPrimary(boolean primary) {
         this.isPrimary = primary;
     }

@@ -1,6 +1,7 @@
 package bhoon.sugang_helper.seatalert.notification.client;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -11,9 +12,11 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
+import bhoon.sugang_helper.common.api.error.ErrorCode;
 import bhoon.sugang_helper.common.util.EmailTemplateService;
 import bhoon.sugang_helper.identity.user.service.UserDeviceService;
 import bhoon.sugang_helper.seatalert.notification.dto.provider.NotificationTarget;
+import bhoon.sugang_helper.seatalert.notification.exception.NotificationProviderException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.mail.Session;
@@ -48,6 +51,18 @@ class NotificationSenderIdempotencyContractTest {
     private static final String IDEMPOTENCY_KEY = "c4Q4eVIRb9WX_qvYn9r1PQ";
     private static final String TITLE = "여석 발생";
     private static final String BODY = "빈자리가 생겼습니다.";
+
+    @Test
+    @DisplayName("봇 토큰이 없으면 디스코드 발송을 재시도하지 않는 실패로 처리한다")
+    void rejectsMissingDiscordToken() {
+        DiscordNotificationSender sender = new DiscordNotificationSender();
+
+        assertThatThrownBy(() -> sender.sendDelivery(NotificationTarget.of("123"), "제목", "본문", "key", "/"))
+                .isInstanceOfSatisfying(NotificationProviderException.class, failure -> {
+                    assertThat(failure.getErrorCode()).isEqualTo(ErrorCode.DISCORD_SEND_ERROR);
+                    assertThat(failure.isRetryable()).isFalse();
+                });
+    }
 
     @Test
     @DisplayName("이메일은 안전한 사용자 정의 헤더로 발송 키를 전달한다")

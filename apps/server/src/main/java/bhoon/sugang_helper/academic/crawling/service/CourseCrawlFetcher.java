@@ -31,6 +31,7 @@ import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.slf4j.spi.LoggingEventBuilder;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
@@ -123,7 +124,7 @@ public class CourseCrawlFetcher {
                         chunk.elapsedMs());
             }
             if (partitioned) {
-                mergeMajorChunks(executor, session, year, semester, queries, chunks);
+                mergeMajorChunks(session, year, semester, queries, chunks);
             }
         }
         return chunks.stream().flatMap(List::stream).toList();
@@ -140,7 +141,6 @@ public class CourseCrawlFetcher {
                 var started = new CountDownLatch(1);
                 futures.add(executor.submit(TASK_DECORATOR.decorateCallable(() -> {
                     try {
-
                         return fetchSingleChunk(session, year, semester, scheduled, started::countDown);
                     } catch (RuntimeException | Error failure) {
                         firstFailure.compareAndSet(null, failure);
@@ -174,24 +174,27 @@ public class CourseCrawlFetcher {
         }
     }
 
-    private void mergeMajorChunks(ExecutorService executor, CourseApiClient.Session session, String year,
-                                  String semester, List<Query> queries, List<List<ParsedCourse>> chunks) {
+    private void mergeMajorChunks(CourseApiClient.Session session, String year, String semester,
+                                  List<Query> queries, List<List<ParsedCourse>> chunks) {
         List<Integer> gradeChunks = IntStream.range(0, queries.size())
                 .filter(index -> !queries.get(index).gradeCode().isEmpty())
                 .boxed().toList();
         int firstMajorIndex = gradeChunks.getFirst();
-        List<ParsedCourse> majors = combineMajorChunks(chunks, gradeChunks).orElseGet(() -> {
-            log.warn("[Crawler] 학년별 조회에서 동일 강의의 내용이 달라 학부전공 전체를 다시 조회합니다.");
-            var wholeMajor = new ScheduledQuery(firstMajorIndex, Query.whole(UNDERGRADUATE_MAJOR_DIVISION));
-            List<ParsedCourse> reloadedMajors = submitChunks(executor, session, year, semester, List.of(wholeMajor))
-                    .getFirst().courses();
-            if (reloadedMajors.isEmpty()) {
-                throwParsingError("학년별 결과를 확인한 학부전공 재조회에서 강의가 누락됐습니다.");
-            }
-            return reloadedMajors;
-        });
+        List<ParsedCourse> majors = combineMajorChunks(chunks, gradeChunks)
+                .orElseGet(() -> reloadMajorCourses(session, year, semester, firstMajorIndex));
         gradeChunks.forEach(index -> chunks.set(index, List.of()));
         chunks.set(firstMajorIndex, majors);
+    }
+
+    private List<ParsedCourse> reloadMajorCourses(CourseApiClient.Session session, String year, String semester,
+                                                 int index) {
+        log.warn("[Crawler] 학년별 조회에서 동일 강의의 내용이 달라 학부전공 전체를 다시 조회합니다.");
+        var wholeMajor = new ScheduledQuery(index, Query.whole(UNDERGRADUATE_MAJOR_DIVISION));
+        List<ParsedCourse> majors = fetchSingleChunk(session, year, semester, wholeMajor, () -> { }).courses();
+        if (majors.isEmpty()) {
+            throwParsingError("학년별 결과를 확인한 학부전공 재조회에서 강의가 누락됐습니다.");
+        }
+        return majors;
     }
 
     private Optional<List<ParsedCourse>> combineMajorChunks(List<List<ParsedCourse>> chunks, List<Integer> gradeChunks) {
@@ -237,40 +240,34 @@ public class CourseCrawlFetcher {
         }
     }
 
-    private void logChunkStarted(String year, String semester, Query query) {
-        log.atDebug().addKeyValue(EVENT_KEY, "chunk_started")
+    private LoggingEventBuilder chunkLog(LoggingEventBuilder builder, String year, String semester, Query query) {
+        return builder
                 .addKeyValue(YEAR_KEY, year)
                 .addKeyValue(SEMESTER_KEY, semester)
                 .addKeyValue(CERT_DIVISION_KEY, query.certDivision())
                 .addKeyValue(GRADE_CODE_KEY, query.gradeCode())
-                .addKeyValue(STAGE_KEY, COURSE_API_STAGE)
+                .addKeyValue(STAGE_KEY, COURSE_API_STAGE);
+    }
+
+    private void logChunkStarted(String year, String semester, Query query) {
+        chunkLog(log.atDebug(), year, semester, query).addKeyValue(EVENT_KEY, "chunk_started")
                 .addKeyValue(RESULT_KEY, "started")
                 .log("[Crawler] 강의 묶음 수집 시작.");
     }
 
     private void logChunkSucceeded(String year, String semester, Query query, int courseCount,
                                     int totalCount, long elapsedMs) {
-        log.atDebug().addKeyValue(EVENT_KEY, "chunk_succeeded")
-                .addKeyValue(YEAR_KEY, year)
-                .addKeyValue(SEMESTER_KEY, semester)
-                .addKeyValue(CERT_DIVISION_KEY, query.certDivision())
-                .addKeyValue(GRADE_CODE_KEY, query.gradeCode())
+        chunkLog(log.atDebug(), year, semester, query).addKeyValue(EVENT_KEY, "chunk_succeeded")
                 .addKeyValue("rowCount", courseCount)
                 .addKeyValue("totalSoFar", totalCount)
                 .addKeyValue("elapsedMs", elapsedMs)
-                .addKeyValue(STAGE_KEY, COURSE_API_STAGE)
                 .addKeyValue(RESULT_KEY, "success")
                 .log("[Crawler] 강의 묶음 수집 완료.");
     }
 
     private void logChunkFailed(String year, String semester, Query query, IOException exception) {
-        log.atError().addKeyValue(EVENT_KEY, "chunk_failed")
-                .addKeyValue(YEAR_KEY, year)
-                .addKeyValue(SEMESTER_KEY, semester)
-                .addKeyValue(CERT_DIVISION_KEY, query.certDivision())
-                .addKeyValue(GRADE_CODE_KEY, query.gradeCode())
+        chunkLog(log.atError(), year, semester, query).addKeyValue(EVENT_KEY, "chunk_failed")
                 .addKeyValue("exceptionType", exception.getClass().getSimpleName())
-                .addKeyValue(STAGE_KEY, COURSE_API_STAGE)
                 .addKeyValue(RESULT_KEY, "failed")
                 .addKeyValue("failureCode", "C001")
                 .addKeyValue("retryable", true)

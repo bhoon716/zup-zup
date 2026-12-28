@@ -38,13 +38,11 @@ public class CourseService {
     private final CrawlerCourseSearchContextProvider searchContextProvider;
 
     public Slice<CourseResponse> searchCourses(CourseSearchCondition condition, Pageable pageable) {
-        condition.validateSearchValues();
-        CourseSearchContext context = searchContextProvider.getCurrentContext();
-        Long userId = condition.getUserId();
-        if (Boolean.TRUE.equals(condition.getIsWishedOnly())) {
-            userId = currentUserQuery.requireCurrentUser().id();
-        }
+        Long userId = Boolean.TRUE.equals(condition.getIsWishedOnly())
+                ? currentUserQuery.requireCurrentUser().id()
+                : null;
         CourseSearchCriteria criteria = condition.toCriteria(userId);
+        CourseSearchContext context = searchContextProvider.getCurrentContext();
         Slice<Course> courses = courseSearchReadRepository.searchCourses(criteria, PageableGuard.requireBounded(pageable));
         Set<String> termKeys = courses.getContent().stream().map(CourseService::termKey).collect(Collectors.toSet());
         Map<String, LocalDateTime> lastSuccessByTerm = searchContextProvider.findLastSuccessByTerms(termKeys);
