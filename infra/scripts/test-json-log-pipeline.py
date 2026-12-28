@@ -55,7 +55,15 @@ def write_fixtures(directory, marker, trace_id):
 ''')
     (directory / "config.alloy").write_text(config)
     (directory / "fixture.log").write_text("\n".join(json.dumps(e) for e in events) + "\n" + legacy + "\n")
-    return events
+    health_events = [
+        {"timestamp": timestamp, "level": "INFO", "event": "https_probe", "endpoint": "web",
+         "status_code": 200, "duration_seconds": 0.1, "curl_exit": 0, "success": 1},
+        {"timestamp": timestamp, "level": "WARN", "event": "https_probe", "endpoint": "api",
+         "status_code": 0, "duration_seconds": 7.0, "curl_exit": 28, "success": 0},
+    ]
+    (directory / "zupzup-https-probe-e2e.jsonl").write_text(
+        "\n".join(json.dumps(event) for event in health_events) + "\n")
+    return events, health_events
 
 
 def start_pipeline(prefix, marker, directory, images):
@@ -73,6 +81,7 @@ def start_pipeline(prefix, marker, directory, images):
            images["loki"], "-config.file=/etc/loki/config.yaml")
     docker("run", "-d", "--rm", "--name", prefix + "-alloy", "--network", prefix,
            "-v", f"{directory}/config.alloy:/etc/alloy/config.alloy:ro",
+           "-v", f"{directory}:/var/lib/sugang-helper-host-jobs:ro",
            images["alloy"], "run", "/etc/alloy/config.alloy", "--storage.path=/tmp/alloy")
     docker("run", "-d", "--rm", "--name", prefix + "-fixture", "--network", prefix,
            "--label", "com.docker.compose.project=sugang-helper",
@@ -153,6 +162,20 @@ def verify_pipeline(prefix, probe_image, trace_id, events):
     print("JSON pipeline E2E passed: 2 JSON events, escaped stack, field search, legacy trace, no ID labels")
 
 
+def verify_healthcheck_pipeline(prefix, probe_image, events):
+    stream = '{app="jbnu-sugang-helper",job="healthcheck",service="healthcheck"}'
+    records = wait_for_logs(prefix, probe_image, stream, len(events), time.monotonic() + 45)
+    lines = [(timestamp, json.loads(line)) for result in records for timestamp, line in result["values"]]
+    assert sorted((event for _, event in lines), key=lambda event: event["endpoint"]) == sorted(
+        events, key=lambda event: event["endpoint"]), lines
+    expected_time = datetime.datetime.fromisoformat(events[0]["timestamp"])
+    expected_ns = int(expected_time.timestamp() * 1_000_000) * 1_000
+    assert all(abs(int(timestamp) - expected_ns) <= 1000 for timestamp, _ in lines), lines
+    assert all("filename" not in result["stream"] for result in records), records
+    assert not query_logs(prefix, probe_image, '{job="app"} | json | event="https_probe"')
+    print("Healthcheck pipeline E2E passed: success, timeout, timestamp and stream isolation")
+
+
 def verify_trace_pattern():
     trace_query = TRACE_QUERY
     trace_selector, trace_pattern = trace_query.split(" |~ `", 1)
@@ -180,9 +203,10 @@ def main():
     try:
         with tempfile.TemporaryDirectory(prefix=prefix) as temporary:
             directory = Path(temporary)
-            events = write_fixtures(directory, marker, trace_id)
+            events, health_events = write_fixtures(directory, marker, trace_id)
             start_pipeline(prefix, marker, directory, images)
             verify_pipeline(prefix, images["observability-probe-tools"], trace_id, events)
+            verify_healthcheck_pipeline(prefix, images["observability-probe-tools"], health_events)
             verify_proxy_policy(prefix, images["observability-probe-tools"])
     finally:
         for suffix in ("-fixture", "-excluded", "-alloy", "-loki", "-proxy", "-probe"):

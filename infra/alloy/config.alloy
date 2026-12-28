@@ -66,3 +66,32 @@ loki.write "local" {
 		url = "http://loki:3100/loki/api/v1/push"
 	}
 }
+
+local.file_match "healthcheck" {
+  path_targets = [{
+    __path__ = "/var/lib/sugang-helper-host-jobs/zupzup-https-probe-*.jsonl",
+    app = "jbnu-sugang-helper",
+    job = "healthcheck",
+    service = "healthcheck",
+  }]
+  sync_period = "5s"
+}
+
+loki.source.file "healthcheck" {
+  targets = local.file_match.healthcheck.targets
+  forward_to = [loki.process.healthcheck.receiver]
+}
+
+loki.process "healthcheck" {
+  stage.json {
+    expressions = { timestamp = "timestamp" }
+  }
+  stage.timestamp {
+    source = "timestamp"
+    format = "RFC3339"
+  }
+  stage.label_drop {
+    values = ["filename"]
+  }
+  forward_to = [loki.write.local.receiver]
+}
