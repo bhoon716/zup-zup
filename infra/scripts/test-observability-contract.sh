@@ -73,6 +73,8 @@ for key, expected in grafana_domain_settings.items():
 alloy_mounts = {str(item.get("target")): item for item in services["alloy"].get("volumes", [])}
 if "/var/run/docker.sock" in alloy_mounts:
     raise SystemExit("Alloy must not mount the Docker socket")
+if alloy_mounts.get("/var/lib/sugang-helper-host-jobs", {}).get("read_only") is not True:
+    raise SystemExit("Alloy host job state must be mounted read-only")
 proxy = services["docker-log-proxy"]
 proxy_mounts = {str(item.get("target")): item for item in proxy.get("volumes", [])}
 if proxy_mounts.get("/var/run/docker.sock", {}).get("read_only") is not True:
@@ -109,6 +111,16 @@ for required in (
     'regex = "sugang-helper"',
     'action = "keep"',
     'url = "http://loki:3100/loki/api/v1/push"',
+    'local.file_match "healthcheck"',
+    '__path__ = "/var/lib/sugang-helper-host-jobs/zupzup-https-probe-*.jsonl"',
+    'job = "healthcheck"',
+    'service = "healthcheck"',
+    'loki.source.file "healthcheck"',
+    'targets = local.file_match.healthcheck.targets',
+    'forward_to = [loki.process.healthcheck.receiver]',
+    'loki.process "healthcheck"',
+    'format = "RFC3339"',
+    'values = ["filename"]',
 ):
     if required not in alloy:
         raise SystemExit(f"Alloy pipeline is missing: {required}")
