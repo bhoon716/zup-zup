@@ -21,6 +21,7 @@ class AlertMessageTest(unittest.TestCase):
         cls.temp = tempfile.TemporaryDirectory()
         cls.addClassCleanup(cls.temp.cleanup)
         cls.directory = Path(cls.temp.name)
+        cls.directory.chmod(0o755)
         (cls.directory / "placeholder.tmpl").write_text('{{ define "placeholder" }}fixture{{ end }}')
         (cls.directory / "webhook").write_text("https://example.invalid/fixture\n")
 
