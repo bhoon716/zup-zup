@@ -113,6 +113,7 @@ preflight_errors = {
     'linked-parent': '허용 경로',
     'missing-sql': '마이그레이션 SQL',
     'missing-rule': 'observability-reliability.yml',
+    'missing-resource-rule': 'resource-alerts.yml',
     'invalid-digest': 'FLYWAY_IMAGE',
     'alerting-invalid': 'ALERTING_ENABLED는 true 또는 false여야 합니다.',
     'monitor-installation-fails': '설치된 호스트 검사기와 타이머를',
@@ -161,8 +162,8 @@ for scenario, (success, migrations, starts) in scenarios.items():
             sql_dir = staging / 'src/main/resources/db/migration'
             shutil.rmtree(sql_dir)
             sql_dir.mkdir()
-        if scenario == 'missing-rule':
-            (staging / 'prometheus/rules/observability-reliability.yml').unlink()
+        if scenario in ('missing-rule', 'missing-resource-rule'):
+            (staging / 'prometheus/rules' / preflight_errors[scenario]).unlink()
         smoke = staging / 'scripts/test-observability-smoke.sh'
         smoke.write_text('#!/bin/sh\nexit 0\n')
         smoke.chmod(0o755)

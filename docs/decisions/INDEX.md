@@ -29,7 +29,7 @@
 
 | 결정 | 상태 | 범위 |
 | --- | --- | --- |
-| [운영 경보 공통 형식과 독립 감시 검토](2026-12-29-operational-alert-messages.md) | Accepted | 운영 메시지·대응 절차·독립 감시 (#128) |
+| [운영 경보 공통 형식과 독립 감시 검토](2026-12-29-operational-alert-messages.md) | Accepted | 운영 메시지·대응 절차·독립 감시 (#128), 자원 포화·응답 지연 경보 (#145) |
 | [로그 유실과 경보 전달 경로의 독립 감시](2026-12-29-observability-delivery-reliability.md) | Accepted | 로그 유실·지연·전송 실패·경보 경로와 억제 (#127) |
 | [알림 대기 시간과 강의 최신성의 단계별 감시](2026-12-29-notification-freshness-alerts.md) | Accepted | 준비·생성 지연, DLQ, 제공자 및 강의 최신성 경보 (#126) |
 | [공개 HTTPS와 실제 호스트 저장 공간의 독립 감시](2026-10-10-health-check-policy.md#추가-결정-공개-https와-실제-호스트-저장-공간을-독립적으로-감시한다) | Accepted | 30초 probe, 지속 실패·계측 불가 및 5xx·파일시스템 경보 구분 (12/29) |

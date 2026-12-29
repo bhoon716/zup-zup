@@ -94,6 +94,16 @@ class AlertMessageTest(unittest.TestCase):
                 time.sleep(0.2)
             self.assertEqual(request("/-/ready").returncode, 0)
             alerts = [
+                ("CpuSaturationCritical", "critical", "app", "one", ""),
+                ("CpuSaturationWarning", "warning", "app", "one", ""),
+                ("CpuSaturationWarning", "warning", "app", "two", ""),
+                ("HeapPressureCritical", "critical", "app", "one", ""),
+                ("HeapPressureWarning", "warning", "app", "one", ""),
+                ("ApiLatencyCritical", "critical", "app", "one", ""),
+                ("ApiLatencyWarning", "warning", "app", "one", ""),
+                ("DbConnectionTimeout", "critical", "app", "one", ""),
+                ("DbConnectionWaiting", "warning", "app", "one", ""),
+                ("DbPoolBusy", "warning", "app", "two", ""),
                 ("AlloyMetricsUnavailable", "warning", "alloy", "one", ""),
                 ("AlloyLogTelemetryUnavailable", "warning", "alloy", "one", ""),
                 ("AlloyLogTelemetryUnavailable", "warning", "alloy", "two", ""),
@@ -108,7 +118,11 @@ class AlertMessageTest(unittest.TestCase):
             container_id = subprocess.check_output(["docker", "inspect", "--format", "{{.Id}}", name], text=True).strip()
             self.assertEqual(SENDER.request_in_container(container_id, "POST", "/api/v2/alerts",
                                                          json.dumps(payload).encode("utf-8")), 200)
-            expected = {("AlloyLogTelemetryUnavailable", "one", ""),
+            expected = {("CpuSaturationWarning", "one", ""),
+                        ("HeapPressureWarning", "one", ""),
+                        ("ApiLatencyWarning", "one", ""),
+                        ("DbConnectionWaiting", "one", ""),
+                        ("AlloyLogTelemetryUnavailable", "one", ""),
                         ("NotificationReadyBacklogOld", "one", "WEB")}
             deadline = time.monotonic() + 10
             inhibited = set()

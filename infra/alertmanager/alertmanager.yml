@@ -19,6 +19,26 @@ route:
 
 inhibit_rules:
   - source_matchers:
+      - alertname="CpuSaturationCritical"
+    target_matchers:
+      - alertname="CpuSaturationWarning"
+    equal: [job, instance]
+  - source_matchers:
+      - alertname="HeapPressureCritical"
+    target_matchers:
+      - alertname="HeapPressureWarning"
+    equal: [job, instance]
+  - source_matchers:
+      - alertname="ApiLatencyCritical"
+    target_matchers:
+      - alertname="ApiLatencyWarning"
+    equal: [job]
+  - source_matchers:
+      - alertname="DbConnectionTimeout"
+    target_matchers:
+      - alertname=~"DbPoolBusy|DbAcquireSlow|DbConnectionWaiting"
+    equal: [job, instance, pool]
+  - source_matchers:
       - alertname="AlloyMetricsUnavailable"
     target_matchers:
       - alertname="AlloyLogTelemetryUnavailable"
