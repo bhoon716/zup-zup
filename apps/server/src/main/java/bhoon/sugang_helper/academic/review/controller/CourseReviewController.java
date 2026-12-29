@@ -1,6 +1,5 @@
 package bhoon.sugang_helper.academic.review.controller;
 
-import bhoon.sugang_helper.common.api.response.PageResponse;
 import bhoon.sugang_helper.academic.review.dto.request.ReviewCreateRequest;
 import bhoon.sugang_helper.academic.review.dto.request.ReviewUpdateRequest;
 import bhoon.sugang_helper.academic.review.dto.response.ReviewResponse;
@@ -14,6 +13,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PagedModel;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -40,7 +40,7 @@ public class CourseReviewController {
     }
 
     @GetMapping("/{courseKey}/reviews")
-    public ResponseEntity<PageResponse<ReviewResponse>> getReviews(
+    public ResponseEntity<PagedModel<ReviewResponse>> getReviews(
             @PathVariable String courseKey,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "createdAt,desc") String[] sort) {
@@ -61,7 +61,7 @@ public class CourseReviewController {
                 PageRequest.of(page, PageableGuard.PAGE_SIZE, Sort.by(direction, sortProperty)));
 
         Page<ReviewResponse> responsePage = reviewService.getReviews(courseKey, pageRequest);
-        return ResponseEntity.ok(PageResponse.from(responsePage));
+        return ResponseEntity.ok(new PagedModel<>(responsePage));
     }
 
     @PutMapping("/reviews/{reviewId}")

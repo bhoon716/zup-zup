@@ -11,12 +11,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import bhoon.sugang_helper.academic.course.controller.CourseController;
 import bhoon.sugang_helper.academic.course.service.CourseService;
 import bhoon.sugang_helper.academic.review.controller.CourseReviewController;
+import bhoon.sugang_helper.academic.review.dto.response.ReviewResponse;
 import bhoon.sugang_helper.academic.review.service.CourseReviewService;
 import bhoon.sugang_helper.campus.announcement.controller.AdminAnnouncementController;
 import bhoon.sugang_helper.campus.announcement.controller.AnnouncementController;
 import bhoon.sugang_helper.campus.announcement.service.AnnouncementService;
-import bhoon.sugang_helper.common.api.response.PageResponse;
-import bhoon.sugang_helper.common.api.response.SliceResponse;
 import bhoon.sugang_helper.seatalert.notification.controller.AdminNotificationDeliveryController;
 import bhoon.sugang_helper.seatalert.notification.controller.NotificationController;
 import bhoon.sugang_helper.seatalert.notification.controller.SeatInboxController;
@@ -45,6 +44,7 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.SliceImpl;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PagedModel;
 import org.springframework.data.web.PageableHandlerMethodArgumentResolver;
 import org.springframework.data.web.config.EnableSpringDataWebSupport.PageSerializationMode;
 import org.springframework.data.web.config.SpringDataJacksonConfiguration.PageModule;
@@ -61,13 +61,9 @@ class PaginationResponseContractTest {
     private static final String CONTENT = "content";
     private static final String TOTAL_PAGES = "totalPages";
     private static final String TOTAL_ELEMENTS = "totalElements";
-    private static final String PAGEABLE = "pageable";
-    private static final String SORT = "sort";
-    private static final String FIRST = "first";
     private static final String LAST = "last";
     private static final String SIZE = "size";
     private static final String NUMBER = "number";
-    private static final String EMPTY = "empty";
     private static final String WARNING_LOGGER =
             "org.springframework.data.web.config.SpringDataJacksonConfiguration$PageModule$WarningLoggingModifier";
 
@@ -84,8 +80,8 @@ class PaginationResponseContractTest {
     @Mock private NotificationHistoryQueryService notifications;
 
     @Test
-    @DisplayName("모든 페이지·슬라이스 API가 기존 JSON 구조를 유지하고 PageImpl 직렬화 경고를 발생시키지 않는다")
-    void allPaginationEndpointsPreserveWireContractWithoutWarning() throws Exception {
+    @DisplayName("Page API는 PagedModel을 반환하고 Slice API는 기존 계약을 유지하며 경고가 발생하지 않는다")
+    void allPaginationEndpointsReturnExpectedContractWithoutWarning() throws Exception {
         when(announcements.getPublicAnnouncements(any(), any(), any()))
                 .thenAnswer(invocation -> Page.empty(invocation.getArgument(2)));
         when(announcements.getAdminAnnouncements(any()))
@@ -115,16 +111,16 @@ class PaginationResponseContractTest {
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
         List<Endpoint> endpoints = List.of(
-                new Endpoint(get("/api/v1/announcements"), 10, false, true),
-                new Endpoint(get("/api/v1/admin/announcements"), 5, false, true),
-                new Endpoint(get("/api/v1/courses/CS101/reviews"), 30, true, true),
-                new Endpoint(get("/api/v1/feedbacks/me"), 10, true, true),
-                new Endpoint(get("/api/v1/admin/feedbacks"), 30, false, true),
-                new Endpoint(get("/api/v1/notifications/inbox"), 30, true, true),
-                new Endpoint(get("/api/v1/admin/notification-deliveries/dlq"), 10, false, true),
+                new Endpoint(get("/api/v1/announcements"), 10, true),
+                new Endpoint(get("/api/v1/admin/announcements"), 5, true),
+                new Endpoint(get("/api/v1/courses/CS101/reviews"), 30, true),
+                new Endpoint(get("/api/v1/feedbacks/me"), 10, true),
+                new Endpoint(get("/api/v1/admin/feedbacks"), 30, true),
+                new Endpoint(get("/api/v1/notifications/inbox"), 30, true),
+                new Endpoint(get("/api/v1/admin/notification-deliveries/dlq"), 10, true),
                 new Endpoint(post("/api/v1/courses/search").contentType(MediaType.APPLICATION_JSON).content("{}"),
-                        30, false, false),
-                new Endpoint(get("/api/v1/notifications/history"), 30, false, false));
+                        30, false),
+                new Endpoint(get("/api/v1/notifications/history"), 30, false));
         Logger logger = (Logger) LoggerFactory.getLogger(WARNING_LOGGER);
         ListAppender<ILoggingEvent> appender = new ListAppender<>();
         appender.start();
@@ -135,12 +131,18 @@ class PaginationResponseContractTest {
                 String body = mvc.perform(endpoint.request())
                         .andExpect(status().isOk())
                         .andReturn().getResponse().getContentAsString();
-                ObjectNode expected = expectedPaged(List.of(), 0, endpoint.size(), endpoint.sorted(), true);
+                JsonNode actual = mapper.readTree(body);
                 if (endpoint.page()) {
-                    expected.put(TOTAL_PAGES, 0).put(TOTAL_ELEMENTS, 0);
+                    assertThat(actual).isEqualTo(expected(List.of(), 0, endpoint.size(), 0, 0));
+                } else {
+                    assertThat(actual.path(CONTENT).isEmpty()).isTrue();
+                    assertThat(actual.path(NUMBER).asInt()).isZero();
+                    assertThat(actual.path(SIZE).asInt()).isEqualTo(endpoint.size());
+                    assertThat(actual.path(LAST).asBoolean()).isTrue();
+                    assertThat(actual.has(TOTAL_ELEMENTS)).isFalse();
+                    assertThat(actual.has(TOTAL_PAGES)).isFalse();
+                    assertThat(actual.has("pageable")).isTrue();
                 }
-
-                assertThat(mapper.readTree(body)).isEqualTo(expected);
             }
 
             assertThat(appender.list).isEmpty();
@@ -151,81 +153,31 @@ class PaginationResponseContractTest {
     }
 
     @Test
-    @DisplayName("정렬된 첫 페이지와 마지막 페이지는 총량과 현재 페이지 정보를 보존한다")
-    void pagePreservesFirstAndLastPageWithTotals() throws Exception {
-        Page<String> first = new PageImpl<>(List.of("a", "b"),
-                PageRequest.of(0, 2, Sort.by("id").ascending()), 3);
-        Page<String> last = new PageImpl<>(List.of("c"), PageRequest.of(1, 2), 3);
+    @DisplayName("PagedModel은 내용과 페이지 메타데이터만 반환한다")
+    void pagedModelPreservesContentAndTotals() throws Exception {
+        var review = new ReviewResponse(1L, "CS101", 5, 0, 0, true, null, null);
+        var first = new PageImpl<>(List.of(review), PageRequest.of(0, 1), 2);
+        var last = new PageImpl<>(List.of(review), PageRequest.of(1, 1), 2);
 
-        assertThat(json(PageResponse.from(first))).isEqualTo(
-                expectedPaged(List.of("a", "b"), 0, 2, true, false)
-                        .put(TOTAL_PAGES, 2).put(TOTAL_ELEMENTS, 3));
-        assertThat(json(PageResponse.from(last))).isEqualTo(
-                expectedPaged(List.of("c"), 1, 2, false, true)
-                        .put(TOTAL_PAGES, 2).put(TOTAL_ELEMENTS, 3));
-    }
-
-    @Test
-    @DisplayName("범위를 넘는 빈 페이지와 페이지 미지정 응답도 기존 계약을 보존한다")
-    void emptyPagePreservesMetadataAndUnpagedSentinel() throws Exception {
-        Page<String> empty = Page.empty(PageRequest.of(3, 2));
-        Page<String> unpaged = Page.empty();
-
-        assertThat(json(PageResponse.from(empty))).isEqualTo(
-                expectedPaged(List.of(), 3, 2, false, true)
-                        .put(TOTAL_PAGES, 0).put(TOTAL_ELEMENTS, 0));
-
-        ObjectNode expectedUnpaged = expectedContent(List.of(), 0, 0, false, true);
-        expectedUnpaged.put(PAGEABLE, "INSTANCE").put(TOTAL_PAGES, 1).put(TOTAL_ELEMENTS, 0);
-        assertThat(json(PageResponse.from(unpaged))).isEqualTo(expectedUnpaged);
-    }
-
-    @Test
-    @DisplayName("슬라이스는 다음 페이지 여부를 보존하고 총량 필드를 노출하지 않는다")
-    void slicePreservesLastWithoutTotals() throws Exception {
-        var first = new SliceImpl<>(List.of("a", "b"), PageRequest.of(0, 2), true);
-        var last = new SliceImpl<>(List.of("c"), PageRequest.of(1, 2, Sort.by("id")), false);
-
-        assertThat(json(SliceResponse.from(first))).isEqualTo(
-                expectedPaged(List.of("a", "b"), 0, 2, false, false));
-        assertThat(json(SliceResponse.from(last))).isEqualTo(
-                expectedPaged(List.of("c"), 1, 2, true, true));
+        assertThat(json(new PagedModel<>(first))).isEqualTo(expected(List.of(review), 0, 1, 2, 2));
+        assertThat(json(new PagedModel<>(last))).isEqualTo(expected(List.of(review), 1, 1, 2, 2));
+        assertThat(json(new PagedModel<>(Page.empty(PageRequest.of(3, 2)))))
+                .isEqualTo(expected(List.of(), 3, 2, 0, 0));
     }
 
     private JsonNode json(Object object) throws Exception {
         return mapper.readTree(mapper.writeValueAsString(object));
     }
 
-    private ObjectNode expectedPaged(List<String> content, int number, int size, boolean sorted, boolean last) {
-        ObjectNode expected = expectedContent(content, number, size, sorted, last);
-        ObjectNode pageable = mapper.createObjectNode()
-                .put("pageNumber", number)
-                .put("pageSize", size)
-                .put("offset", number * size)
-                .put("unpaged", false)
-                .put("paged", true);
-        pageable.set(SORT, expectedSort(sorted));
-        expected.set(PAGEABLE, pageable);
+    private ObjectNode expected(List<?> content, int number, int size, int totalPages, int totalElements)
+            throws Exception {
+        ObjectNode expected = mapper.createObjectNode();
+        expected.set(CONTENT, json(content));
+        expected.putObject("page").put(NUMBER, number).put(SIZE, size)
+                .put(TOTAL_PAGES, totalPages).put(TOTAL_ELEMENTS, totalElements);
         return expected;
     }
 
-    private ObjectNode expectedContent(List<String> content, int number, int size, boolean sorted, boolean last) {
-        ObjectNode expected = mapper.createObjectNode()
-                .put(FIRST, number == 0)
-                .put(LAST, last)
-                .put(SIZE, size)
-                .put(NUMBER, number)
-                .put("numberOfElements", content.size())
-                .put(EMPTY, content.isEmpty());
-        expected.set(CONTENT, mapper.valueToTree(content));
-        expected.set(SORT, expectedSort(sorted));
-        return expected;
-    }
-
-    private ObjectNode expectedSort(boolean sorted) {
-        return mapper.createObjectNode().put(EMPTY, !sorted).put("sorted", sorted).put("unsorted", !sorted);
-    }
-
-    private record Endpoint(MockHttpServletRequestBuilder request, int size, boolean sorted, boolean page) {
+    private record Endpoint(MockHttpServletRequestBuilder request, int size, boolean page) {
     }
 }

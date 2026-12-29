@@ -1,6 +1,5 @@
 package bhoon.sugang_helper.campus.announcement.controller;
 
-import bhoon.sugang_helper.common.api.response.PageResponse;
 import bhoon.sugang_helper.campus.announcement.dto.request.AnnouncementRequest;
 import bhoon.sugang_helper.campus.announcement.dto.response.AnnouncementDetailResponse;
 import bhoon.sugang_helper.campus.announcement.service.AnnouncementService;
@@ -9,6 +8,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PagedModel;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -32,11 +32,11 @@ public class AdminAnnouncementController {
     private final AnnouncementService announcementService;
 
     @GetMapping
-    public ResponseEntity<PageResponse<AnnouncementDetailResponse>> getAnnouncements(
+    public ResponseEntity<PagedModel<AnnouncementDetailResponse>> getAnnouncements(
             Pageable pageable) {
         Pageable fixedPageable = PageRequest.of(pageable.getPageNumber(), ANNOUNCEMENTS_PER_PAGE);
         Page<AnnouncementDetailResponse> response = announcementService.getAdminAnnouncements(fixedPageable);
-        return ResponseEntity.ok(PageResponse.from(response));
+        return ResponseEntity.ok(new PagedModel<>(response));
     }
 
     @PostMapping

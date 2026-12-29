@@ -1,6 +1,5 @@
 package bhoon.sugang_helper.academic.course.controller;
 
-import bhoon.sugang_helper.common.api.response.SliceResponse;
 import bhoon.sugang_helper.common.api.web.PageableGuard;
 import bhoon.sugang_helper.academic.course.dto.request.CourseSearchCondition;
 import bhoon.sugang_helper.academic.course.dto.response.CourseDetailResponse;
@@ -26,12 +25,12 @@ public class CourseController {
     private final CourseService courseService;
 
     @PostMapping("/search")
-    public ResponseEntity<SliceResponse<CourseResponse>> searchCoursesByPost(
+    public ResponseEntity<Slice<CourseResponse>> searchCoursesByPost(
             @Valid @RequestBody CourseSearchCondition condition,
             Pageable pageable) {
         Pageable fixedPageable = PageableGuard.fixedSize(pageable);
         Slice<CourseResponse> courses = courseService.searchCourses(condition, fixedPageable);
-        return ResponseEntity.ok(SliceResponse.from(courses));
+        return ResponseEntity.ok(courses);
     }
 
     @GetMapping("/{courseKey}")

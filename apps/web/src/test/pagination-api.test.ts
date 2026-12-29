@@ -4,6 +4,7 @@ import { searchCourses } from "@/features/course/api/course.api";
 import { getReviews } from "@/features/review/api/review.api";
 import { getAnnouncements } from "@/features/announcement/api/announcement.api";
 import { getMyFeedbacks, getFeedbacksForAdmin } from "@/features/feedback/api/feedback.api";
+import { getInbox } from "@/features/notification/api/inbox.api";
 import { getAdminAnnouncements, getAdminDlqNotificationDeliveries } from "@/features/admin/api/admin.api";
 
 vi.mock("@/shared/api/client", () => ({ default: { get: vi.fn(), post: vi.fn() } }));
@@ -102,5 +103,31 @@ describe("서버 고정 페이지 크기를 사용하는 API", () => {
     expect(api.get).toHaveBeenCalledExactlyOnceWith("/api/v1/announcements", {
       params: { keyword: undefined, searchType: "TITLE_CONTENT", page: 1 },
     });
+  });
+
+  it.each([
+    () => getReviews("course:1", 2),
+    () => getAnnouncements({ page: 2 }),
+    () => getMyFeedbacks(2),
+    () => getFeedbacksForAdmin(2),
+    () => getAdminAnnouncements(2),
+    () => getAdminDlqNotificationDeliveries(2),
+  ])("PagedModel 응답을 기존 UI 페이지 정보로 변환한다", async (read) => {
+    vi.mocked(api.get).mockResolvedValue({
+      data: { content: [], page: { number: 2, size: 30, totalElements: 91, totalPages: 4 } },
+    });
+    expect(await read()).toEqual(response);
+  });
+
+  it("알림함도 PagedModel의 페이지 정보를 파싱한다", async () => {
+    vi.mocked(api.get).mockResolvedValue({
+      data: { content: [], page: { number: 2, size: 30, totalElements: 91, totalPages: 4 } },
+    });
+    expect(
+      await getInbox(
+        { view: "INBOX", page: 2, read: "ALL", type: "ALL", keyword: "", sort: "NEWEST" },
+        new AbortController().signal,
+      ),
+    ).toEqual({ content: [], number: 2, totalElements: 91, totalPages: 4 });
   });
 });
