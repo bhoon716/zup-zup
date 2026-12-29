@@ -3,48 +3,30 @@ import { SITE_URL } from "@/shared/seo/branding";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = SITE_URL;
-  const now = new Date();
 
   const staticRoutes: MetadataRoute.Sitemap = [
     {
       url: baseUrl,
-      lastModified: now,
       changeFrequency: "daily",
       priority: 1.0,
     },
     {
       url: `${baseUrl}/search`,
-      lastModified: now,
       changeFrequency: "daily",
       priority: 0.9,
     },
     {
-      url: `${baseUrl}/timetable`,
-      lastModified: now,
-      changeFrequency: "weekly",
-      priority: 0.8,
-    },
-    {
       url: `${baseUrl}/announcements`,
-      lastModified: now,
       changeFrequency: "daily",
       priority: 0.7,
     },
     {
-      url: `${baseUrl}/feedback`,
-      lastModified: now,
-      changeFrequency: "monthly",
-      priority: 0.5,
-    },
-    {
       url: `${baseUrl}/privacy`,
-      lastModified: now,
       changeFrequency: "monthly",
       priority: 0.3,
     },
     {
       url: `${baseUrl}/terms`,
-      lastModified: now,
       changeFrequency: "monthly",
       priority: 0.3,
     },
@@ -67,7 +49,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         annData.content.forEach((ann) => {
           dynamicRoutes.push({
             url: `${baseUrl}/announcements/${ann.id}`,
-            lastModified: ann.updatedAt ? new Date(ann.updatedAt) : now,
+            ...(ann.updatedAt && Number.isFinite(Date.parse(ann.updatedAt))
+              ? { lastModified: new Date(ann.updatedAt) }
+              : {}),
             changeFrequency: "weekly",
             priority: 0.6,
           });

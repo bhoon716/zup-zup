@@ -1,4 +1,5 @@
 import api from "@/shared/api/client";
+import { normalizePage } from "@/shared/api/pagination";
 import type {
   AdminDashboardSnapshotResponse,
   AdminTrafficPointResponse,
@@ -10,6 +11,7 @@ import type {
   AnnouncementDetailResponse,
   NotificationDeliveryReplayRequest,
   PageResponse,
+  PagedModelResponse,
 } from "@/shared/types/api";
 
 export const getDashboardSnapshot = async (): Promise<AdminDashboardSnapshotResponse> => {
@@ -51,11 +53,10 @@ export const sendTestNotification = async (): Promise<void> => {
 export const getAdminDlqNotificationDeliveries = async (
   page: number = 0,
 ): Promise<PageResponse<AdminNotificationDeliveryResponse>> => {
-  const { data } = await api.get<PageResponse<AdminNotificationDeliveryResponse>>(
-    "/api/v1/admin/notification-deliveries/dlq",
-    { params: { page } },
-  );
-  return data;
+  const { data } = await api.get<
+    PagedModelResponse<AdminNotificationDeliveryResponse> | PageResponse<AdminNotificationDeliveryResponse>
+  >("/api/v1/admin/notification-deliveries/dlq", { params: { page } });
+  return normalizePage(data);
 };
 
 export const getAdminNotificationDelivery = async (
@@ -81,10 +82,12 @@ export const replayAdminNotificationDelivery = async (
 export const getAdminAnnouncements = async (
   page: number = 0,
 ): Promise<PageResponse<AnnouncementDetailResponse>> => {
-  const { data } = await api.get<PageResponse<AnnouncementDetailResponse>>("/api/v1/admin/announcements", {
+  const { data } = await api.get<
+    PagedModelResponse<AnnouncementDetailResponse> | PageResponse<AnnouncementDetailResponse>
+  >("/api/v1/admin/announcements", {
     params: { page },
   });
-  return data;
+  return normalizePage(data);
 };
 
 export const createAdminAnnouncement = async (

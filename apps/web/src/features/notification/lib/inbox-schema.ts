@@ -34,12 +34,18 @@ export const inboxTypeFilterSchema = z.union([
 
 export const inboxSortSchema = z.enum(["NEWEST", "OLDEST", "UNREAD_FIRST"]);
 
-export const inboxPageSchema = z.object({
-  content: z.array(inboxItemSchema),
+const inboxPageMetadataSchema = z.object({
   number: z.number().int().nonnegative(),
   totalPages: z.number().int().nonnegative(),
   totalElements: z.number().int().nonnegative(),
 });
+
+export const inboxPageSchema = z.union([
+  z
+    .object({ content: z.array(inboxItemSchema), page: inboxPageMetadataSchema })
+    .transform(({ content, page }) => ({ content, ...page })),
+  inboxPageMetadataSchema.extend({ content: z.array(inboxItemSchema) }),
+]);
 
 export type InboxItem = z.infer<typeof inboxItemSchema>;
 export type InboxPage = z.infer<typeof inboxPageSchema>;

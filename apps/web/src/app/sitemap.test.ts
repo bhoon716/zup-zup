@@ -41,6 +41,14 @@ describe("App Route Metadata Suite", () => {
     );
   });
 
+  it("개인화 경로는 사이트맵에서 제외하고 공개 약관은 유지한다", async () => {
+    const urls = (await sitemap()).map((entry) => entry.url);
+    expect(urls).not.toContain("https://www.zup-zup.com/timetable");
+    expect(urls).not.toContain("https://www.zup-zup.com/feedback");
+    expect(urls).toContain("https://www.zup-zup.com/privacy");
+    expect(urls).toContain("https://www.zup-zup.com/terms");
+  });
+
   it("returns robots configuration with sitemap and userAgent rules", () => {
     const config = robots();
     expect(config.sitemap).toBe("https://www.zup-zup.com/sitemap.xml");

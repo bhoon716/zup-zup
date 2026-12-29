@@ -1,24 +1,26 @@
 import api from "@/shared/api/client";
+import { normalizePage } from "@/shared/api/pagination";
 import type {
   EmojiReviewResponse,
   ReviewCreateRequest,
   ReviewResponse,
   ReviewUpdateRequest,
-  SliceResponse,
+  PageResponse,
+  PagedModelResponse,
 } from "@/shared/types/api";
 
 export const getReviews = async (
   courseKey: string,
   page: number = 0,
   sort: string = "createdAt,desc",
-): Promise<SliceResponse<ReviewResponse>> => {
-  const { data } = await api.get<SliceResponse<ReviewResponse>>(
+): Promise<PageResponse<ReviewResponse>> => {
+  const { data } = await api.get<PagedModelResponse<ReviewResponse> | PageResponse<ReviewResponse>>(
     `/api/v1/courses/${encodeURIComponent(courseKey)}/reviews`,
     {
       params: { page, sort },
     },
   );
-  return data;
+  return normalizePage(data);
 };
 
 export const createReview = async (
