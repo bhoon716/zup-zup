@@ -97,10 +97,6 @@ describe("useFeedback hooks", () => {
         number: 0,
         size: 30,
         last: true,
-        first: true,
-        numberOfElements: 0,
-        empty: true,
-        pageable: { pageNumber: 0, pageSize: 30, sort: { empty: true, sorted: false, unsorted: true } },
       } as PageResponse<never>);
 
       const queryClient = createTestQueryClient();

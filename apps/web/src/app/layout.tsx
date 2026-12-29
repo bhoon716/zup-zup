@@ -57,9 +57,6 @@ export const metadata: Metadata = {
     "전북대 수강신청 중 원하는 강의에 빈자리가 생기면 알려주는 전북대학교 수강신청 알림 서비스 '줍줍'입니다. 실시간 빈자리 알림과 스마트 시간표를 무료로 이용하세요.",
   keywords: ["전북대", "전북대학교", "수강신청", "빈자리 알림", "줍줍", "시간표", "오아시스", "JBNU"],
   manifest: "/manifest.json",
-  alternates: {
-    canonical: SITE_URL,
-  },
   verification: {
     google: googleSiteVerification,
   },
@@ -82,7 +79,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "전북대 수강신청 빈자리 알림 | 전북대학교 줍줍",
     description:
-      "새로고침은 이제 그만! 전북대 수강신청 중 강의에 빈자리가 생기면 문자/푸시로 즉시 알려드리는 '줍줍' 서비스입니다.",
+      "새로고침은 이제 그만! 전북대 수강신청 중 강의에 빈자리가 생기면 웹 푸시·이메일·디스코드로 알려드리는 '줍줍' 서비스입니다.",
     url: SITE_URL,
     siteName: "줍줍",
     locale: "ko_KR",
@@ -93,15 +90,11 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "전북대 수강신청 빈자리 알림 | 전북대학교 줍줍",
     description:
-      "새로고침은 이제 그만! 전북대 수강신청 중 강의에 빈자리가 생기면 문자/푸시로 즉시 알려드리는 '줍줍' 서비스입니다.",
+      "새로고침은 이제 그만! 전북대 수강신청 중 강의에 빈자리가 생기면 웹 푸시·이메일·디스코드로 알려드리는 '줍줍' 서비스입니다.",
     images: [BRAND_ICON_512_PATH],
   },
   robots: {
-    index: true,
-    follow: true,
     googleBot: {
-      index: true,
-      follow: true,
       "max-video-preview": -1,
       "max-image-preview": "large",
       "max-snippet": -1,

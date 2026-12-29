@@ -25,8 +25,21 @@ export interface SliceResponse<T> extends PageContent<T> {
   sort: Sort;
 }
 
-export interface PageResponse<T> extends PageContent<T> {
-  pageable: Pageable;
+export interface PageResponse<T> {
+  content: T[];
+  number: number;
+  size: number;
+  last: boolean;
   totalElements: number;
   totalPages: number;
+}
+
+export interface PagedModelResponse<T> {
+  content: T[];
+  page: {
+    number: number;
+    size: number;
+    totalElements: number;
+    totalPages: number;
+  };
 }
