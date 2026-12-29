@@ -127,7 +127,7 @@ for scenario, (success, migrations, starts) in scenarios.items():
             'scripts/backup-server-export.sh', 'scripts/backup-admin-audit.sh',
             'scripts/run-host-job.py', 'scripts/check-storage-health.py', 'scripts/backup-important-events.py',
             'systemd/host-jobs.env.example',
-            'docker-compose.alerting.yml', 'alertmanager/alertmanager.yml',
+            'docker-compose.alerting.yml', 'alertmanager/alertmanager.yml', 'alertmanager/operations.tmpl',
             'scripts/validate-alerting-settings.py',
         ]
         for name in required_files:

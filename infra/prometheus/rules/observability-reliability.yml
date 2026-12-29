@@ -14,6 +14,7 @@ groups:
           description: "최근 로그 유실 또는 파싱 실패를 관측했습니다. 보존 기간 초과 로그의 정상 제외는 포함하지 않습니다."
           threshold: "5분간 비정상 카운터 증가, 1분 지속"
           first_action: "Alloy의 수집 및 Loki 기록 오류, 큐 부하를 확인하세요."
+          observed_value: "최근 5분 증가량 추정: 기록 드롭 {{ $s := printf `loki_write_dropped_entries_total{job=\"alloy\",instance=%q}` $labels.instance }}{{ $n := query (printf \"(sum(increase(%s[5m])) >= 0) < +Inf and (count(%s) == count((%s >= 0) < +Inf)) and (count(%s) == count(increase(%s[5m])))\" $s $s $s $s $s) }}{{ if eq (len $n) 1 }}{{ printf \"%.1f\" (value (first $n)) }}건{{ else }}미확인{{ end }} · Docker 파싱 실패 {{ $s := printf `loki_source_docker_target_parsing_errors_total{job=\"alloy\",instance=%q}` $labels.instance }}{{ $n := query (printf \"(sum(increase(%s[5m])) >= 0) < +Inf and (count(%s) == count((%s >= 0) < +Inf)) and (count(%s) == count(increase(%s[5m])))\" $s $s $s $s $s) }}{{ if eq (len $n) 1 }}{{ printf \"%.1f\" (value (first $n)) }}건{{ else }}미확인{{ end }} · 비정상 process 제외 {{ $s := printf `loki_process_dropped_lines_total{job=\"alloy\",instance=%q,reason!=\"outside_loki_retention\"}` $labels.instance }}{{ $n := query (printf \"(sum(increase(%s[5m])) >= 0) < +Inf and (count(%s) == count((%s >= 0) < +Inf)) and (count(%s) == count(increase(%s[5m])))\" $s $s $s $s $s) }}{{ if eq (len $n) 1 }}{{ printf \"%.1f\" (value (first $n)) }}건{{ else }}미확인{{ end }}"
       - alert: LokiAbnormalLogDiscard
         expr: |
           (sum by(job,instance) (increase(loki_discarded_samples_total{job="loki",reason!="greater_than_max_sample_age"}[5m])) > 0) and on(job,instance) (up{job="loki"} == 1)
@@ -25,6 +26,7 @@ groups:
           description: "보존 기간 초과를 제외한 로그 거부가 증가했습니다."
           threshold: "5분간 로그 거부 증가, 1분 지속"
           first_action: "Loki 제한과 로그 타임스탬프, Alloy 전송 오류를 확인하세요."
+          observed_value: "{{ printf \"%.1f\" $value }}건 (최근 5분 증가량 추정)"
       - alert: AlloyLogIngestionDelayed
         expr: |
           (((sum by(job,instance) (increase(loki_write_entry_propagation_latency_seconds_count{job="alloy"}[5m])) - sum by(job,instance) (increase(loki_write_entry_propagation_latency_seconds_bucket{job="alloy",le="60"}[5m]))) / sum by(job,instance) (increase(loki_write_entry_propagation_latency_seconds_count{job="alloy"}[5m])) > 0.1) and (sum by(job,instance) (increase(loki_write_entry_propagation_latency_seconds_count{job="alloy"}[5m])) > 0)) and on(job,instance) (up{job="alloy"} == 1)
@@ -36,6 +38,7 @@ groups:
           description: "최근 기록 시도 중 타임스탬프 대비 60초를 넘긴 로그 비율이 높습니다."
           threshold: "5분간 60초 초과 비율 >10%, 2분 지속"
           first_action: "호스트 시계, 로그 적체와 Loki 응답을 확인하세요."
+          observed_value: "{{ humanizePercentage $value }}"
       - alert: AlloyLogTelemetryUnavailable
         expr: |
           (up{job="alloy"} == 1 unless on(job,instance) (loki_write_dropped_entries_total{job="alloy"} >= 0))
@@ -47,6 +50,10 @@ groups:
           severity: warning
         annotations:
           summary: "Alloy 로그 기록 지표를 확인할 수 없습니다."
+          observed_value: "기록 드롭 지표 {{ $s := printf `loki_write_dropped_entries_total{job=\"alloy\",instance=%q}` $labels.instance }}{{ with query (printf \"(%s >= 0) < +Inf\" $s) }}관측{{ else }}미확인{{ end }} · 기록 전송 지표 {{ $s := printf `loki_write_sent_entries_total{job=\"alloy\",instance=%q}` $labels.instance }}{{ with query (printf \"(%s >= 0) < +Inf\" $s) }}관측{{ else }}미확인{{ end }} · 60초 지연 구간 {{ $s := printf `loki_write_entry_propagation_latency_seconds_bucket{job=\"alloy\",instance=%q,le=\"60\"}` $labels.instance }}{{ with query (printf \"(%s >= 0) < +Inf\" $s) }}관측{{ else }}미확인{{ end }} · 지연 표본 수 {{ $s := printf `loki_write_entry_propagation_latency_seconds_count{job=\"alloy\",instance=%q}` $labels.instance }}{{ with query (printf \"(%s >= 0) < +Inf\" $s) }}관측{{ else }}미확인{{ end }}"
+          threshold: "필수 기록 지표 누락·무효 2분"
+          first_action: "Alloy 기록 메트릭과 Loki 연결을 확인하세요."
+          description: "감지 조건이 충족되었습니다. 실제 사용자 영향과 복구 여부는 별도로 확인해야 합니다."
       - alert: AlloyExpectedLogFlowMissing
         expr: |
           ((up{job="alloy"} == 1) and on(instance) zupzup:host_probe:fresh)
@@ -59,6 +66,7 @@ groups:
           description: "호스트 검사기는 갱신되지만 파일 읽기 또는 전체 기록 카운터 증가가 없습니다. 전체 흐름 지표이며 개별 로그의 저장을 보증하지 않습니다."
           threshold: "5분간 진행 증거 없음, 2분 지속"
           first_action: "검사 JSONL 파일, Alloy 파일 소스와 Loki 기록을 확인하세요."
+          observed_value: "최근 5분 증가량 추정: 검사 파일 읽기 {{ $s := printf `loki_source_file_read_lines_total{job=\"alloy\",instance=%q,component_id=\"loki.source.file.healthcheck\"}` $labels.instance }}{{ $n := query (printf \"(sum(increase(%s[5m])) >= 0) < +Inf and (count(%s) == count((%s >= 0) < +Inf)) and (count(%s) == count(increase(%s[5m])))\" $s $s $s $s $s) }}{{ if eq (len $n) 1 }}{{ printf \"%.1f\" (value (first $n)) }}건{{ else }}미확인{{ end }} · 전체 기록 전송 {{ $s := printf `loki_write_sent_entries_total{job=\"alloy\",instance=%q}` $labels.instance }}{{ $n := query (printf \"(sum(increase(%s[5m])) >= 0) < +Inf and (count(%s) == count((%s >= 0) < +Inf)) and (count(%s) == count(increase(%s[5m])))\" $s $s $s $s $s) }}{{ if eq (len $n) 1 }}{{ printf \"%.1f\" (value (first $n)) }}건{{ else }}미확인{{ end }}"
       - alert: LokiExpectedLogFlowMissing
         expr: |
           (up{job="loki"} == 1 and on() (sum(increase(loki_source_file_read_lines_total{job="alloy",component_id="loki.source.file.healthcheck"}[5m]) and on(job,instance) (up{job="alloy"} == 1)) > 0))
@@ -71,6 +79,7 @@ groups:
           description: "전달 경로의 전체 수신 진행 증거가 없으며, 개별 로그 저장 여부는 별도로 확인해야 합니다."
           threshold: "5분간 Loki 수신 진행 없음, 2분 지속"
           first_action: "Alloy 기록 상태와 Loki distributor 응답 및 실제 로그 조회를 확인하세요."
+          observed_value: "Alloy 검사 파일 읽기 증가 확인 · 최근 5분 전체 Loki 수신 증가량 추정 {{ $s := printf `loki_distributor_lines_received_total{job=\"loki\",instance=%q}` $labels.instance }}{{ $n := query (printf \"(sum(increase(%s[5m])) >= 0) < +Inf and (count(%s) == count((%s >= 0) < +Inf)) and (count(%s) == count(increase(%s[5m])))\" $s $s $s $s $s) }}{{ if eq (len $n) 1 }}{{ printf \"%.1f\" (value (first $n)) }}건{{ else }}미확인{{ end }}"
       - alert: AppDirectSlackDeliveryFailed
         expr: |
           (increase(slack_alert_delivery_total{job="sugang-helper-app",outcome=~"failure|rejected"}[5m]) > 0) and on(job,instance) (up{job="sugang-helper-app"} == 1)
@@ -82,6 +91,7 @@ groups:
           description: "기존 최초 상세 진단 경로의 전송 실패 또는 큐·중복 제한 거부입니다."
           threshold: "5분간 실패 또는 거부 증가, 1분 지속"
           first_action: "앱 Slack 전송 실패 로그, 큐와 웹훅 설정을 확인하세요."
+          observed_value: "{{ printf \"%.1f\" $value }}건 (최근 5분 증가량 추정)"
       - alert: AppDirectSlackTelemetryUnavailable
         expr: |
           up{job="sugang-helper-app"} == 1 unless on(job,instance)
@@ -92,3 +102,7 @@ groups:
           severity: warning
         annotations:
           summary: "앱 직접 Slack 경보 실패·거부 지표를 확인할 수 없습니다."
+          observed_value: "유효 분류·결과 지표 {{ $n := query (printf `count(count by(category,outcome) ((slack_alert_delivery_total{job=\"sugang-helper-app\",instance=%q,category=~\"CRAWLER_FETCH|CRAWLER_PARSE|DB_PERSIST|SERVER_5XX\",outcome=~\"failure|rejected\"} >= 0) < +Inf) == 1)` $labels.instance) }}{{ if eq (len $n) 1 }}{{ printf \"%.0f\" (value (first $n)) }}/8개{{ else }}미확인{{ end }}"
+          threshold: "실패·거부 카운터 누락 2분"
+          first_action: "앱 메트릭과 직접 알림 설정을 확인하세요."
+          description: "감지 조건이 충족되었습니다. 실제 사용자 영향과 복구 여부는 별도로 확인해야 합니다."

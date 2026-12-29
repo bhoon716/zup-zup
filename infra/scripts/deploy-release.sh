@@ -163,6 +163,7 @@ fi
 if [ "${alerting_enabled}" = true ]; then
   if [ ! -f "${staging_dir}/docker-compose.alerting.yml" ] \
     || [ ! -f "${staging_dir}/alertmanager/alertmanager.yml" ] \
+    || [ ! -f "${staging_dir}/alertmanager/operations.tmpl" ] \
     || [ ! -f "${staging_dir}/scripts/validate-alerting-config.sh" ] \
     || [ ! -f "${staging_dir}/scripts/validate-alerting-settings.py" ]; then
     fail "알림을 활성화한 릴리스에 필수 파일이 누락됐습니다."

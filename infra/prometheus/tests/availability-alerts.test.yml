@@ -38,6 +38,7 @@ tests:
               description: "호스트에서 공개 URL 응답 실패가 지속되었습니다. 외부 사용자 전체의 영향 여부는 별도로 확인해야 합니다."
               threshold: "공개 URL 검사 실패 2분 연속"
               first_action: "공개 URL의 HTTP 상태·TLS·DNS와 Nginx upstream, 앱 상태를 확인하세요."
+              observed_value: "검사 실패 (0)"
       - eval_time: 4m15s
         alertname: PublicHttpsUnavailable
         exp_alerts: []
@@ -83,8 +84,9 @@ tests:
             exp_annotations:
               summary: "공개 HTTPS 검사 결과를 확인할 수 없습니다."
               description: "검사 시각이 90초 초과 미갱신·미래·누락됐거나 검사 결과 또는 수집기가 비정상입니다. 서비스 장애 여부는 미확인입니다."
-              threshold: "검사 결과 무효 1분 지속"
+              threshold: "수집 실패·누락, 검사 시각 90초 초과·무효 또는 결과 무효, 1분 지속"
               first_action: "호스트 probe.timer/service, textfile 및 Alloy host-jobs 수집 상태를 확인하세요."
+              observed_value: "호스트 지표 수집 정상(1) · 마지막 검사 후 165.0초 · web 마지막 결과 정상(1) · api 마지막 결과 실패(0)"
       - eval_time: 12m
         alertname: HostStorageCritical
         exp_alerts: []
@@ -107,7 +109,17 @@ tests:
     alert_rule_test:
       - eval_time: 1m
         alertname: PublicHttpsProbeUnavailable
-        exp_alerts: *probe_unavailable
+        exp_alerts:
+          - exp_labels:
+              instance: "alloy:12345"
+              job: "host-jobs"
+              severity: "warning"
+            exp_annotations:
+              description: "검사 시각이 90초 초과 미갱신·미래·누락됐거나 검사 결과 또는 수집기가 비정상입니다. 서비스 장애 여부는 미확인입니다."
+              first_action: "호스트 probe.timer/service, textfile 및 Alloy host-jobs 수집 상태를 확인하세요."
+              observed_value: "호스트 지표 수집 정상(1) · 마지막 검사 후 미확인 · web 마지막 결과 정상(1) · api 마지막 결과 정상(1)"
+              summary: "공개 HTTPS 검사 결과를 확인할 수 없습니다."
+              threshold: "수집 실패·누락, 검사 시각 90초 초과·무효 또는 결과 무효, 1분 지속"
       - eval_time: 3m
         alertname: PublicHttpsUnavailable
         exp_alerts: []
@@ -125,7 +137,17 @@ tests:
     alert_rule_test:
       - eval_time: 1m15s
         alertname: PublicHttpsProbeUnavailable
-        exp_alerts: *probe_unavailable
+        exp_alerts:
+          - exp_labels:
+              instance: "alloy:12345"
+              job: "host-jobs"
+              severity: "warning"
+            exp_annotations:
+              description: "검사 시각이 90초 초과 미갱신·미래·누락됐거나 검사 결과 또는 수집기가 비정상입니다. 서비스 장애 여부는 미확인입니다."
+              first_action: "호스트 probe.timer/service, textfile 및 Alloy host-jobs 수집 상태를 확인하세요."
+              observed_value: "호스트 지표 수집 정상(1) · 마지막 검사 후 0.0초 · web 마지막 결과 정상(1) · api 마지막 결과 미확인"
+              summary: "공개 HTTPS 검사 결과를 확인할 수 없습니다."
+              threshold: "수집 실패·누락, 검사 시각 90초 초과·무효 또는 결과 무효, 1분 지속"
       - eval_time: 3m
         alertname: PublicHttpsUnavailable
         exp_alerts: []
@@ -142,8 +164,9 @@ tests:
             exp_annotations:
               summary: "공개 HTTPS 검사 결과를 확인할 수 없습니다."
               description: "검사 시각이 90초 초과 미갱신·미래·누락됐거나 검사 결과 또는 수집기가 비정상입니다. 서비스 장애 여부는 미확인입니다."
-              threshold: "검사 결과 무효 1분 지속"
+              threshold: "수집 실패·누락, 검사 시각 90초 초과·무효 또는 결과 무효, 1분 지속"
               first_action: "호스트 probe.timer/service, textfile 및 Alloy host-jobs 수집 상태를 확인하세요."
+              observed_value: "호스트 지표 수집 미확인 · 마지막 검사 후 미확인 · web 마지막 결과 미확인 · api 마지막 결과 미확인"
       - eval_time: 3m
         alertname: PublicHttpsUnavailable
         exp_alerts: []
@@ -171,8 +194,9 @@ tests:
             exp_annotations:
               summary: "호스트 파일시스템 용량 또는 inode 검사 결과를 확인할 수 없습니다."
               description: "저장 공간 검사 실패 또는 지표 누락입니다. 실제 디스크가 가득 찼다는 뜻은 아닙니다."
-              threshold: "저장 공간 검사 실패·누락 1분 지속"
+              threshold: "저장 공간 검사 실패·누락·무효 1분 지속"
               first_action: "호스트에서 df -h 및 df -i, probe 실행 상태를 확인하세요."
+              observed_value: "저장 공간 검사 실패(0) · root 사용률 미확인 · root 여유 미확인 · root inode 미확인"
       - eval_time: 10m
         alertname: HostStorageWarning
         exp_alerts: []
@@ -215,6 +239,7 @@ tests:
               description: "데이터 기록·DB·백업 작업에 영향이 생길 수 있습니다."
               threshold: "사용률 ≥90% 또는 여유 <10GiB 또는 inode ≥90%, 5분 지속"
               first_action: "df -h 및 df -i, Docker·DB·로그 증가 원인을 확인하세요. 원본·백업을 임의 삭제하지 마세요."
+              observed_value: "디스크 사용률 70.0% · 여유 10737418239B · inode 50.0%"
       - eval_time: 10m15s
         alertname: HostStorageWarning
         exp_alerts: &storage_warning
@@ -228,6 +253,7 @@ tests:
               description: "지속적으로 사용량이 증가하는지 확인해야 합니다."
               threshold: "사용률 ≥80% 또는 여유 <18GiB 또는 inode ≥80%, 10분 지속"
               first_action: "df -h 및 df -i, 로그와 DB 용량 추이를 확인하세요. 원본·백업을 임의 삭제하지 마세요."
+              observed_value: "디스크 사용률 70.0% · 여유 19327352831B · inode 50.0%"
           - exp_labels:
               job: "host-jobs"
               instance: "alloy:12345"
@@ -238,6 +264,7 @@ tests:
               description: "지속적으로 사용량이 증가하는지 확인해야 합니다."
               threshold: "사용률 ≥80% 또는 여유 <18GiB 또는 inode ≥80%, 10분 지속"
               first_action: "df -h 및 df -i, 로그와 DB 용량 추이를 확인하세요. 원본·백업을 임의 삭제하지 마세요."
+              observed_value: "디스크 사용률 70.0% · 여유 10737418239B · inode 50.0%"
   - name: "inode warning and critical independent distinct filesystems"
     interval: 15s
     input_series:
@@ -266,10 +293,43 @@ tests:
     alert_rule_test:
       - eval_time: 10m15s
         alertname: HostStorageWarning
-        exp_alerts: *storage_warning
+        exp_alerts:
+          - exp_labels:
+              filesystem: "docker_data"
+              instance: "alloy:12345"
+              job: "host-jobs"
+              severity: "warning"
+            exp_annotations:
+              description: "지속적으로 사용량이 증가하는지 확인해야 합니다."
+              first_action: "df -h 및 df -i, 로그와 DB 용량 추이를 확인하세요. 원본·백업을 임의 삭제하지 마세요."
+              observed_value: "디스크 사용률 70.0% · 여유 30000000000B · inode 90.0%"
+              summary: "호스트 docker_data 저장 공간 또는 inode 여유가 낮습니다."
+              threshold: "사용률 ≥80% 또는 여유 <18GiB 또는 inode ≥80%, 10분 지속"
+          - exp_labels:
+              filesystem: "root"
+              instance: "alloy:12345"
+              job: "host-jobs"
+              severity: "warning"
+            exp_annotations:
+              description: "지속적으로 사용량이 증가하는지 확인해야 합니다."
+              first_action: "df -h 및 df -i, 로그와 DB 용량 추이를 확인하세요. 원본·백업을 임의 삭제하지 마세요."
+              observed_value: "디스크 사용률 70.0% · 여유 30000000000B · inode 80.0%"
+              summary: "호스트 root 저장 공간 또는 inode 여유가 낮습니다."
+              threshold: "사용률 ≥80% 또는 여유 <18GiB 또는 inode ≥80%, 10분 지속"
       - eval_time: 5m15s
         alertname: HostStorageCritical
-        exp_alerts: *storage_critical
+        exp_alerts:
+          - exp_labels:
+              filesystem: "docker_data"
+              instance: "alloy:12345"
+              job: "host-jobs"
+              severity: "critical"
+            exp_annotations:
+              description: "데이터 기록·DB·백업 작업에 영향이 생길 수 있습니다."
+              first_action: "df -h 및 df -i, Docker·DB·로그 증가 원인을 확인하세요. 원본·백업을 임의 삭제하지 마세요."
+              observed_value: "디스크 사용률 70.0% · 여유 30000000000B · inode 90.0%"
+              summary: "호스트 docker_data 저장 공간 또는 inode가 긴급 기준을 넘었습니다."
+              threshold: "사용률 ≥90% 또는 여유 <10GiB 또는 inode ≥90%, 5분 지속"
   - name: "storage 80 to 90 to 85 keeps warning while critical pending and firing"
     interval: 15s
     input_series:
@@ -306,9 +366,21 @@ tests:
               description: "지속적으로 사용량이 증가하는지 확인해야 합니다."
               threshold: "사용률 ≥80% 또는 여유 <18GiB 또는 inode ≥80%, 10분 지속"
               first_action: "df -h 및 df -i, 로그와 DB 용량 추이를 확인하세요. 원본·백업을 임의 삭제하지 마세요."
+              observed_value: "디스크 사용률 80.0% · 여유 30000000000B · inode 50.0%"
       - eval_time: 12m
         alertname: HostStorageWarning
-        exp_alerts: *storage_warning_10
+        exp_alerts:
+          - exp_labels:
+              filesystem: "root"
+              instance: "alloy:12345"
+              job: "host-jobs"
+              severity: "warning"
+            exp_annotations:
+              description: "지속적으로 사용량이 증가하는지 확인해야 합니다."
+              first_action: "df -h 및 df -i, 로그와 DB 용량 추이를 확인하세요. 원본·백업을 임의 삭제하지 마세요."
+              observed_value: "디스크 사용률 90.0% · 여유 30000000000B · inode 50.0%"
+              summary: "호스트 root 저장 공간 또는 inode 여유가 낮습니다."
+              threshold: "사용률 ≥80% 또는 여유 <18GiB 또는 inode ≥80%, 10분 지속"
       - eval_time: 12m
         alertname: HostStorageCritical
         exp_alerts: []
@@ -325,12 +397,24 @@ tests:
               description: "데이터 기록·DB·백업 작업에 영향이 생길 수 있습니다."
               threshold: "사용률 ≥90% 또는 여유 <10GiB 또는 inode ≥90%, 5분 지속"
               first_action: "df -h 및 df -i, Docker·DB·로그 증가 원인을 확인하세요. 원본·백업을 임의 삭제하지 마세요."
+              observed_value: "디스크 사용률 90.0% · 여유 30000000000B · inode 50.0%"
       - eval_time: 17m30s
         alertname: HostStorageCritical
         exp_alerts: []
       - eval_time: 17m30s
         alertname: HostStorageWarning
-        exp_alerts: *storage_warning_10
+        exp_alerts:
+          - exp_labels:
+              filesystem: "root"
+              instance: "alloy:12345"
+              job: "host-jobs"
+              severity: "warning"
+            exp_annotations:
+              description: "지속적으로 사용량이 증가하는지 확인해야 합니다."
+              first_action: "df -h 및 df -i, 로그와 DB 용량 추이를 확인하세요. 원본·백업을 임의 삭제하지 마세요."
+              observed_value: "디스크 사용률 85.0% · 여유 30000000000B · inode 50.0%"
+              summary: "호스트 root 저장 공간 또는 inode 여유가 낮습니다."
+              threshold: "사용률 ≥80% 또는 여유 <18GiB 또는 inode ≥80%, 10분 지속"
       - eval_time: 20m
         alertname: HostStorageWarning
         exp_alerts: []
@@ -356,7 +440,17 @@ tests:
     alert_rule_test:
       - eval_time: 1m15s
         alertname: HostStorageProbeUnavailable
-        exp_alerts: *storage_unavailable
+        exp_alerts:
+          - exp_labels:
+              instance: "alloy:12345"
+              job: "host-jobs"
+              severity: "warning"
+            exp_annotations:
+              description: "저장 공간 검사 실패 또는 지표 누락입니다. 실제 디스크가 가득 찼다는 뜻은 아닙니다."
+              first_action: "호스트에서 df -h 및 df -i, probe 실행 상태를 확인하세요."
+              observed_value: "저장 공간 검사 정상(1) · root 사용률 미확인 · root 여유 미확인 · root inode 미확인"
+              summary: "호스트 파일시스템 용량 또는 inode 검사 결과를 확인할 수 없습니다."
+              threshold: "저장 공간 검사 실패·누락·무효 1분 지속"
       - eval_time: 10m15s
         alertname: HostStorageWarning
         exp_alerts: []
@@ -384,6 +478,7 @@ tests:
               description: "요청량과 오류율을 함께 고려한 앱 측 오류 경보입니다. 공개 경로의 Nginx 오류는 HTTPS 검사로 구분합니다."
               threshold: "5분간 5xx ≥3건 및 ≥5%, 2분 지속"
               first_action: "Grafana API별 5xx와 해당 시간대의 앱 오류 로그를 확인하세요."
+              observed_value: "12.0건 (최근 5분 추정) · 오류율 10%"
   - name: "high traffic low error ratio"
     interval: 15s
     input_series:

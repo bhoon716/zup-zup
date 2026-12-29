@@ -1,0 +1,44 @@
+{{ define "ops.safe_text" -}}
+{{ if and . (le (len .) 1000) (not (match "(?i)(://|www[.]|@|<[^>]+>|[\r\n]|(password|passwd|token|secret|authorization|credential|user[_-]?id|outbox[_-]?id|delivery[_-]?id)[[:space:]]*[:=]|bearer[[:space:]]+[A-Za-z0-9_-]+|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})" .)) }}{{ . }}{{ else }}미확인{{ end }}
+{{- end }}
+{{ define "ops.environment" -}}
+{{ if match "^(PROD|TEST|DEV|STAGING|LOCAL)$" (toUpper .) }}{{ toUpper . }}{{ else }}환경 미확인{{ end }}
+{{- end }}
+{{ define "ops.severity" -}}
+{{ if eq . "critical" }}긴급(critical){{ else if eq . "warning" }}경고(warning){{ else if eq . "info" }}정보(info){{ else }}등급 미확인{{ end }}
+{{- end }}
+{{ define "ops.title" -}}
+[줍줍 {{ if eq .Status "firing" }}문제 발생{{ else }}경보 해제{{ end }}][{{ template "ops.environment" .CommonLabels.environment }}][{{ template "ops.severity" .CommonLabels.severity }}] {{ if match "^(AlertDeliverySmokeTest|AlertDeliveryTelemetryUnavailable|AlertmanagerAlertRejected|AlertmanagerSlackDeliveryFailed|AlertmanagerUnavailable|AlloyAbnormalLogDrops|AlloyExpectedLogFlowMissing|AlloyLogIngestionDelayed|AlloyLogTelemetryUnavailable|AlloyMetricsUnavailable|ApiErrorBurst|AppDirectSlackDeliveryFailed|AppDirectSlackTelemetryUnavailable|ApplicationMetricsUnavailable|BackupBucketUsageCritical|BackupBucketUsageUnavailable|BackupBucketUsageWarning|BackupDeadlineMissed|BackupExecutionFailed|BackupExecutionStuck|BackupMonitorUnavailable|CrawlerDataStale|CrawlerDataStaleCritical|CrawlerFreshnessCheckStale|HostBackupStale|HostEventBackupStale|HostJobExecutionStuck|HostJobFailed|HostJobMetricsUnavailable|HostJobTextfileInvalid|HostStorageCheckStale|HostStorageCritical|HostStorageProbeUnavailable|HostStorageUnhealthy|HostStorageWarning|LokiAbnormalLogDiscard|LokiExpectedLogFlowMissing|LokiMetricsUnavailable|MacBackupNotReceived|NotificationDeadLettered|NotificationMaterializationBacklog|NotificationProviderAuthorizationFailures|NotificationProviderSustainedFailure|NotificationReadyBacklogCritical|NotificationReadyBacklogOld|NotificationTelemetryUnavailable|OutboxMonitorStale|PrometheusAlertDeliveryFailed|PrometheusAlertQueueHigh|PrometheusConfigReloadFailed|PrometheusMetricsUnavailable|PrometheusRuleEvaluationFailed|PublicHttpsProbeUnavailable|PublicHttpsUnavailable)$" .GroupLabels.alertname }}{{ if .CommonAnnotations.summary }}{{ template "ops.safe_text" .CommonAnnotations.summary }}{{ else }}{{ .GroupLabels.alertname }}{{ end }}{{ else }}미등록 또는 혼합 경보{{ end }}
+{{- end }}
+{{ define "ops.text" -}}
+{{ range .Alerts }}
+상태: {{ if eq .Status "firing" }}경보 조건 충족 · 서비스 영향 확인 필요{{ else }}감지 조건 해제 · 실제 서비스 복구 여부 별도 확인{{ end }}
+환경: {{ template "ops.environment" .Labels.environment }}
+규칙 등급: {{ template "ops.severity" .Labels.severity }}
+{{ if match "^(AlertDeliverySmokeTest|AlertDeliveryTelemetryUnavailable|AlertmanagerAlertRejected|AlertmanagerSlackDeliveryFailed|AlertmanagerUnavailable|AlloyAbnormalLogDrops|AlloyExpectedLogFlowMissing|AlloyLogIngestionDelayed|AlloyLogTelemetryUnavailable|AlloyMetricsUnavailable|ApiErrorBurst|AppDirectSlackDeliveryFailed|AppDirectSlackTelemetryUnavailable|ApplicationMetricsUnavailable|BackupBucketUsageCritical|BackupBucketUsageUnavailable|BackupBucketUsageWarning|BackupDeadlineMissed|BackupExecutionFailed|BackupExecutionStuck|BackupMonitorUnavailable|CrawlerDataStale|CrawlerDataStaleCritical|CrawlerFreshnessCheckStale|HostBackupStale|HostEventBackupStale|HostJobExecutionStuck|HostJobFailed|HostJobMetricsUnavailable|HostJobTextfileInvalid|HostStorageCheckStale|HostStorageCritical|HostStorageProbeUnavailable|HostStorageUnhealthy|HostStorageWarning|LokiAbnormalLogDiscard|LokiExpectedLogFlowMissing|LokiMetricsUnavailable|MacBackupNotReceived|NotificationDeadLettered|NotificationMaterializationBacklog|NotificationProviderAuthorizationFailures|NotificationProviderSustainedFailure|NotificationReadyBacklogCritical|NotificationReadyBacklogOld|NotificationTelemetryUnavailable|OutboxMonitorStale|PrometheusAlertDeliveryFailed|PrometheusAlertQueueHigh|PrometheusConfigReloadFailed|PrometheusMetricsUnavailable|PrometheusRuleEvaluationFailed|PublicHttpsProbeUnavailable|PublicHttpsUnavailable)$" .Labels.alertname }}
+대상 경보: {{ template "ops.safe_text" .Annotations.summary }}
+대상: {{ if match "^(sugang-helper-app|alloy|loki|prometheus|alertmanager|host-jobs)$" .Labels.job }}{{ .Labels.job }}{{ else if match "^(sugang-helper|offhost-backup)$" .Labels.service }}{{ .Labels.service }}{{ else }}미확인{{ end }}
+{{ if match "^(web|api)$" .Labels.endpoint }}공개 검사: {{ .Labels.endpoint }}
+{{ end }}{{ if match "^(root|docker_data|release)$" .Labels.filesystem }}파일시스템: {{ .Labels.filesystem }}
+{{ end }}{{ if match "^(release|docker_data)$" .Labels.role }}저장소 역할: {{ .Labels.role }}
+{{ end }}{{ if match "^(db|observability|offhost|important|backup|event_backup|storage)$" .Labels.task }}작업: {{ .Labels.task }}
+{{ end }}{{ if match "^(EMAIL|WEB|DISCORD)$" .Labels.channel }}채널: {{ .Labels.channel }}
+{{ end }}{{ if match "^(EMAIL|WEB|DISCORD)$" .Labels.provider }}제공자: {{ .Labels.provider }}
+{{ end }}{{ if match "^(CRAWLER_FETCH|CRAWLER_PARSE|DB_PERSIST|SERVER_5XX)$" .Labels.category }}앱 알림 분류: {{ .Labels.category }}
+{{ end }}{{ if match "^(failure|rejected)$" .Labels.outcome }}전송 결과: {{ .Labels.outcome }}
+{{ end }}
+{{ if eq .Status "firing" }}경보 관측값: {{ template "ops.safe_text" .Annotations.observed_value }}{{ else }}마지막 경보 관측값: {{ template "ops.safe_text" .Annotations.observed_value }}
+해제 후 측정값: 미확인 (복구 성공을 의미하지 않음){{ end }}
+기준: {{ template "ops.safe_text" .Annotations.threshold }}
+영향: {{ template "ops.safe_text" .Annotations.description }}
+첫 대응: {{ if eq .Status "resolved" }}실제 측정값 및 복구 성공 증거를 확인하세요.{{ else if .Annotations.first_action }}{{ template "ops.safe_text" .Annotations.first_action }}{{ else }}Grafana에서 해당 조건과 로그를 확인하세요.{{ end }}
+{{ if and (eq .Status "resolved") (match "^Backup" .Labels.alertname) }}백업 성공 확인은 별도 필요: 지표 누락 또는 기록 만료로 경보가 해제될 수 있습니다.{{ end }}
+경보 ID: {{ .Labels.alertname }}
+{{ if and (eq .Labels.alertname "AlertDeliverySmokeTest") (match "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$" .Labels.test_id) }}점검 ID: {{ .Labels.test_id }}
+{{ end }}
+{{ else }}대상·측정값·기준: 미확인 (등록되지 않은 경보)
+첫 대응: Grafana와 경보 규칙 설정을 확인하세요.
+{{ end }}감지 시각: {{ if .StartsAt.IsZero }}미확인{{ else }}{{ .StartsAt | tz "Asia/Seoul" | date "2006-01-02 15:04:05 MST" }}{{ end }}{{ if eq .Status "resolved" }} · 해제 시각: {{ if .EndsAt.IsZero }}미확인{{ else }}{{ .EndsAt | tz "Asia/Seoul" | date "2006-01-02 15:04:05 MST" }}{{ end }}{{ end }}
+{{ end }}
+<https://grafana.zup-zup.com/d/zup-zup-operations|운영 Grafana> · <https://github.com/bhoon716/zup-zup/blob/dev/docs/decisions/2026-12-29-operational-alert-messages.md|대응 문서>
+{{- end }}

@@ -13,6 +13,7 @@ groups:
           description: "경보 전달 경로가 중단됐을 수 있습니다. 이 경보 자체도 Slack으로 전달되지 않을 수 있습니다."
           threshold: "대상 누락 또는 응답 실패 2분 지속"
           first_action: "Prometheus 대상 상태, Alertmanager 컨테이너 및 기존 앱 직접 경보 경로를 확인하세요."
+          observed_value: "{{ if eq $labels.job \"prometheus\" }}발견된 Alertmanager {{ $s := printf `prometheus_notifications_alertmanagers_discovered{job=\"prometheus\",instance=%q}` $labels.instance }}{{ $n := query (printf \"(%s >= 0) < +Inf\" $s) }}{{ if eq (len $n) 1 }}{{ printf \"%.0f\" (value (first $n)) }}개{{ else }}미확인{{ end }}{{ else }}Alertmanager 응답 {{ $s := printf `up{job=\"alertmanager\",instance=%q}` $labels.instance }}{{ $n := query (printf \"((%s == 0) or (%s == 1))\" $s $s) }}{{ if eq (len $n) 1 }}{{ if eq (value (first $n)) 1.0 }}정상(1){{ else }}실패(0){{ end }}{{ else }}미확인{{ end }}{{ end }}"
       - alert: PrometheusAlertDeliveryFailed
         expr: |
           (sum by(job,instance) (increase(prometheus_notifications_errors_total{job="prometheus"}[5m])) > 0
@@ -25,6 +26,7 @@ groups:
           description: "Alertmanager로 전송하는 경보에 오류 또는 드롭이 발생했습니다."
           threshold: "5분간 전송 오류·드롭 증가, 1분 지속"
           first_action: "Prometheus 경보 큐와 Alertmanager 응답을 확인하세요."
+          observed_value: "최근 5분 증가량 추정: 전송 오류 {{ $s := printf `prometheus_notifications_errors_total{job=\"prometheus\",instance=%q}` $labels.instance }}{{ $n := query (printf \"(sum(increase(%s[5m])) >= 0) < +Inf and (count(%s) == count((%s >= 0) < +Inf)) and (count(%s) == count(increase(%s[5m])))\" $s $s $s $s $s) }}{{ if eq (len $n) 1 }}{{ printf \"%.1f\" (value (first $n)) }}건{{ else }}미확인{{ end }} · 드롭 {{ $s := printf `prometheus_notifications_dropped_total{job=\"prometheus\",instance=%q}` $labels.instance }}{{ $n := query (printf \"(sum(increase(%s[5m])) >= 0) < +Inf and (count(%s) == count((%s >= 0) < +Inf)) and (count(%s) == count(increase(%s[5m])))\" $s $s $s $s $s) }}{{ if eq (len $n) 1 }}{{ printf \"%.1f\" (value (first $n)) }}건{{ else }}미확인{{ end }}"
       - alert: PrometheusAlertQueueHigh
         expr: |
           (sum by(job,instance) (prometheus_notifications_queue_length{job="prometheus"}) >= 0.8 * prometheus_notifications_queue_capacity{job="prometheus"} and prometheus_notifications_queue_capacity{job="prometheus"} > 0) and on(job,instance) (up{job="prometheus"} == 1)
@@ -33,6 +35,10 @@ groups:
           severity: warning
         annotations:
           summary: "Prometheus 경보 전송 대기열이 용량의 80% 이상입니다."
+          observed_value: "{{ printf \"%.0f\" $value }}건 (대기열) / {{ with query (printf \"prometheus_notifications_queue_capacity{job=%q,instance=%q}\" $labels.job $labels.instance) }}{{ printf \"%.0f\" (value (first .)) }}건 (용량){{ else }}용량 미확인{{ end }}"
+          threshold: "용량 ≥80%, 2분"
+          first_action: "Prometheus 경보 큐 용량과 Alertmanager 응답을 확인하세요."
+          description: "감지 조건이 충족되었습니다. 실제 사용자 영향과 복구 여부는 별도로 확인해야 합니다."
       - alert: AlertmanagerSlackDeliveryFailed
         expr: |
           (sum by(job,instance) (increase(alertmanager_notifications_failed_total{job="alertmanager",integration="slack"}[5m])) > 0
@@ -45,6 +51,7 @@ groups:
           description: "Slack 요청 또는 최종 전송 실패를 관측했습니다. 재시도 성공 여부는 별도로 확인하세요."
           threshold: "5분간 전송 실패 증가, 1분 지속"
           first_action: "Alertmanager 요청 상태와 웹훅 설정을 확인하세요. 같은 전달 경로의 장애는 Slack 경보를 막을 수 있습니다."
+          observed_value: "최근 5분 증가량 추정: 최종 전송 실패 {{ $s := printf `alertmanager_notifications_failed_total{job=\"alertmanager\",instance=%q,integration=\"slack\"}` $labels.instance }}{{ $n := query (printf \"(sum(increase(%s[5m])) >= 0) < +Inf and (count(%s) == count((%s >= 0) < +Inf)) and (count(%s) == count(increase(%s[5m])))\" $s $s $s $s $s) }}{{ if eq (len $n) 1 }}{{ printf \"%.1f\" (value (first $n)) }}건{{ else }}미확인{{ end }} · 요청 실패 {{ $s := printf `alertmanager_notification_requests_failed_total{job=\"alertmanager\",instance=%q,integration=\"slack\"}` $labels.instance }}{{ $n := query (printf \"(sum(increase(%s[5m])) >= 0) < +Inf and (count(%s) == count((%s >= 0) < +Inf)) and (count(%s) == count(increase(%s[5m])))\" $s $s $s $s $s) }}{{ if eq (len $n) 1 }}{{ printf \"%.1f\" (value (first $n)) }}건{{ else }}미확인{{ end }}"
       - alert: AlertmanagerAlertRejected
         expr: |
           (sum by(job,instance) (increase(alertmanager_alerts_invalid_total{job="alertmanager"}[5m])) > 0
@@ -56,6 +63,10 @@ groups:
           severity: warning
         annotations:
           summary: "Alertmanager 경보 수신 또는 그룹 생성 거부가 발생했습니다."
+          observed_value: "최근 5분 증가량 추정: 유효하지 않은 경보 {{ $s := printf `alertmanager_alerts_invalid_total{job=\"alertmanager\",instance=%q}` $labels.instance }}{{ $n := query (printf \"(sum(increase(%s[5m])) >= 0) < +Inf and (count(%s) == count((%s >= 0) < +Inf)) and (count(%s) == count(increase(%s[5m])))\" $s $s $s $s $s) }}{{ if eq (len $n) 1 }}{{ printf \"%.1f\" (value (first $n)) }}건{{ else }}미확인{{ end }} · 그룹 생성 포기 {{ $s := printf `alertmanager_dispatcher_aggregation_group_creation_given_up_total{job=\"alertmanager\",instance=%q}` $labels.instance }}{{ $n := query (printf \"(sum(increase(%s[5m])) >= 0) < +Inf and (count(%s) == count((%s >= 0) < +Inf)) and (count(%s) == count(increase(%s[5m])))\" $s $s $s $s $s) }}{{ if eq (len $n) 1 }}{{ printf \"%.1f\" (value (first $n)) }}건{{ else }}미확인{{ end }} · 그룹 한도 도달 {{ $s := printf `alertmanager_dispatcher_aggregation_group_limit_reached_total{job=\"alertmanager\",instance=%q}` $labels.instance }}{{ $n := query (printf \"(sum(increase(%s[5m])) >= 0) < +Inf and (count(%s) == count((%s >= 0) < +Inf)) and (count(%s) == count(increase(%s[5m])))\" $s $s $s $s $s) }}{{ if eq (len $n) 1 }}{{ printf \"%.1f\" (value (first $n)) }}건{{ else }}미확인{{ end }} · HTTP 동시 요청 한도 초과 {{ $s := printf `alertmanager_http_concurrency_limit_exceeded_total{job=\"alertmanager\",instance=%q}` $labels.instance }}{{ $n := query (printf \"(sum(increase(%s[5m])) >= 0) < +Inf and (count(%s) == count((%s >= 0) < +Inf)) and (count(%s) == count(increase(%s[5m])))\" $s $s $s $s $s) }}{{ if eq (len $n) 1 }}{{ printf \"%.1f\" (value (first $n)) }}건{{ else }}미확인{{ end }}"
+          threshold: "5분간 경보 수신·그룹 생성 거부 증가, 1분"
+          first_action: "Alertmanager 요청·그룹 제한과 오류 기록을 확인하세요."
+          description: "감지 조건이 충족되었습니다. 실제 사용자 영향과 복구 여부는 별도로 확인해야 합니다."
       - alert: AlertDeliveryTelemetryUnavailable
         expr: |
           ((up{job="prometheus"} == 1 and on(job,instance) (prometheus_notifications_alertmanagers_discovered{job="prometheus"} > 0))
@@ -69,3 +80,7 @@ groups:
           severity: warning
         annotations:
           summary: "경보 전달 실패·거부 지표를 확인할 수 없습니다."
+          observed_value: "{{ if eq $labels.job \"prometheus\" }}전송 오류 지표 {{ $s := printf `prometheus_notifications_errors_total{job=\"prometheus\",instance=%q}` $labels.instance }}{{ with query (printf \"(%s >= 0) < +Inf\" $s) }}관측{{ else }}미확인{{ end }} · 드롭 지표 {{ $s := printf `prometheus_notifications_dropped_total{job=\"prometheus\",instance=%q}` $labels.instance }}{{ with query (printf \"(%s >= 0) < +Inf\" $s) }}관측{{ else }}미확인{{ end }} · 대기열 지표 {{ $s := printf `prometheus_notifications_queue_length{job=\"prometheus\",instance=%q}` $labels.instance }}{{ with query (printf \"(%s >= 0) < +Inf\" $s) }}관측{{ else }}미확인{{ end }}{{ else }}Slack 최종 실패 지표 {{ $s := printf `alertmanager_notifications_failed_total{job=\"alertmanager\",instance=%q,integration=\"slack\"}` $labels.instance }}{{ with query (printf \"(%s >= 0) < +Inf\" $s) }}관측{{ else }}미확인{{ end }} · Slack 요청 실패 지표 {{ $s := printf `alertmanager_notification_requests_failed_total{job=\"alertmanager\",instance=%q,integration=\"slack\"}` $labels.instance }}{{ with query (printf \"(%s >= 0) < +Inf\" $s) }}관측{{ else }}미확인{{ end }} · 경보 거부 지표 {{ $s := printf `alertmanager_alerts_invalid_total{job=\"alertmanager\",instance=%q}` $labels.instance }}{{ with query (printf \"(%s >= 0) < +Inf\" $s) }}관측{{ else }}미확인{{ end }}{{ end }}"
+          threshold: "전달 실패·거부 지표 누락·무효 2분"
+          first_action: "Prometheus 및 Alertmanager 수집 지표를 확인하세요."
+          description: "감지 조건이 충족되었습니다. 실제 사용자 영향과 복구 여부는 별도로 확인해야 합니다."

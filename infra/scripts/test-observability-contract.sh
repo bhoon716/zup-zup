@@ -33,6 +33,7 @@ ALERTMANAGER_IMAGE="prom/alertmanager@sha256:39d8bb3966c694a124428a3a88fbcffd40b
 
 python3 - "${compose_json}" "${repo_root}" "${images_file}" "${temporary_dir}/enabled-compose.json" <<'PY'
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -122,6 +123,22 @@ for mounts, source in ((prometheus_mounts, delivery_disabled),
         raise SystemExit("Alert delivery rules must follow the existing Alertmanager overlay")
 if delivery_disabled.read_text(encoding="utf-8").strip() != "groups: []":
     raise SystemExit("Disabled delivery rules must be empty")
+template_target = "/etc/alertmanager/operations.tmpl"
+template_source = repo_root / "infra/alertmanager/operations.tmpl"
+alertmanager_mounts = {item["target"]: item for item in enabled_compose["services"]["alertmanager"]["volumes"]}
+if alertmanager_mounts.get(template_target, {}).get("source") != str(template_source) or not alertmanager_mounts.get(template_target, {}).get("read_only"):
+    raise SystemExit("Alertmanager message template must be mounted read-only")
+template = template_source.read_text(encoding="utf-8")
+for path in [*(repo_root / "infra/prometheus/rules").glob("*.yml"), repo_root / "infra/prometheus/mac-backup-alerts.yml"]:
+    for part in re.split(r"(?=^      - (?:alert|record):)", path.read_text(encoding="utf-8"), flags=re.M):
+        match = re.match(r"      - alert: (\w+)", part)
+        if not match:
+            continue
+        name = match.group(1)
+        if not all(re.search(r"^          " + field + r":", part, re.M) for field in ("summary", "observed_value", "threshold", "description", "first_action")):
+            raise SystemExit(f"Alert message metadata missing: {name}")
+        if len(re.findall(r"(?<![A-Za-z0-9])" + name + r"(?![A-Za-z0-9])", template)) < 2:
+            raise SystemExit(f"Alert message name not registered: {name}")
 if services["alloy"].get("user") != "0:0":
     raise SystemExit("Alloy must be able to read root-owned 0750 host job state")
 
@@ -180,6 +197,6 @@ docker run --rm \
   --entrypoint /bin/promtool \
   -v "${repo_root}/infra/prometheus:/etc/prometheus:ro" \
   --workdir /etc/prometheus \
-  "${prometheus_image}" test rules tests/alerts.test.yml tests/host-alerts.test.yml tests/availability-alerts.test.yml tests/backup-alerts.test.yml tests/observability-reliability.test.yml
+  "${prometheus_image}" test rules tests/alerts.test.yml tests/host-alerts.test.yml tests/availability-alerts.test.yml tests/backup-alerts.test.yml tests/observability-reliability.test.yml tests/mac-backup-alerts.test.yml
 
 echo "observability config validation passed"

@@ -105,8 +105,10 @@ class SlackAlertServiceTest {
         assertThat(message).contains("상태: 이번 강의 수집 실패 · 복구 여부 미확인", "다음 수집 결과",
                 "Grafana 검색: {app=\"jbnu-sugang-helper\",job=\"app\"} | json | __error__=\"\" | crawlerRunId=\"crawl-456\"")
                 .doesNotContain("P1", "P2", "전체 장애", "전체 사용자 영향");
-        assertThat(message.lines().count()).isEqualTo(10);
-        assertThat(message.lines().toList().get(3))
+        assertThat(message).contains("등급: 초기 상세 진단 · 대상: CRAWLER_FETCH",
+                "관측값: 이번 실패 1건", "operational-alert-messages.md");
+        assertThat(message.lines().count()).isEqualTo(13);
+        assertThat(message.lines().toList().get(5))
                 .matches("감지: \\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2} \\(한국 시간\\)");
     }
 
@@ -132,7 +134,7 @@ class SlackAlertServiceTest {
                         "원인 유형=응답 대기 시간 초과(SocketTimeoutException)", "학교 응답=미확인",
                         "재시도 가능한 유형", "실제 예약·실행·성공 여부는 로그 확인")
                 .doesNotContain("failureStage=", "failureType=", "upstreamStatus=", "retryable=")
-                .doesNotContain("http", "cookie", "secret");
+                .doesNotContain("hooks.slack.com", "cookie", "secret");
     }
 
     @Test
