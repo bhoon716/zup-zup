@@ -12,6 +12,17 @@ vi.mock("@/features/user/api/user.api", () => ({
 }));
 
 describe("useAuthStore", () => {
+  const user: User = {
+    id: 1,
+    email: "test@test.com",
+    name: "홍길동",
+    role: "USER",
+    emailEnabled: false,
+    webPushEnabled: false,
+    discordEnabled: false,
+    onboardingCompleted: true,
+  };
+
   beforeEach(() => {
     useAuthStore.getState().logout();
     vi.clearAllMocks();
@@ -55,16 +66,6 @@ describe("useAuthStore", () => {
   });
 
   it("setUser를 호출하면 사용자 정보와 인증 상태가 업데이트된다", () => {
-    const user: User = {
-      id: 1,
-      email: "test@test.com",
-      name: "홍길동",
-      role: "USER",
-      emailEnabled: false,
-      webPushEnabled: false,
-      discordEnabled: false,
-      onboardingCompleted: true,
-    };
     useAuthStore.getState().setUser(user);
 
     const state = useAuthStore.getState();
@@ -76,28 +77,6 @@ describe("useAuthStore", () => {
     expect(resetSessionState).toHaveBeenCalledTimes(1);
     useAuthStore.getState().setUser(null);
     expect(resetSessionState).toHaveBeenCalledTimes(2);
-  });
-
-  it("checkSession 성공 시 사용자 정보를 저장하고 인증 상태를 true로 설정한다", async () => {
-    const user: User = {
-      id: 1,
-      email: "test@test.com",
-      name: "홍길동",
-      role: "USER",
-      emailEnabled: false,
-      webPushEnabled: false,
-      discordEnabled: false,
-      onboardingCompleted: true,
-    };
-    vi.mocked(userApi.getMyProfile).mockResolvedValue(user as User);
-
-    await useAuthStore.getState().checkSession();
-
-    expect(userApi.getMyProfile).toHaveBeenCalledWith({ silentAuthFailure: true });
-    const state = useAuthStore.getState();
-    expect(state.user).toEqual(user);
-    expect(state.isAuthenticated).toBe(true);
-    expect(state.isLoading).toBe(false);
   });
 
   it("로컬 인증 상태가 남아 있어도 서버 세션을 다시 검증한다", async () => {
@@ -137,31 +116,18 @@ describe("useAuthStore", () => {
   });
 
   it("checkSession이 동시에 여러 번 호출되어도 프로필 요청은 한 번만 보낸다", async () => {
-    let resolveProfile!: (value: User) => void;
-    const profilePromise = new Promise<User>((resolve) => {
-      resolveProfile = resolve;
-    });
-
-    vi.mocked(userApi.getMyProfile).mockReturnValue(profilePromise);
+    const profile = Promise.withResolvers<User>();
+    vi.mocked(userApi.getMyProfile).mockReturnValue(profile.promise);
 
     const firstCall = useAuthStore.getState().checkSession();
     const secondCall = useAuthStore.getState().checkSession();
 
-    resolveProfile({
-      id: 1,
-      email: "test@test.com",
-      name: "홍길동",
-      role: "USER",
-      emailEnabled: false,
-      webPushEnabled: false,
-      discordEnabled: false,
-      onboardingCompleted: true,
-    });
-
+    profile.resolve(user);
     await Promise.all([firstCall, secondCall]);
 
     const state = useAuthStore.getState();
-    expect(userApi.getMyProfile).toHaveBeenCalledTimes(1);
+    expect(userApi.getMyProfile).toHaveBeenCalledExactlyOnceWith({ silentAuthFailure: true });
+    expect(state.user).toEqual(user);
     expect(state.isAuthenticated).toBe(true);
     expect(state.isLoading).toBe(false);
   });
@@ -169,29 +135,14 @@ describe("useAuthStore", () => {
   it.each(["logout", "account-change"])(
     "상태 변경 후 늦게 도착한 세션 응답은 현재 사용자를 덮어쓰지 않는다 (%s)",
     async (action) => {
-      let resolveProfile!: (value: User) => void;
-      const profilePromise = new Promise<User>((resolve) => {
-        resolveProfile = resolve;
-      });
-
-      vi.mocked(userApi.getMyProfile).mockReturnValue(profilePromise);
+      const profile = Promise.withResolvers<User>();
+      vi.mocked(userApi.getMyProfile).mockReturnValue(profile.promise);
 
       const pendingSessionCheck = useAuthStore.getState().checkSession();
-      const previousUser: User = {
-        id: 1,
-        email: "test@test.com",
-        name: "홍길동",
-        role: "USER",
-        emailEnabled: false,
-        webPushEnabled: false,
-        discordEnabled: false,
-        onboardingCompleted: true,
-      };
-      const currentUser =
-        action === "account-change" ? { ...previousUser, id: 2, email: "next@test.com" } : null;
+      const currentUser = action === "account-change" ? { ...user, id: 2, email: "next@test.com" } : null;
       if (action === "logout") useAuthStore.getState().logout();
       else useAuthStore.getState().setUser(currentUser);
-      resolveProfile(previousUser);
+      profile.resolve(user);
 
       await pendingSessionCheck;
 
@@ -226,16 +177,6 @@ describe("useAuthStore", () => {
     async (status) => {
       vi.useFakeTimers();
       try {
-        const user: User = {
-          id: 1,
-          email: "test@test.com",
-          name: "홍길동",
-          role: "USER",
-          emailEnabled: false,
-          webPushEnabled: false,
-          discordEnabled: false,
-          onboardingCompleted: true,
-        };
         useAuthStore.setState({ user, isAuthenticated: false, isLoading: false });
         vi.mocked(userApi.getMyProfile).mockRejectedValue(
           new AxiosError("Server Error", undefined, undefined, undefined, {
@@ -266,16 +207,6 @@ describe("useAuthStore", () => {
   it("일시적인 서버 오류 후 자동 재시도에서 성공하면 인증 상태를 복구한다", async () => {
     vi.useFakeTimers();
     try {
-      const user: User = {
-        id: 1,
-        email: "test@test.com",
-        name: "홍길동",
-        role: "USER",
-        emailEnabled: false,
-        webPushEnabled: false,
-        discordEnabled: false,
-        onboardingCompleted: true,
-      };
       useAuthStore.setState({ user, isAuthenticated: false, isLoading: false });
       vi.mocked(userApi.getMyProfile)
         .mockRejectedValueOnce(
@@ -287,7 +218,7 @@ describe("useAuthStore", () => {
             data: { message: "잠시 후 다시 시도해 주세요." },
           }),
         )
-        .mockResolvedValueOnce(user as User);
+        .mockResolvedValueOnce(user);
 
       const sessionCheck = useAuthStore.getState().checkSession();
       await vi.advanceTimersByTimeAsync(1_000);
@@ -307,16 +238,6 @@ describe("useAuthStore", () => {
   it("로그아웃하면 예약된 세션 재시도를 취소한다", async () => {
     vi.useFakeTimers();
     try {
-      const user: User = {
-        id: 1,
-        email: "test@test.com",
-        name: "홍길동",
-        role: "USER",
-        emailEnabled: false,
-        webPushEnabled: false,
-        discordEnabled: false,
-        onboardingCompleted: true,
-      };
       useAuthStore.setState({ user, isAuthenticated: false, isLoading: false });
       vi.mocked(userApi.getMyProfile)
         .mockRejectedValueOnce(
@@ -328,7 +249,7 @@ describe("useAuthStore", () => {
             data: { message: "잠시 후 다시 시도해 주세요." },
           }),
         )
-        .mockResolvedValueOnce(user as User);
+        .mockResolvedValueOnce(user);
 
       const sessionCheck = useAuthStore.getState().checkSession();
       await vi.advanceTimersByTimeAsync(0);
@@ -350,16 +271,6 @@ describe("useAuthStore", () => {
   });
 
   it("logout 호출 시 상태가 초기화된다", () => {
-    const user: User = {
-      id: 1,
-      email: "test@test.com",
-      name: "홍길동",
-      role: "USER",
-      emailEnabled: false,
-      webPushEnabled: false,
-      discordEnabled: false,
-      onboardingCompleted: true,
-    };
     useAuthStore.setState({ user, isAuthenticated: true });
 
     useAuthStore.getState().logout();

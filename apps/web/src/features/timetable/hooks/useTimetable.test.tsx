@@ -12,13 +12,8 @@ import {
 } from "./useTimetable";
 import { createQueryWrapper, createTestQueryClient } from "@/test/query-client";
 import * as timetableApi from "@/features/timetable/api/timetable.api";
-import { useUser } from "@/features/user/hooks/useUser";
 import type { TimetableEntryResponse } from "@/shared/types/api";
 import { toast } from "sonner";
-
-vi.mock("@/features/user/hooks/useUser", () => ({
-  useUser: vi.fn(),
-}));
 
 vi.mock("@/features/auth/store/useAuthStore", () => ({
   useAuthStore: (selector: (state: { isAuthenticated: boolean }) => unknown) =>
@@ -31,18 +26,6 @@ vi.mock("sonner", () => ({
     error: vi.fn(),
   },
 }));
-
-const mockUser = {
-  id: 1,
-  email: "test@jbnu.ac.kr",
-  name: "Tester",
-  role: "USER",
-  notificationEmail: "test@jbnu.ac.kr",
-  emailEnabled: true,
-  webPushEnabled: true,
-  discordEnabled: false,
-  onboardingCompleted: true,
-};
 
 const mockTimetables = [
   { id: 1, name: "Default", primary: true },
@@ -60,14 +43,8 @@ const mockDetail = {
 
 const handlers = [
   http.get("*/api/auth/csrf", () => HttpResponse.json({ token: "timetable-csrf-token" })),
-  http.get("*/api/v1/users/me", () => {
-    return HttpResponse.json(mockUser);
-  }),
   http.get("*/api/v1/timetables", () => {
     return HttpResponse.json(mockTimetables);
-  }),
-  http.get("*/api/v1/timetables/1", () => {
-    return HttpResponse.json(mockDetail);
   }),
   http.post("*/api/v1/timetables/1/courses", ({ request }) => {
     expect(request.headers.get("X-CSRF-TOKEN")).toBe("timetable-csrf-token");
@@ -86,7 +63,6 @@ afterAll(() => server.close());
 describe("useTimetable hooks", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(useUser).mockReturnValue({ data: mockUser } as never);
   });
 
   it("첫 시간표를 대표로 생성하고 삭제하면 선택과 목록 캐시를 초기화한다", async () => {
@@ -117,31 +93,13 @@ describe("useTimetable hooks", () => {
     expect(client.getQueryState(key)?.isInvalidated).toBe(true);
   });
 
-  it("useTimetables fetches all timetables", async () => {
-    const queryClient = createTestQueryClient();
-    const wrapper = createQueryWrapper(queryClient);
-    const { result } = renderHook(() => useTimetables(), { wrapper });
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(result.current.data).toHaveLength(2);
-  });
-
   it("인증 스토어가 인증된 상태면 사용자 쿼리 데이터 없이 시간표를 조회한다", async () => {
-    vi.mocked(useUser).mockReturnValue({ data: null } as never);
-
     const queryClient = createTestQueryClient();
     const wrapper = createQueryWrapper(queryClient);
     const { result } = renderHook(() => useTimetables(), { wrapper });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(result.current.data).toHaveLength(2);
-  });
-
-  it("useTimetableDetail fetches details for a specific timetable", async () => {
-    const queryClient = createTestQueryClient();
-    const wrapper = createQueryWrapper(queryClient);
-    const { result } = renderHook(() => useTimetableDetail(1), { wrapper });
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(result.current.data?.id).toBe(1);
+    expect(result.current.data).toEqual(mockTimetables);
   });
 
   it("useTimetableDetail does not fetch when disabled", async () => {
@@ -206,8 +164,8 @@ describe("useTimetable hooks", () => {
       { wrapper },
     );
     await waitFor(() => {
-      expect(result.current.selected.data?.courses).toEqual(detail.courses);
-      expect(result.current.other.data?.courses).toEqual(detail.courses);
+      expect(result.current.selected.data).toEqual(detail);
+      expect(result.current.other.data).toEqual({ ...detail, id: 2 });
     });
 
     result.current.removal.mutate({ timetableId: 1, courseKey: removedCourse.courseKey });

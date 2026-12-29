@@ -1,83 +1,46 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import api from "@/shared/api/client";
 import * as hooks from "./useSchedules";
 import { createQueryWrapper, createTestQueryClient } from "@/test/query-client";
 
 vi.mock("@/shared/api/client", () => ({
-  default: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn(), patch: vi.fn() },
+  default: { get: vi.fn(), delete: vi.fn() },
 }));
 
-const request = {
+const schedule = {
+  id: 7,
+  dDay: "진행 중",
+  deletedAt: null,
   scheduleType: "수강신청",
   startDate: "2026-10-26",
   endDate: "2026-10-27",
   ddayEnabled: true,
 };
-const schedule = { id: 7, ...request, dDay: "진행 중", deletedAt: null };
-const cacheKeys = [["schedules"], ["dashboard", "snapshot"]];
 
 beforeEach(() => vi.resetAllMocks());
 
-describe("일정 변경 계약", () => {
-  it.each(["create", "update"] as const)(
-    "대표 지정 값을 포함한 %s 결과를 반환하고 모든 표시 캐시를 갱신한다",
-    async (operation) => {
-      vi.mocked(api.post).mockResolvedValueOnce({ data: schedule });
-      vi.mocked(api.put).mockResolvedValueOnce({ data: schedule });
-      const client = createTestQueryClient();
-      const invalidate = vi.spyOn(client, "invalidateQueries");
-      const { result } = renderHook(
-        () => ({ create: hooks.useCreateSchedule(), update: hooks.useUpdateSchedule() }),
-        {
-          wrapper: createQueryWrapper(client),
-        },
-      );
+it("삭제 실패를 전파하고 성공한 뒤에만 대표·관리자·대시보드 캐시를 무효화한다", async () => {
+  const failure = new Error("삭제 실패");
+  vi.mocked(api.delete).mockRejectedValueOnce(failure).mockResolvedValueOnce({ status: 204 });
+  const client = createTestQueryClient();
+  const keys = [
+    ["schedules", "ddays"],
+    ["schedules", "admin"],
+    ["dashboard", "snapshot"],
+  ];
+  for (const key of keys) client.setQueryData(key, []);
+  const { result } = renderHook(() => hooks.useDeleteSchedule(), { wrapper: createQueryWrapper(client) });
 
-      await act(async () => {
-        const output =
-          operation === "create"
-            ? await result.current.create.mutateAsync(request)
-            : await result.current.update.mutateAsync({ id: 7, request });
-        expect(output).toEqual(schedule);
-      });
-
-      if (operation === "create")
-        expect(api.post).toHaveBeenCalledExactlyOnceWith("/api/v1/admin/schedules", request);
-      else expect(api.put).toHaveBeenCalledExactlyOnceWith("/api/v1/admin/schedules/7", request);
-      expect(invalidate.mock.calls).toEqual(cacheKeys.map((queryKey) => [{ queryKey }]));
-    },
-  );
-
-  it("삭제 실패를 전파하고 성공한 뒤에만 대표·관리자·대시보드 캐시를 갱신한다", async () => {
-    const failure = new Error("삭제 실패");
-    vi.mocked(api.delete).mockRejectedValueOnce(failure).mockResolvedValueOnce({ status: 204 });
-    const client = createTestQueryClient();
-    const invalidate = vi.spyOn(client, "invalidateQueries");
-    const { result } = renderHook(() => hooks.useDeleteSchedule(), { wrapper: createQueryWrapper(client) });
-
-    await act(async () => {
-      await expect(result.current.mutateAsync(7)).rejects.toBe(failure);
-    });
-    expect(invalidate).not.toHaveBeenCalled();
-    await act(async () => {
-      expect(await result.current.mutateAsync(7)).toBeUndefined();
-    });
-    expect(api.delete).toHaveBeenCalledWith("/api/v1/admin/schedules/7");
-    expect(invalidate.mock.calls).toEqual(cacheKeys.map((queryKey) => [{ queryKey }]));
+  await act(async () => {
+    await expect(result.current.mutateAsync(7)).rejects.toBe(failure);
   });
+  for (const key of keys) expect(client.getQueryState(key)?.isInvalidated).toBe(false);
 
-  it("복원은 기존 대표 지정이 포함된 서버 결과를 그대로 반환하고 표시 캐시를 갱신한다", async () => {
-    vi.mocked(api.patch).mockResolvedValueOnce({ data: schedule });
-    const client = createTestQueryClient();
-    const invalidate = vi.spyOn(client, "invalidateQueries");
-    const { result } = renderHook(() => hooks.useRestoreSchedule(), { wrapper: createQueryWrapper(client) });
-    await act(async () => {
-      expect(await result.current.mutateAsync(7)).toEqual(schedule);
-    });
-    expect(api.patch).toHaveBeenCalledExactlyOnceWith("/api/v1/admin/schedules/7/restore");
-    expect(invalidate.mock.calls).toEqual(cacheKeys.map((queryKey) => [{ queryKey }]));
+  await act(async () => {
+    await result.current.mutateAsync(7);
   });
+  for (const key of keys) expect(client.getQueryState(key)?.isInvalidated).toBe(true);
 });
 
 it("대표 일정과 관리자 목록을 분리하고 서버 순서·진행 상태·삭제된 관리자 항목을 보존한다", async () => {

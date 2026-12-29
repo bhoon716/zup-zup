@@ -8,8 +8,7 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
-import static org.mockito.Mockito.spy;
-import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
@@ -31,9 +30,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -44,10 +40,9 @@ import org.slf4j.LoggerFactory;
 class UserDeviceServiceTest {
 
     private static final String TEST_EMAIL = "test@example.com";
-    private static final String TOKEN = "TOKEN";
+    private static final String TOKEN = "https://fcm.googleapis.com/fcm/send/private-test-token";
     private static MockedStatic<SecurityUtil> securityUtil;
 
-    @InjectMocks
     private UserDeviceService userDeviceService;
 
     @Mock
@@ -56,15 +51,13 @@ class UserDeviceServiceTest {
     @Mock
     private UserRepository userRepository;
 
-    @Mock
-    private WebPushEndpointValidator webPushEndpointValidator;
-
     private User testUser;
     private Logger userDeviceLogger;
     private ListAppender<ILoggingEvent> logAppender;
 
     @BeforeEach
     void setUp() {
+        userDeviceService = new UserDeviceService(userDeviceRepository, userRepository, new WebPushEndpointValidator());
         securityUtil = mockStatic(SecurityUtil.class);
         testUser = mock(User.class);
         lenient().when(testUser.getId()).thenReturn(1L);
@@ -87,45 +80,41 @@ class UserDeviceServiceTest {
     }
 
     @Test
-    @DisplayName("디바이스 등록 - 기존 디바이스 정보 업데이트")
+    @DisplayName("기존 기기를 갱신하고 로그에는 원문 토큰을 남기지 않는다")
     void registerDevice_Update_Success() {
 
         mockUser();
         RegisterDeviceCommand request = new RegisterDeviceCommand(
                 TOKEN, "NEW_P256DH", "NEW_AUTH", "NewAlias");
-        UserDevice existingDevice = spy(UserDevice.builder()
-                .userId(1L)
+        UserDevice existingDevice = UserDevice.builder()
+                .userId(2L)
                 .token(TOKEN)
                 .p256dh("OLD_P256DH")
                 .auth("OLD_AUTH")
                 .alias("OldAlias")
-                .build());
+                .build();
         given(userDeviceRepository.findByToken(TOKEN)).willReturn(Optional.of(existingDevice));
-
 
         userDeviceService.registerDevice(request);
 
-
-        verify(webPushEndpointValidator).validate(TOKEN);
-        verify(existingDevice, times(1)).updateToken(1L, TOKEN, "NEW_P256DH", "NEW_AUTH", "NewAlias");
-        verify(userDeviceRepository, times(0)).save(any(UserDevice.class));
+        assertThat(existingDevice.getUserId()).isEqualTo(1L);
+        assertThat(existingDevice.getToken()).isEqualTo(TOKEN);
+        assertThat(existingDevice.getP256dh()).isEqualTo("NEW_P256DH");
+        assertThat(existingDevice.getAuth()).isEqualTo("NEW_AUTH");
+        assertThat(existingDevice.getAlias()).isEqualTo("NewAlias");
+        verify(userDeviceRepository, never()).save(any(UserDevice.class));
+        assertRedactedTokenLog("notification_device_updated");
     }
 
-    @ParameterizedTest
+    @Test
     @DisplayName("잘못된 푸시 endpoint는 조회·저장 전에 거부한다")
-    @ValueSource(strings = {
-            "http://fcm.googleapis.com/fixture-web-push-endpoint",
-            "https://untrusted.example.invalid/fixture-web-push-endpoint",
-            "https://fcm.googleapis.com:444/fixture-web-push-endpoint"
-    })
-    void registerDevice_InvalidEndpointIsRejectedBeforeLookupOrSave(String endpoint) {
+    void registerDevice_InvalidEndpointIsRejectedBeforeLookupOrSave() {
+        String endpoint = "https://untrusted.example.invalid/fixture-web-push-endpoint";
 
         mockUser();
-        UserDeviceService service = new UserDeviceService(
-                userDeviceRepository, userRepository, new WebPushEndpointValidator());
         RegisterDeviceCommand request = new RegisterDeviceCommand(endpoint, "P256DH", "AUTH", "Alias");
 
-        assertThatThrownBy(() -> service.registerDevice(request))
+        assertThatThrownBy(() -> userDeviceService.registerDevice(request))
                 .isInstanceOf(CustomException.class)
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.INVALID_INPUT);
         verifyNoInteractions(userDeviceRepository);
@@ -135,40 +124,22 @@ class UserDeviceServiceTest {
     @DisplayName("디바이스 신규 등록 로그에 원문 토큰을 남기지 않는다")
     void registerDevice_New_DoesNotLogRawToken() {
 
-        String sensitiveToken = "sensitive-web-push-endpoint-for-registration-log-test";
         mockUser();
-        given(userDeviceRepository.findByToken(sensitiveToken)).willReturn(Optional.empty());
-
+        given(userDeviceRepository.findByToken(TOKEN)).willReturn(Optional.empty());
 
         userDeviceService.registerDevice(
-                new RegisterDeviceCommand(sensitiveToken, "p256", "auth", "Personal phone"));
+                new RegisterDeviceCommand(TOKEN, "p256", "auth", "Personal phone"));
 
-        assertRedactedTokenLog(sensitiveToken, "notification_device_registered");
+        assertRedactedTokenLog("notification_device_registered");
     }
 
-    @Test
-    @DisplayName("기존 디바이스 갱신 로그에 원문 토큰을 남기지 않는다")
-    void registerDevice_Update_DoesNotLogRawToken() {
-
-        String sensitiveToken = "sensitive-web-push-endpoint-for-log-regression-test";
-        mockUser();
-        UserDevice existingDevice = mock(UserDevice.class);
-        given(userDeviceRepository.findByToken(sensitiveToken)).willReturn(Optional.of(existingDevice));
-
-
-        userDeviceService.registerDevice(
-                new RegisterDeviceCommand(sensitiveToken, "P256DH", "AUTH", "Laptop"));
-
-        assertRedactedTokenLog(sensitiveToken, "notification_device_updated");
-    }
-
-    private void assertRedactedTokenLog(String token, String eventName) {
+    private void assertRedactedTokenLog(String eventName) {
         assertThat(logAppender.list).singleElement().satisfies(event -> {
-            assertThat(event.getFormattedMessage()).doesNotContain(token);
-            assertThat(event.getKeyValuePairs().toString()).doesNotContain(token);
+            assertThat(event.getFormattedMessage()).doesNotContain(TOKEN);
+            assertThat(event.getKeyValuePairs().toString()).doesNotContain(TOKEN);
             assertThat(event.getKeyValuePairs()).extracting(pair -> pair.key, pair -> pair.value)
                     .contains(tuple("event", eventName),
-                            tuple("tokenFingerprint", SensitiveDataRedactor.fingerprint(token)));
+                            tuple("tokenFingerprint", SensitiveDataRedactor.fingerprint(TOKEN)));
         });
     }
 

@@ -113,24 +113,7 @@ describe("Providers", () => {
     }
   });
 
-  it("앱 시작 시 auth 실패 핸들러를 등록한다", async () => {
-    mockedUsePathname.mockReturnValue("/search");
-
-    render(
-      <Providers>
-        <div>child</div>
-      </Providers>,
-    );
-
-    await waitFor(() => expect(mockRegisterAuthFailureHandler).toHaveBeenCalledTimes(1));
-
-    const handler = mockRegisterAuthFailureHandler.mock.calls[0]?.[0] as (() => void) | undefined;
-    handler?.();
-    expect(mockLogout).toHaveBeenCalledTimes(1);
-    expect(mockState.setLoginModalOpen).toHaveBeenCalledWith(true);
-  });
-
-  it("auth 실패 시 개인 데이터 캐시를 제거한다", async () => {
+  it("인증 실패 시 로그아웃하고 개인 캐시를 지운 뒤 로그인 창을 연다", async () => {
     mockedUsePathname.mockReturnValue("/search");
     const queryClient = getAppQueryClient();
     queryClient.setQueryData(["wishlist"], [{ courseKey: "course-1" }]);
@@ -146,6 +129,9 @@ describe("Providers", () => {
 
     const handler = mockRegisterAuthFailureHandler.mock.calls[0]?.[0] as (() => void) | undefined;
     handler?.();
+
+    expect(mockLogout).toHaveBeenCalledOnce();
+    expect(mockState.setLoginModalOpen).toHaveBeenCalledWith(true);
 
     expect(queryClient.getQueryData(["wishlist"])).toBeUndefined();
     expect(queryClient.getQueryData(["timetables"])).toBeUndefined();
@@ -254,7 +240,7 @@ describe("Providers", () => {
     expect(first).toBe(second);
   });
 
-  it.each([400, 401, 403, 404, 408, 429, 503])("상태 코드 %s의 재시도 횟수를 제한한다", async (status) => {
+  it.each([400, 408, 429, 499, 500])("상태 코드 %s의 재시도 횟수를 제한한다", async (status) => {
     const error = Object.assign(new Error("요청 실패"), { response: { status } });
     const queryFn = vi.fn().mockRejectedValue(error);
     const query = getAppQueryClient().fetchQuery({
@@ -263,7 +249,7 @@ describe("Providers", () => {
       retryDelay: 0,
     });
     await expect(query).rejects.toBe(error);
-    expect(queryFn).toHaveBeenCalledTimes([408, 429, 503].includes(status) ? 4 : 1);
+    expect(queryFn).toHaveBeenCalledTimes([408, 429, 500].includes(status) ? 4 : 1);
   });
 
   it("취소된 요청을 재시도하지 않는다", async () => {

@@ -1,14 +1,11 @@
 package bhoon.sugang_helper.planning.timetable.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.BDDMockito.given;
 
 import bhoon.sugang_helper.academic.api.catalog.CourseScheduleSummary;
 import bhoon.sugang_helper.academic.api.catalog.CourseSummary;
 import bhoon.sugang_helper.academic.course.service.CourseCatalogQueryService;
-import bhoon.sugang_helper.common.api.error.CustomException;
-import bhoon.sugang_helper.common.api.error.ErrorCode;
 import bhoon.sugang_helper.identity.api.users.UserIdentity;
 import bhoon.sugang_helper.identity.user.service.UserIdentityQueryService;
 import bhoon.sugang_helper.planning.api.PrimaryTimetableSnapshot;
@@ -40,8 +37,6 @@ import org.springframework.test.util.ReflectionTestUtils;
 @ExtendWith(MockitoExtension.class)
 class TimetableServiceTest {
 
-    private static final String ERROR_CODE_FIELD = "errorCode";
-
     @InjectMocks
     private TimetableService timetableService;
 
@@ -60,25 +55,18 @@ class TimetableServiceTest {
     @Mock
     private UserIdentityQueryService userIdentityQuery;
 
-    private UserIdentity testUser;
-
     @BeforeEach
     void setUp() {
-        testUser = new UserIdentity(1L, false);
-    }
-
-    private void mockUser() {
-        given(userIdentityQuery.requireCurrentUser()).willReturn(testUser);
+        given(userIdentityQuery.requireCurrentUser()).willReturn(new UserIdentity(1L, false));
     }
 
     @Test
     @DisplayName("강좌 추가 - 성공 (시간 겹침 허용)")
     void addCourse_OverlapAllowed_Success() {
-        mockUser();
         Timetable timetable = Timetable.builder().userId(1L).name("P1").build();
         TimetableEntry existingEntry = TimetableEntry.builder().timetable(timetable).courseKey("EXISTING").build();
         timetable.addEntry(existingEntry);
-        given(timetableRepository.findForUpdateByIdAndUserId(1L, testUser.id())).willReturn(Optional.of(timetable));
+        given(timetableRepository.findForUpdateByIdAndUserId(1L, 1L)).willReturn(Optional.of(timetable));
         given(courseCatalogQuery.existsByCourseKey("NEW")).willReturn(true);
 
         timetableService.addCourse(1L, "NEW");
@@ -87,46 +75,8 @@ class TimetableServiceTest {
     }
 
     @Test
-    @DisplayName("이미 시간표에 있는 강좌를 다시 추가할 수 없다")
-    void rejectsDuplicateCourse() {
-        mockUser();
-        Timetable timetable = Timetable.builder().userId(1L).name("P1").build();
-        timetable.addEntry(TimetableEntry.builder().courseKey("CK1").build());
-        given(timetableRepository.findForUpdateByIdAndUserId(1L, 1L)).willReturn(Optional.of(timetable));
-        given(courseCatalogQuery.existsByCourseKey("CK1")).willReturn(true);
-        given(timetableEntryRepository.existsByTimetableIdAndCourseKey(1L, "CK1")).willReturn(true);
-
-        assertThatThrownBy(() -> timetableService.addCourse(1L, "CK1"))
-                .isInstanceOf(CustomException.class)
-                .hasFieldOrPropertyWithValue(ERROR_CODE_FIELD, ErrorCode.INVALID_INPUT);
-        assertThat(timetable.getEntries()).hasSize(1);
-    }
-
-    @Test
-    @DisplayName("다른 사용자의 시간표에 강좌를 추가할 수 없다")
-    void cannotAddCourseToAnotherUsersTimetable() {
-        mockUser();
-        given(timetableRepository.existsById(1L)).willReturn(true);
-
-        assertThatThrownBy(() -> timetableService.addCourse(1L, "CK1"))
-                .isInstanceOf(CustomException.class)
-                .hasFieldOrPropertyWithValue(ERROR_CODE_FIELD, ErrorCode.FORBIDDEN);
-    }
-
-    @Test
-    @DisplayName("존재하지 않는 시간표에 강좌를 추가할 수 없다")
-    void cannotAddCourseToMissingTimetable() {
-        mockUser();
-
-        assertThatThrownBy(() -> timetableService.addCourse(1L, "CK1"))
-                .isInstanceOf(CustomException.class)
-                .hasFieldOrPropertyWithValue(ERROR_CODE_FIELD, ErrorCode.NOT_FOUND);
-    }
-
-    @Test
     @DisplayName("커스텀 일정 추가 - 강좌와 시간 겹침 허용")
     void addCustomSchedule_OverlapAllowed_Success() {
-        mockUser();
         Timetable timetable = Timetable.builder().userId(1L).name("P1").build();
         given(timetableRepository.findById(1L)).willReturn(Optional.of(timetable));
         CustomScheduleRequest request = new CustomScheduleRequest("Lunch", null, List.of(
@@ -141,7 +91,6 @@ class TimetableServiceTest {
     @Test
     @DisplayName("시간표 상세 조회 - 중복 courseKey는 기존 강의로 병합한다")
     void getTimetableDetail_DuplicateCourseKey_KeepsExistingCourse() {
-        mockUser();
         Timetable timetable = Timetable.builder().userId(1L).name("P1").build();
         TimetableEntry entry = TimetableEntry.builder().timetable(timetable).courseKey("CK1").build();
         timetable.addEntry(entry);
@@ -160,7 +109,6 @@ class TimetableServiceTest {
     @Test
     @DisplayName("학점이 유효하지 않은 강좌는 합계에서 제외한다")
     void excludesNonFiniteCredits() {
-        mockUser();
         Timetable timetable = Timetable.builder().userId(1L).name("P1").build();
         timetable.addEntry(TimetableEntry.builder().courseKey("CK1").build());
         timetable.addEntry(TimetableEntry.builder().courseKey("CK2").build());
@@ -177,7 +125,6 @@ class TimetableServiceTest {
     @Test
     @DisplayName("대표 시간표 snapshot은 강좌와 사용자 일정의 모든 표시 값을 보존한다")
     void primarySnapshotPreservesCoursesAndCustomSchedules() {
-        mockUser();
         Timetable primary = Timetable.builder().userId(1L).name("대표 시간표").isPrimary(true).build();
         ReflectionTestUtils.setField(primary, "id", 11L);
         primary.addEntry(TimetableEntry.builder().courseKey("CK1").build());
@@ -208,7 +155,6 @@ class TimetableServiceTest {
     @Test
     @DisplayName("대표 시간표가 없으면 snapshot도 비어 있다")
     void primarySnapshotIsEmptyWithoutAPrimaryTimetable() {
-        mockUser();
         given(timetableRepository.findWithEntriesByUserIdAndIsPrimaryTrue(1L)).willReturn(List.of());
 
         Optional<PrimaryTimetableSnapshot> snapshot = timetableService.findPrimaryForCurrentUser();

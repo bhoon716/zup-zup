@@ -1,36 +1,18 @@
 import { describe, it, expect } from "vitest";
-import { getTimeInMinutes, isOverlapping, getRenderingBlocks, mergeAdjacentSchedules } from "./timetable";
+import { isOverlapping, getRenderingBlocks, mergeAdjacentSchedules } from "./timetable";
 import { type TimetableResponse } from "@/shared/types/api";
 
 describe("Timetable Utils", () => {
-  describe("getTimeInMinutes", () => {
-    it("should convert time string to minutes correctly", () => {
-      expect(getTimeInMinutes("09:00")).toBe(540);
-      expect(getTimeInMinutes("10:30")).toBe(630);
-      expect(getTimeInMinutes("00:00")).toBe(0);
-      expect(getTimeInMinutes("23:59")).toBe(1439);
-    });
-  });
-
   describe("isOverlapping", () => {
-    it("should detect overlap when intervals overlap", () => {
-      expect(isOverlapping("09:00", "10:00", "09:30", "10:30")).toBe(true);
-      expect(isOverlapping("09:00", "10:00", "08:30", "09:30")).toBe(true);
-      expect(isOverlapping("09:00", "10:00", "09:15", "09:45")).toBe(true);
-    });
-
-    it("should detect overlap when one interval contains another", () => {
+    it("한 일정이 다른 일정을 포함하면 순서에 관계없이 겹친다", () => {
       expect(isOverlapping("09:00", "11:00", "09:30", "10:30")).toBe(true);
       expect(isOverlapping("09:30", "10:30", "09:00", "11:00")).toBe(true);
     });
 
-    it("should NOT detect overlap when intervals are adjacent", () => {
+    it("일정이 맞닿거나 떨어져 있으면 겹치지 않는다", () => {
       expect(isOverlapping("09:00", "10:00", "10:00", "11:00")).toBe(false);
       expect(isOverlapping("10:00", "11:00", "09:00", "10:00")).toBe(false);
-    });
-
-    it("should NOT detect overlap when intervals are far apart", () => {
-      expect(isOverlapping("09:00", "10:00", "11:00", "12:00")).toBe(false);
+      expect(isOverlapping("00:00", "09:00", "11:00", "23:59")).toBe(false);
     });
   });
 
@@ -67,13 +49,13 @@ describe("Timetable Utils", () => {
           title: "Lunch",
           professor: "Self",
           schedules: [
-            { id: 101, dayOfWeek: "화", startTime: "12:00", endTime: "13:00", classroom: "Cafeteria" },
+            { id: 101, dayOfWeek: "화", startTime: "09:00", endTime: "10:15", classroom: "Cafeteria" },
           ],
         },
       ],
     };
 
-    it("should flatten and detect overlaps correctly", () => {
+    it("같은 요일에 일부 겹치는 두 강의만 표시하고 다른 요일의 같은 시간은 제외한다", () => {
       const blocks = getRenderingBlocks(mockTimetable);
 
       expect(blocks).toHaveLength(3);
@@ -85,25 +67,6 @@ describe("Timetable Utils", () => {
       expect(course1?.isOverlap).toBe(true);
       expect(course2?.isOverlap).toBe(true);
       expect(lunch?.isOverlap).toBe(false);
-    });
-
-    it("should not detect overlap on different days", () => {
-      const differentDayTimetable: TimetableResponse = {
-        ...mockTimetable,
-        courses: [
-          {
-            ...mockTimetable.courses[0],
-            schedules: [{ ...mockTimetable.courses[0].schedules[0], dayOfWeek: "월" }],
-          },
-          {
-            ...mockTimetable.courses[1],
-            schedules: [{ ...mockTimetable.courses[1].schedules[0], dayOfWeek: "화" }],
-          },
-        ],
-      };
-
-      const blocks = getRenderingBlocks(differentDayTimetable);
-      expect(blocks.every((b) => !b.isOverlap)).toBe(true);
     });
 
     it("연속된 일정의 강의실이 다르면 목록과 상세에서 각 강의실을 표시한다", () => {

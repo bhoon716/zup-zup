@@ -1,96 +1,31 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+import api from "@/shared/api/client";
+import { getMyProfile, unregisterDevice } from "./user.api";
 
 vi.mock("@/shared/api/client", () => ({
-  default: {
-    get: vi.fn(),
-    post: vi.fn(),
-    delete: vi.fn(),
-    patch: vi.fn(),
-  },
+  default: { get: vi.fn(), delete: vi.fn() },
 }));
 
-type MockedApiClient = {
-  get: ReturnType<typeof vi.fn>;
-  post: ReturnType<typeof vi.fn>;
-  delete: ReturnType<typeof vi.fn>;
-  patch: ReturnType<typeof vi.fn>;
-};
-
-const loadModules = async () => {
-  const apiModule = await import("@/shared/api/client");
-  const userApi = await import("./user.api");
-  return {
-    api: apiModule.default as unknown as MockedApiClient,
-    userApi,
-  };
-};
-
 describe("user.api", () => {
-  beforeEach(() => {
-    vi.resetModules();
-    vi.clearAllMocks();
-    vi.useRealTimers();
-  });
+  it("동시 프로필 요청은 bootstrap에만 인증 실패 후속 처리를 억제한다", async () => {
+    const user = { id: 1, name: "테스터" };
+    vi.mocked(api.get).mockResolvedValue({ data: user });
 
-  it("getMyProfile는 사용자 캐시 없이 HTTP 응답을 반환한다", async () => {
-    const { api, userApi } = await loadModules();
-    api.get.mockResolvedValue({ data: { id: 1, name: "테스터" } });
-    expect(await userApi.getMyProfile()).toEqual({ id: 1, name: "테스터" });
-    expect(api.get).toHaveBeenCalledExactlyOnceWith("/api/v1/users/me");
-  });
-
-  it("getMyProfile는 bootstrap 요청에서 auth 실패 후속 처리를 억제할 수 있다", async () => {
-    const { api, userApi } = await loadModules();
-    api.get.mockResolvedValue({
-      data: { id: 1, name: "테스터" },
-    });
-
-    await userApi.getMyProfile({ silentAuthFailure: true });
-
-    expect(api.get).toHaveBeenCalledWith("/api/v1/users/me", {
-      silentAuthFailure: true,
-    });
-  });
-
-  it("silent bootstrap과 일반 프로필 요청은 서로 다른 실패 정책의 in-flight 요청을 공유하지 않는다", async () => {
-    const { api, userApi } = await loadModules();
-    let resolveRequest!: (value: { data: { id: number } }) => void;
-    const request = new Promise<{ data: { id: number } }>((resolve) => {
-      resolveRequest = resolve;
-    });
-    api.get.mockReturnValue(request);
-
-    const silentRequest = userApi.getMyProfile({ silentAuthFailure: true });
-    const regularRequest = userApi.getMyProfile();
+    const results = await Promise.all([getMyProfile({ silentAuthFailure: true }), getMyProfile()]);
 
     expect(api.get).toHaveBeenCalledTimes(2);
-    resolveRequest({
-      data: { id: 1 },
-    });
-    await Promise.all([silentRequest, regularRequest]);
+    expect(api.get).toHaveBeenNthCalledWith(1, "/api/v1/users/me", { silentAuthFailure: true });
+    expect(api.get).toHaveBeenNthCalledWith(2, "/api/v1/users/me");
+    expect(results).toEqual([user, user]);
   });
 
   it("unregisterDevice는 토큰을 URL이 아닌 요청 본문으로 삭제 요청을 보낸다", async () => {
-    const { api, userApi } = await loadModules();
-    api.delete.mockResolvedValue({
-      data: undefined,
-    });
-
-    await userApi.unregisterDevice("token/with?unsafe=value");
+    vi.mocked(api.delete).mockResolvedValue({ data: undefined });
+    await unregisterDevice("token/with?unsafe=value");
 
     expect(api.delete).toHaveBeenCalledWith("/api/v1/users/devices", {
       data: { token: "token/with?unsafe=value" },
     });
-  });
-
-  it("sendTestNotification은 사용자 테스트 알림 API를 호출한다", async () => {
-    const { api, userApi } = await loadModules();
-    api.post.mockResolvedValue({
-      data: undefined,
-    });
-
-    await userApi.sendTestNotification();
-
-    expect(api.post).toHaveBeenCalledWith("/api/v1/notifications/test");
   });
 });

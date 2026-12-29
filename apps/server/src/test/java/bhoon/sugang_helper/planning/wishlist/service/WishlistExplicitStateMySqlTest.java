@@ -19,6 +19,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -74,6 +75,7 @@ class WishlistExplicitStateMySqlTest {
         TestContainerFixtures.registerMySql(properties, MYSQL);
     }
 
+    @DisplayName("동시 요청과 반복 요청 후에도 지정한 찜 상태를 유지한다")
     @Test
     @WithMockUser(username = OWNER)
     void concurrentAndRepeatedWritesPreserveDesiredState() throws Exception {
@@ -111,6 +113,7 @@ class WishlistExplicitStateMySqlTest {
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.NOT_FOUND);
     }
 
+    @DisplayName("별칭으로 추가한 찜은 표준 강좌 키로 반환하고 조회한다")
     @Test
     @WithMockUser(username = "wishlist-alias-first@example.invalid")
     void firstPutViaAliasReturnsCanonicalWishlistAndAppearsInGet() {
@@ -125,6 +128,7 @@ class WishlistExplicitStateMySqlTest {
         assertThat(wishlistService.getMyWishlist()).containsExactly(added);
     }
 
+    @DisplayName("기존 찜의 별칭을 수정해도 식별자와 날짜를 유지한다")
     @Test
     @WithMockUser(username = "wishlist-existing-alias@example.invalid")
     void putRepairsLegacyAliasWithoutChangingRowIdentityOrDates() {
@@ -145,6 +149,7 @@ class WishlistExplicitStateMySqlTest {
         assertThat(wishlistService.getMyWishlist()).containsExactly(repaired);
     }
 
+    @DisplayName("별칭으로 찜을 토글하면 표준 강좌 키로 저장하고 다시 해제한다")
     @Test
     @WithMockUser(username = "wishlist-legacy-post@example.invalid")
     void legacyPostStillTogglesButStoresCanonicalKey() {
@@ -160,6 +165,7 @@ class WishlistExplicitStateMySqlTest {
         assertThat(wishlists.findByUserId(ownerId)).isEmpty();
     }
 
+    @DisplayName("찜 추가와 해제에는 인증이 필요하다")
     @Test
     void writesRequireAuthentication() {
         assertThatThrownBy(() -> wishlistService.addWishlist(COURSE_KEY))
