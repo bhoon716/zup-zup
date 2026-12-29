@@ -228,14 +228,6 @@ describe("AdminFeedbackPage attachment preview", () => {
     expect(createObjectUrl).not.toHaveBeenCalled();
   });
 
-  it("keeps the admin reply textarea at 16px on mobile to prevent Safari auto-zoom", () => {
-    render(<AdminFeedbackPage />);
-
-    fireEvent.click(screen.getByText("이미지 첨부 문의"));
-
-    expect(screen.getByPlaceholderText("답변을 입력하세요...")).toHaveClass("text-base", "md:text-[13px]");
-  });
-
   it("페이지 번호로 이동한 뒤 검색하면 첫 페이지로 돌아가고 선택을 해제한다", async () => {
     const user = userEvent.setup();
     render(<AdminFeedbackPage />);

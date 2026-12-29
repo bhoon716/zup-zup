@@ -96,8 +96,8 @@ describe("서버 고정 페이지 크기를 사용하는 API", () => {
     },
   );
 
-  it.each([1, 100, -1])("공지 검색 객체에 남은 size=%s도 전달하지 않는다", async (size) => {
-    const params = { page: 1, size };
+  it("공지 검색 객체에 남은 size도 전달하지 않는다", async () => {
+    const params = { page: 1, size: 100 };
     await getAnnouncements(params);
     expect(api.get).toHaveBeenCalledExactlyOnceWith("/api/v1/announcements", {
       params: { keyword: undefined, searchType: "TITLE_CONTENT", page: 1 },

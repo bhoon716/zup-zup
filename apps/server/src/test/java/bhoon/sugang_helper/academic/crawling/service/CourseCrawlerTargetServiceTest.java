@@ -20,7 +20,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
-@SuppressWarnings("PMD.AvoidDuplicateLiterals")
 class CourseCrawlerTargetServiceTest {
 
     private static final String ACADEMIC_YEAR = "2026";
@@ -32,9 +31,8 @@ class CourseCrawlerTargetServiceTest {
     private CourseCrawlerTargetService crawlerTargetService;
 
     @Test
-    @DisplayName("검색 기본 학기는 현재 크롤링 타겟 학기를 따른다")
-    void getSearchDefaultSemester_ReturnsCurrentTargetSemester() {
-
+    @DisplayName("저장된 수집 학기가 검색 기본 학기와 크롤링 대상에 반영된다")
+    void usesSavedTargetForSearchAndCrawling() {
         CrawlerSetting setting = CrawlerSetting.builder()
                 .targetYear(ACADEMIC_YEAR)
                 .targetSemester(SemesterType.SUMMER_SESSION.getCode())
@@ -42,79 +40,30 @@ class CourseCrawlerTargetServiceTest {
         given(crawlerSettingRepository.findTopByOrderByIdAsc()).willReturn(Optional.of(setting));
         ReflectionTestUtils.setField(crawlerTargetService, "defaultSemester", SemesterType.FIRST_SEMESTER.getCode());
 
-
         var response = crawlerTargetService.getSearchDefaultSemester();
-
+        CrawlTargetInfo target = crawlerTargetService.getCurrentTargetValue();
 
         assertThat(response.getSemester()).isEqualTo(SemesterType.SUMMER_SESSION.getCode());
-        verify(crawlerSettingRepository).findTopByOrderByIdAsc();
+        assertThat(target.year()).isEqualTo(ACADEMIC_YEAR);
+        assertThat(target.semester()).isEqualTo(SemesterType.SUMMER_SESSION);
     }
 
     @Test
-    @DisplayName("DB에 설정이 존재하지 않으면 관리자 대시보드는 기본 크롤링 타겟을 조회만 하고 저장하지 않는다")
-    void findCurrentAdminSnapshot_NotFound_ReturnsDefaultValueWithoutSaving() {
-
+    @DisplayName("설정이 없으면 관리자 화면과 검색, 수집 모두 기본값을 사용하고 저장하지 않는다")
+    void readsDefaultsWithoutPersistingMissingSettings() {
         ReflectionTestUtils.setField(crawlerTargetService, "defaultYear", ACADEMIC_YEAR);
         ReflectionTestUtils.setField(crawlerTargetService, "defaultSemester", SemesterType.FIRST_SEMESTER.getCode());
         given(crawlerSettingRepository.findTopByOrderByIdAsc()).willReturn(Optional.empty());
 
-
         var snapshot = crawlerTargetService.findCurrentAdminSnapshot();
-
+        var response = crawlerTargetService.getSearchDefaultSemester();
+        CrawlTargetInfo target = crawlerTargetService.getCurrentTargetValue();
 
         assertThat(snapshot.year()).isEqualTo(ACADEMIC_YEAR);
         assertThat(snapshot.semester()).isEqualTo(SemesterType.FIRST_SEMESTER.getCode());
-        verify(crawlerSettingRepository, never()).save(any(CrawlerSetting.class));
-    }
-
-    @Test
-    @DisplayName("DB에 설정이 존재하지 않으면 검색 기본 학기도 기본값을 조회만 하고 저장하지 않는다")
-    void getSearchDefaultSemester_NotFound_ReturnsDefaultValueWithoutSaving() {
-
-        ReflectionTestUtils.setField(crawlerTargetService, "defaultYear", ACADEMIC_YEAR);
-        ReflectionTestUtils.setField(crawlerTargetService, "defaultSemester", SemesterType.FIRST_SEMESTER.getCode());
-        given(crawlerSettingRepository.findTopByOrderByIdAsc()).willReturn(Optional.empty());
-
-
-        var response = crawlerTargetService.getSearchDefaultSemester();
-
-
         assertThat(response.getSemester()).isEqualTo(SemesterType.FIRST_SEMESTER.getCode());
+        assertThat(target.year()).isEqualTo(ACADEMIC_YEAR);
+        assertThat(target.semester()).isEqualTo(SemesterType.FIRST_SEMESTER);
         verify(crawlerSettingRepository, never()).save(any(CrawlerSetting.class));
-    }
-
-    @Test
-    @DisplayName("DB에 설정이 존재하지 않으면 현재 타겟 원시 값도 기본값을 조회만 하고 저장하지 않는다")
-    void getCurrentTargetValue_NotFound_ReturnsDefaultValueWithoutSaving() {
-
-        ReflectionTestUtils.setField(crawlerTargetService, "defaultYear", ACADEMIC_YEAR);
-        ReflectionTestUtils.setField(crawlerTargetService, "defaultSemester", SemesterType.FIRST_SEMESTER.getCode());
-        given(crawlerSettingRepository.findTopByOrderByIdAsc()).willReturn(Optional.empty());
-
-
-        CrawlTargetInfo targetInfo = crawlerTargetService.getCurrentTargetValue();
-
-
-        assertThat(targetInfo.year()).isEqualTo(ACADEMIC_YEAR);
-        assertThat(targetInfo.semester()).isEqualTo(SemesterType.FIRST_SEMESTER);
-        verify(crawlerSettingRepository, never()).save(any(CrawlerSetting.class));
-    }
-
-    @Test
-    @DisplayName("현재 타겟의 원시 값(Record)을 정상적으로 조회한다")
-    void getCurrentTargetValue_Success() {
-
-        CrawlerSetting setting = CrawlerSetting.builder()
-                .targetYear(ACADEMIC_YEAR)
-                .targetSemester(SemesterType.WINTER_SESSION.getCode())
-                .build();
-        given(crawlerSettingRepository.findTopByOrderByIdAsc()).willReturn(Optional.of(setting));
-
-
-        CrawlTargetInfo targetInfo = crawlerTargetService.getCurrentTargetValue();
-
-
-        assertThat(targetInfo.year()).isEqualTo(ACADEMIC_YEAR);
-        assertThat(targetInfo.semester()).isEqualTo(SemesterType.WINTER_SESSION);
     }
 }

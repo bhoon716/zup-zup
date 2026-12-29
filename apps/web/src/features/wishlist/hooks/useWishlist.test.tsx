@@ -1,7 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import * as wishlistApi from "@/features/wishlist/api/wishlist.api";
-import { useUser } from "@/features/user/hooks/useUser";
 import { toast } from "sonner";
 import { useSetWishlist, useWishlist } from "./useWishlist";
 import { createQueryWrapper, createTestQueryClient } from "@/test/query-client";
@@ -10,10 +9,6 @@ import type { WishlistResponse } from "@/shared/types/api";
 vi.mock("@/features/wishlist/api/wishlist.api", () => ({
   getMyWishlist: vi.fn(),
   setWishlist: vi.fn(),
-}));
-
-vi.mock("@/features/user/hooks/useUser", () => ({
-  useUser: vi.fn(),
 }));
 
 const authSession = vi.hoisted(() => ({ isAuthenticated: true, sessionVersion: 1 }));
@@ -37,46 +32,16 @@ describe("useWishlist hooks", () => {
     authSession.sessionVersion = 1;
   });
 
-  it("로그인 사용자일 때 찜 목록을 조회한다", async () => {
-    vi.mocked(useUser).mockReturnValue({ data: { id: 1 } } as never);
-    vi.mocked(wishlistApi.getMyWishlist).mockResolvedValue([
-      {
-        id: 1,
-        userId: 1,
-        courseKey: "CSE-101",
-        courseName: "자료구조",
-        professor: "김교수",
-        classification: "전공",
-        credits: "3",
-        classTime: "월 09:00-10:15",
-        capacity: 40,
-        current: 30,
-        available: 10,
-        subjectCode: "CSE101",
-        classNumber: "01",
-        createdAt: "2026-01-01T00:00:00",
-      },
-    ] as never);
-
-    const queryClient = createTestQueryClient();
-    const wrapper = createQueryWrapper(queryClient);
-    const { result } = renderHook(() => useWishlist(), { wrapper });
-
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(result.current.data).toHaveLength(1);
-    expect(wishlistApi.getMyWishlist).toHaveBeenCalledTimes(1);
-  });
-
   it("인증 스토어가 인증된 상태면 사용자 쿼리 데이터 없이 찜 목록을 조회한다", async () => {
-    vi.mocked(useUser).mockReturnValue({ data: null } as never);
-    vi.mocked(wishlistApi.getMyWishlist).mockResolvedValue([] as never);
+    const wishlist = [{ courseKey: "CSE-101" } as WishlistResponse];
+    vi.mocked(wishlistApi.getMyWishlist).mockResolvedValue(wishlist);
 
     const queryClient = createTestQueryClient();
     const wrapper = createQueryWrapper(queryClient);
     const { result } = renderHook(() => useWishlist(), { wrapper });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(result.current.data).toEqual([]);
+    expect(result.current.data).toEqual(wishlist);
     expect(wishlistApi.getMyWishlist).toHaveBeenCalledTimes(1);
   });
 
