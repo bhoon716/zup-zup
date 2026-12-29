@@ -17,7 +17,7 @@ export function generateWebsiteJsonLd() {
         "@type": "SoftwareApplication",
         "@id": `${SITE_URL}/#application`,
         name: "줍줍",
-        operatingSystem: "Web, iOS, Android",
+        operatingSystem: "Web browser",
         applicationCategory: "EducationalApplication",
         url: SITE_URL,
         image: BRAND_LOGO_URL,

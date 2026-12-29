@@ -1,7 +1,13 @@
+import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { HomeLanding } from "@/widgets/home/home-landing";
 import { HomeSession } from "@/widgets/home/home-session";
+import { SITE_URL } from "@/shared/seo/branding";
+
+export const metadata: Metadata = {
+  alternates: { canonical: SITE_URL },
+};
 
 const SESSION_COOKIE_NAME = "SESSION";
 

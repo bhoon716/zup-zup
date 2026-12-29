@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { getAnnouncementMetadata, getPublicAnnouncement } from "@/shared/lib/public-metadata";
+import { notFound } from "next/navigation";
+import { getAnnouncementMetadata, getPublicAnnouncementResult } from "@/shared/lib/public-metadata";
 import AnnouncementDetailPage from "./announcement-detail-page";
 
 interface AnnouncementPageProps {
@@ -14,6 +15,8 @@ export async function generateMetadata({ params }: AnnouncementPageProps): Promi
 
 export default async function Page({ params }: AnnouncementPageProps) {
   const { id } = await params;
-  const initialAnnouncement = await getPublicAnnouncement(Number(id));
+  const result = await getPublicAnnouncementResult(Number(id));
+  if (result.status === "not_found") notFound();
+  const initialAnnouncement = result.status === "ok" ? result.value : null;
   return <AnnouncementDetailPage initialAnnouncement={initialAnnouncement} />;
 }
