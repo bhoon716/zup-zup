@@ -1,5 +1,11 @@
 name: sugang-helper
 
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
 services:
   db:
     image: ${DB_IMAGE:?DB_IMAGE must be set}
@@ -23,11 +29,7 @@ services:
       timeout: 5s
       retries: 12
       start_period: 20s
-    logging:
-      driver: json-file
-      options:
-        max-size: "10m"
-        max-file: "5"
+    logging: *logging
 
   redis:
     image: ${REDIS_IMAGE:?REDIS_IMAGE must be set}
@@ -56,11 +58,7 @@ services:
       timeout: 5s
       retries: 12
       start_period: 10s
-    logging:
-      driver: json-file
-      options:
-        max-size: "10m"
-        max-file: "5"
+    logging: *logging
 
   app:
     image: ${APP_IMAGE_NAME:-sugang-helper-app}:${IMAGE_TAG:-local}
@@ -114,11 +112,7 @@ services:
       retries: 30
       start_period: 60s
     stop_grace_period: 30s
-    logging:
-      driver: json-file
-      options:
-        max-size: "10m"
-        max-file: "5"
+    logging: *logging
 
   migrate:
     image: ${FLYWAY_IMAGE:?FLYWAY_IMAGE must be set}
@@ -172,11 +166,7 @@ services:
       timeout: 10s
       retries: 5
       start_period: 20s
-    logging:
-      driver: json-file
-      options:
-        max-size: "10m"
-        max-file: "5"
+    logging: *logging
 
   observability-probe-tools:
     image: busybox@sha256:162f541afa4542abb43b3bc51efd26c659dd8fa8b0db3a0b8e348908d75efed1
@@ -200,11 +190,7 @@ services:
       - observability_probe_tools:/probe-tools
     networks:
       - sugang-helper-runtime
-    logging:
-      driver: json-file
-      options:
-        max-size: "10m"
-        max-file: "5"
+    logging: *logging
 
   docker-log-proxy:
     image: nginx@sha256:dc5069ad14f19660b141b21236140b91656bf89bbc3e2417c70ae650cd66104c
@@ -228,11 +214,7 @@ services:
       interval: 15s
       timeout: 5s
       retries: 5
-    logging:
-      driver: json-file
-      options:
-        max-size: "10m"
-        max-file: "5"
+    logging: *logging
 
   alloy:
     image: grafana/alloy@sha256:41c41849989b7e054ccbadc17938ee1e5592fe26bfbc56ef3ffc109c0b0b2739
@@ -271,11 +253,7 @@ services:
       timeout: 10s
       retries: 5
       start_period: 20s
-    logging:
-      driver: json-file
-      options:
-        max-size: "10m"
-        max-file: "5"
+    logging: *logging
 
   prometheus:
     image: prom/prometheus@sha256:4a61322ac1103a0e3aea2a61ef1718422a48fa046441f299d71e660a3bc71ae9
@@ -311,11 +289,7 @@ services:
       timeout: 10s
       retries: 5
       start_period: 20s
-    logging:
-      driver: json-file
-      options:
-        max-size: "10m"
-        max-file: "5"
+    logging: *logging
 
   grafana:
     image: grafana/grafana@sha256:121a7a9ece6dc10b969f1f96eed64b4f07dfac0d0b8abc070f7cb83bbde86f63
@@ -359,11 +333,7 @@ services:
       timeout: 10s
       retries: 5
       start_period: 30s
-    logging:
-      driver: json-file
-      options:
-        max-size: "10m"
-        max-file: "5"
+    logging: *logging
 
 networks:
   sugang-helper-docker-logs:
