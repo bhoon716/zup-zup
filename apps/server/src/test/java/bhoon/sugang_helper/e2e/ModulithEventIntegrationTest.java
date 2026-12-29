@@ -216,7 +216,7 @@ class ModulithEventIntegrationTest {
         assertThat(mapper.readTree(dispatch.body()).path("claimed").asInt()).isZero();
         loginFixture();
         assertThat(firstSeatAlert("").path("courseKey").asText()).isEqualTo(COURSE_KEY);
-        assertThat(seatAlerts("").path("totalElements").asInt()).isEqualTo(1);
+        assertThat(seatAlerts("").required("page").required("totalElements").asInt()).isEqualTo(1);
     }
 
     @Nested
@@ -232,7 +232,7 @@ class ModulithEventIntegrationTest {
 
             assertWithdrawalRolledBack(state(), 2);
             assertSessionsPreserved(sessions);
-            assertThat(seatAlerts("").path("totalElements").asInt()).isEqualTo(1);
+            assertThat(seatAlerts("").required("page").required("totalElements").asInt()).isEqualTo(1);
             assertThat(sessions.otherDevice().get(MY_PROFILE).statusCode()).isEqualTo(200);
         }
 
@@ -272,7 +272,7 @@ class ModulithEventIntegrationTest {
             assertThat(sessions.otherDevice().get(MY_PROFILE).statusCode()).isEqualTo(401);
             assertThat(http.get(INBOX).statusCode()).isEqualTo(401);
             loginFixture("?other=true");
-            assertThat(seatAlerts("").path("totalElements").asInt()).isEqualTo(1);
+            assertThat(seatAlerts("").required("page").required("totalElements").asInt()).isEqualTo(1);
         }
 
         @Test
@@ -375,10 +375,10 @@ class ModulithEventIntegrationTest {
             JsonNode legacyMatch = seatAlerts("?courseName=sql%25_%21");
             JsonNode oldest = seatAlerts("?sort=OLDEST");
 
-            assertThat(first.path("number").asInt()).isZero();
-            assertThat(second.path("number").asInt()).isEqualTo(1);
-            assertThat(first.path("totalElements").asInt()).isEqualTo(33);
-            assertThat(first.path("totalPages").asInt()).isEqualTo(2);
+            assertThat(first.required("page").required("number").asInt()).isZero();
+            assertThat(second.required("page").required("number").asInt()).isEqualTo(1);
+            assertThat(first.required("page").required("totalElements").asInt()).isEqualTo(33);
+            assertThat(first.required("page").required("totalPages").asInt()).isEqualTo(2);
             assertThat(first.path("content").get(0).path("type").asText()).isEqualTo("ANNOUNCEMENT");
             assertThat(first.path("content").size()).isEqualTo(30);
             assertThat(second.path("content").size()).isEqualTo(3);
@@ -386,7 +386,7 @@ class ModulithEventIntegrationTest {
             first.path("content").forEach(item -> ids.add(item.path("id").asLong()));
             second.path("content").forEach(item -> ids.add(item.path("id").asLong()));
             assertThat(ids).doesNotHaveDuplicates().isSortedAccordingTo(Comparator.reverseOrder());
-            assertThat(literalMatch.path("totalElements").asInt()).isEqualTo(1);
+            assertThat(literalMatch.required("page").required("totalElements").asInt()).isEqualTo(1);
             JsonNode item = literalMatch.path("content").get(0);
             assertThat(legacyMatch.path("content")).isEqualTo(literalMatch.path("content"));
             assertThat(oldest.path("content").get(0).path("id").asLong()).isEqualTo(ids.getLast());
@@ -422,9 +422,9 @@ class ModulithEventIntegrationTest {
             List<String> inboxTypes = new ArrayList<>();
             inbox("").path("content").forEach(item -> inboxTypes.add(item.path("type").asText()));
             assertThat(inboxTypes).containsExactlyInAnyOrder("FEEDBACK_REPLY", "DELIVERY_FAILED", "DEVICE_REREGISTRATION");
-            assertThat(inbox("?type=SEAT_OPENED").path("totalElements").asInt()).isZero();
-            assertThat(inbox("?type=ANNOUNCEMENT").path("totalElements").asInt()).isZero();
-            assertThat(seatAlerts("?type=DELIVERY_FAILED").path("totalElements").asInt()).isZero();
+            assertThat(inbox("?type=SEAT_OPENED").required("page").required("totalElements").asInt()).isZero();
+            assertThat(inbox("?type=ANNOUNCEMENT").required("page").required("totalElements").asInt()).isZero();
+            assertThat(seatAlerts("?type=DELIVERY_FAILED").required("page").required("totalElements").asInt()).isZero();
 
             mutateInbox("PATCH", "/" + otherId + "/read");
             mutateInbox("PATCH", "/" + readId + "/read");
@@ -434,19 +434,19 @@ class ModulithEventIntegrationTest {
             assertThat(firstSeatAlert("?read=READ").path("readAt").asText()).isEqualTo(readAt);
 
             assertThat(http.apiMutation("DELETE", INBOX + "/" + readId).statusCode()).isEqualTo(404);
-            assertThat(seatAlerts("").path("totalElements").asInt()).isEqualTo(3);
+            assertThat(seatAlerts("").required("page").required("totalElements").asInt()).isEqualTo(3);
 
             mutateInbox("PATCH", "/read-all");
-            assertThat(inbox("?read=UNREAD").path("totalElements").asInt()).isZero();
-            assertThat(inbox("?read=READ").path("totalElements").asInt()).isEqualTo(3);
-            assertThat(seatAlerts("?read=UNREAD").path("totalElements").asInt()).isEqualTo(2);
+            assertThat(inbox("?read=UNREAD").required("page").required("totalElements").asInt()).isZero();
+            assertThat(inbox("?read=READ").required("page").required("totalElements").asInt()).isEqualTo(3);
+            assertThat(seatAlerts("?read=UNREAD").required("page").required("totalElements").asInt()).isEqualTo(2);
 
             mutateInbox("PATCH", "/read-all?view=SEAT_ALERTS");
-            assertThat(seatAlerts("?read=UNREAD").path("totalElements").asInt()).isZero();
-            assertThat(seatAlerts("?read=READ").path("totalElements").asInt()).isEqualTo(3);
+            assertThat(seatAlerts("?read=UNREAD").required("page").required("totalElements").asInt()).isZero();
+            assertThat(seatAlerts("?read=READ").required("page").required("totalElements").asInt()).isEqualTo(3);
 
             loginFixture("?other=true");
-            assertThat(seatAlerts("?read=UNREAD").path("totalElements").asInt()).isEqualTo(2);
+            assertThat(seatAlerts("?read=UNREAD").required("page").required("totalElements").asInt()).isEqualTo(2);
         }
 
         private void seedInboxViews() throws Exception {
@@ -479,15 +479,15 @@ class ModulithEventIntegrationTest {
             assertThat(announcement.path("targetId").asLong()).isEqualTo(announcementId);
             assertThat(firstSeatAlert(keywordQuery("중요 공지")).path("id").asLong()).isEqualTo(inboxId);
             assertThat(firstSeatAlert(keywordQuery("내용을 확인")).path("id").asLong()).isEqualTo(inboxId);
-            assertThat(seatAlerts("?type=ANNOUNCEMENT").path("totalElements").asInt()).isEqualTo(1);
+            assertThat(seatAlerts("?type=ANNOUNCEMENT").required("page").required("totalElements").asInt()).isEqualTo(1);
             mutateInbox("PATCH", "/" + inboxId + "/read");
 
             loginFixture("?admin=true");
             assertThat(http.apiMutation("DELETE", ADMIN_ANNOUNCEMENTS + "/" + announcementId).statusCode()).isEqualTo(200);
             loginFixture();
             assertThat(firstSeatAlert("?type=ANNOUNCEMENT").path("available").asBoolean()).isFalse();
-            assertThat(seatAlerts(keywordQuery("중요 공지")).path("totalElements").asInt()).isZero();
-            assertThat(seatAlerts(keywordQuery("내용을 확인")).path("totalElements").asInt()).isZero();
+            assertThat(seatAlerts(keywordQuery("중요 공지")).required("page").required("totalElements").asInt()).isZero();
+            assertThat(seatAlerts(keywordQuery("내용을 확인")).required("page").required("totalElements").asInt()).isZero();
             assertThat(firstSeatAlert(keywordQuery("확인할 수 없는")).path("id").asLong()).isEqualTo(inboxId);
             assertThat(http.get("/api/v1/announcements/" + announcementId).statusCode()).isEqualTo(404);
             loginFixture("?admin=true");
@@ -499,7 +499,7 @@ class ModulithEventIntegrationTest {
             assertThat(restored.path("id").asLong()).isEqualTo(inboxId);
             assertThat(restored.path("available").asBoolean()).isTrue();
             assertThat(http.get("/api/v1/announcements/" + announcementId).statusCode()).isEqualTo(200);
-            assertThat(seatAlerts("?type=ANNOUNCEMENT").path("totalElements").asInt()).isEqualTo(1);
+            assertThat(seatAlerts("?type=ANNOUNCEMENT").required("page").required("totalElements").asInt()).isEqualTo(1);
         }
 
         @Test
@@ -528,7 +528,7 @@ class ModulithEventIntegrationTest {
             assertThat(http.post("/dispatch-inbox").statusCode()).isEqualTo(200);
             verify(emailSender, times(1)).sendDelivery(any(), anyString(), anyString(), anyString(), eq("/notifications"));
             long replyId = mapper.readTree(reply.body()).asLong();
-            assertThat(inbox("?type=FEEDBACK_REPLY").path("totalElements").asInt()).isZero();
+            assertThat(inbox("?type=FEEDBACK_REPLY").required("page").required("totalElements").asInt()).isZero();
             loginFixture();
             JsonNode notice = firstInboxItem("?type=FEEDBACK_REPLY&read=UNREAD");
             assertThat(notice.path("targetId").asLong()).isEqualTo(feedbackId);
@@ -539,8 +539,8 @@ class ModulithEventIntegrationTest {
             assertThat(http.apiMutation("DELETE", ADMIN_FEEDBACKS + "/reply/" + replyId).statusCode()).isEqualTo(204);
 
             loginFixture();
-            assertThat(inbox("?type=FEEDBACK_REPLY").path("totalElements").asInt()).isZero();
-            assertThat(inbox("?type=DELIVERY_FAILED").path("totalElements").asInt()).isEqualTo(1);
+            assertThat(inbox("?type=FEEDBACK_REPLY").required("page").required("totalElements").asInt()).isZero();
+            assertThat(inbox("?type=DELIVERY_FAILED").required("page").required("totalElements").asInt()).isEqualTo(1);
         }
 
         private static String keywordQuery(String keyword) {

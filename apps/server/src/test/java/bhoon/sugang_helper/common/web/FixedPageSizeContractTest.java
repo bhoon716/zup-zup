@@ -67,11 +67,11 @@ class FixedPageSizeContractTest {
 
         mvc.perform(get("/api/v1/admin/notification-deliveries/dlq").param("page", "1").param("size", "100"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.size").value(10))
-                .andExpect(jsonPath("$.number").value(1))
-                .andExpect(jsonPath("$.pageable.offset").value(10))
-                .andExpect(jsonPath("$.totalElements").value(21))
-                .andExpect(jsonPath("$.totalPages").value(3));
+                .andExpect(jsonPath("$.page.size").value(10))
+                .andExpect(jsonPath("$.page.number").value(1))
+                .andExpect(jsonPath("$.page.totalElements").value(21))
+                .andExpect(jsonPath("$.page.totalPages").value(3));
+        verify(deliveries).getDeadLetters(PageRequest.of(1, 10));
     }
 
     @Test
@@ -84,10 +84,10 @@ class FixedPageSizeContractTest {
         int page = 1;
         mvc.perform(get("/api/v1/announcements").param("page", Integer.toString(page))
                         .param("size", "invalid").param("sort", "createdAt,asc"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.size").value(10))
-                .andExpect(jsonPath("$.number").value(page))
-                .andExpect(jsonPath("$.totalElements").value(100))
-                .andExpect(jsonPath("$.totalPages").value(10));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.page.size").value(10))
+                .andExpect(jsonPath("$.page.number").value(page))
+                .andExpect(jsonPath("$.page.totalElements").value(100))
+                .andExpect(jsonPath("$.page.totalPages").value(10));
         verify(announcements).getPublicAnnouncements(null, AnnouncementSearchType.TITLE_CONTENT,
                 PageRequest.of(page, 10, Sort.by("createdAt").ascending()));
     }
@@ -104,11 +104,12 @@ class FixedPageSizeContractTest {
                 .thenReturn(new PageImpl<>(List.of(), expected, 100));
 
         for (String path : List.of("/api/v1/notifications/history", "/api/v1/admin/feedbacks")) {
+            String metadata = path.endsWith("/history") ? "$" : "$.page";
             mvc.perform(get(path).param("size", "1").param("page", "2").param("sort", "createdAt,asc")
                             .param("deletion", "DELETED").param("keyword", " 답변 ")
                             .param("searchType", "TITLE_CONTENT_REPLY"))
-                    .andExpect(status().isOk()).andExpect(jsonPath("$.size").value(30))
-                    .andExpect(jsonPath("$.number").value(2));
+                    .andExpect(status().isOk()).andExpect(jsonPath(metadata + ".size").value(30))
+                    .andExpect(jsonPath(metadata + ".number").value(2));
         }
         verify(notifications).findForCurrentUser(expected);
         verify(feedback).getFeedbacksForAdmin(expected, AdminFeedbackDeletionFilter.DELETED, AdminFeedbackOrder.NEWEST,

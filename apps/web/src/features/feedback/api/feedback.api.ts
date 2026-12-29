@@ -1,4 +1,5 @@
 import api from "@/shared/api/client";
+import { normalizePage } from "@/shared/api/pagination";
 import type {
   AdminFeedbackDeletionFilter,
   AdminFeedbackDetailResponse,
@@ -12,6 +13,7 @@ import type {
   FeedbackResponse,
   FeedbackStatusUpdateRequest,
   PageResponse,
+  PagedModelResponse,
 } from "@/shared/types/api";
 
 export const createFeedback = async (request: FeedbackCreateRequest, files: File[]): Promise<number> => {
@@ -32,10 +34,13 @@ export const createFeedback = async (request: FeedbackCreateRequest, files: File
 };
 
 export const getMyFeedbacks = async (page: number = 0): Promise<PageResponse<FeedbackResponse>> => {
-  const { data } = await api.get<PageResponse<FeedbackResponse>>("/api/v1/feedbacks/me", {
-    params: { page },
-  });
-  return data;
+  const { data } = await api.get<PagedModelResponse<FeedbackResponse> | PageResponse<FeedbackResponse>>(
+    "/api/v1/feedbacks/me",
+    {
+      params: { page },
+    },
+  );
+  return normalizePage(data);
 };
 
 export const getMyFeedbackDetail = async (feedbackId: number): Promise<FeedbackDetailResponse> => {
@@ -53,10 +58,12 @@ export const getFeedbacksForAdmin = async (
   order: AdminFeedbackOrder = "NEWEST",
   search?: AdminFeedbackSearch,
 ): Promise<PageResponse<AdminFeedbackResponse>> => {
-  const { data } = await api.get<PageResponse<AdminFeedbackResponse>>("/api/v1/admin/feedbacks", {
+  const { data } = await api.get<
+    PagedModelResponse<AdminFeedbackResponse> | PageResponse<AdminFeedbackResponse>
+  >("/api/v1/admin/feedbacks", {
     params: { page, deletion, order, ...search },
   });
-  return data;
+  return normalizePage(data);
 };
 
 export const getFeedbackDetailForAdmin = async (feedbackId: number): Promise<AdminFeedbackDetailResponse> => {
