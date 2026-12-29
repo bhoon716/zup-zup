@@ -115,9 +115,11 @@ preflight_errors = {
     'missing-rule': 'observability-reliability.yml',
     'invalid-digest': 'FLYWAY_IMAGE',
     'alerting-invalid': 'ALERTING_ENABLED는 true 또는 false여야 합니다.',
+    'monitor-installation-fails': '설치된 호스트 검사기와 타이머를',
 }
 scenarios = {
     **dict.fromkeys(preflight_errors, (False, 0, 0)),
+    'monitor-metrics-fails': (False, 0, 0),
     'stop-fails': (False, 0, 0),
     'inspect-fails': (False, 0, 0),
     'invalid-state': (False, 0, 0),
@@ -166,8 +168,10 @@ for scenario, (success, migrations, starts) in scenarios.items():
         smoke.chmod(0o755)
         validator = staging / 'scripts/validate-alerting-config.sh'
         validator.write_text('#!/bin/sh\nexit 0\n')
+        monitor = staging / 'scripts/verify-monitoring-contract.py'
+        monitor.write_text(f"import sys\nraise SystemExit(int((sys.argv[1] == 'preflight' and {scenario == 'monitor-installation-fails'}) or (sys.argv[1] == 'metrics' and {scenario == 'monitor-metrics-fails'})))\n")
         digest = 'abc' if scenario == 'invalid-digest' else '0' * 64
-        (root / '.env').write_text(f'APP_IMAGE_NAME=ghcr.io/fixture/app\nFLYWAY_IMAGE=fixture@sha256:{digest}\n')
+        (root / '.env').write_text(f'APP_IMAGE_NAME=ghcr.io/fixture/app\nFLYWAY_IMAGE=fixture@sha256:{digest}\nPROMETHEUS_CONTAINER_NAME=fixture-prometheus\n')
         if scenario.startswith('alerting-'):
             enabled = 'true' if scenario == 'alerting-enabled' else 'invalid'
             with (root / '.env').open('a') as stream:

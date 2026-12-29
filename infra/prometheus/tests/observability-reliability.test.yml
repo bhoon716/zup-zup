@@ -80,7 +80,7 @@ tests:
         values: "1x20"
       - series: "loki_write_entry_propagation_latency_seconds_count{job=\"alloy\"}"
         values: "0+10x10 110+10x9"
-      - series: "loki_write_entry_propagation_latency_seconds_bucket{job=\"alloy\",le=\"60\"}"
+      - series: "loki_write_entry_propagation_latency_seconds_bucket{job=\"alloy\",le=\"60.0\"}"
         values: "0x10 100+10x9"
     alert_rule_test:
       - eval_time: 5m
@@ -363,7 +363,7 @@ tests:
         values: "0x20"
       - series: "loki_write_sent_entries_total{job=\"alloy\"}"
         values: "0x20"
-      - series: "loki_write_entry_propagation_latency_seconds_bucket{job=\"alloy\",le=\"60\"}"
+      - series: "loki_write_entry_propagation_latency_seconds_bucket{job=\"alloy\",le=\"60.0\"}"
         values: "0x20"
     alert_rule_test:
       - eval_time: 5m
@@ -446,3 +446,34 @@ tests:
               threshold: "5분간 Loki 수신 진행 없음, 2분 지속"
               first_action: "Alloy 기록 상태와 Loki distributor 응답 및 실제 로그 조회를 확인하세요."
               observed_value: "Alloy 검사 파일 읽기 증가 확인 · 최근 5분 전체 Loki 수신 증가량 추정 미확인"
+
+  - name: "production Alloy 60-second bucket is present and a missing bucket still alerts"
+    interval: 1m
+    input_series:
+      - series: 'up{job="alloy",instance="alloy:12345"}'
+        values: "1x12"
+      - series: 'loki_write_dropped_entries_total{job="alloy",instance="alloy:12345"}'
+        values: "0x12"
+      - series: 'loki_write_sent_entries_total{job="alloy",instance="alloy:12345"}'
+        values: "0+10x12"
+      - series: 'loki_write_entry_propagation_latency_seconds_count{job="alloy",instance="alloy:12345"}'
+        values: "0+10x12"
+      - series: 'loki_write_entry_propagation_latency_seconds_bucket{job="alloy",instance="alloy:12345",le="60.0"}'
+        values: "0+10x5 stale _x6"
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: AlloyLogTelemetryUnavailable
+        exp_alerts: []
+      - eval_time: 9m
+        alertname: AlloyLogTelemetryUnavailable
+        exp_alerts:
+          - exp_labels:
+              job: "alloy"
+              instance: "alloy:12345"
+              severity: "warning"
+            exp_annotations:
+              summary: "Alloy 로그 기록 지표를 확인할 수 없습니다."
+              description: "감지 조건이 충족되었습니다. 실제 사용자 영향과 복구 여부는 별도로 확인해야 합니다."
+              first_action: "Alloy 기록 메트릭과 Loki 연결을 확인하세요."
+              observed_value: "기록 드롭 지표 관측 · 기록 전송 지표 관측 · 60초 지연 구간 미확인 · 지연 표본 수 관측"
+              threshold: "필수 기록 지표 누락·무효 2분"
