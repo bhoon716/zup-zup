@@ -244,6 +244,27 @@ class JbnuCourseParserTest {
     }
 
     @Test
+    @DisplayName("계절학기 숫자 교시를 한 시간씩 변환하고 같은 요일의 연속 교시만 합친다")
+    void parseCourses_mergesConsecutiveFullPeriods() {
+        String json = jsonResponse("""
+                {
+                  "SBJCT_CD": "0000109560",
+                  "DVCLS_NO": 1,
+                  "YRSA": "2026",
+                  "SEMSTR_CD": "SUSR016.025",
+                  "DOW_HR_CN": "월 6,월 7,월 8,화 6,화 8,수 16"
+                }
+                """);
+
+        ParsedCourse course = parser.parseCourses(json).getFirst();
+
+        assertThat(course.schedules()).containsExactly(
+                new ParsedCourseSchedule(CourseDayOfWeek.MONDAY, LocalTime.of(14, 0), LocalTime.of(17, 0)),
+                new ParsedCourseSchedule(CourseDayOfWeek.TUESDAY, LocalTime.of(14, 0), LocalTime.of(15, 0)),
+                new ParsedCourseSchedule(CourseDayOfWeek.TUESDAY, LocalTime.of(16, 0), LocalTime.of(17, 0)));
+    }
+
+    @Test
     @DisplayName("혼합된 시간 표기를 요일순으로 정리하고 이어지는 반 교시만 합친다")
     void parseCourses_ordersAndMergesMixedScheduleFormats() {
 
