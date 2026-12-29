@@ -43,6 +43,7 @@ class CourseCrawlerTargetServiceTest {
         var response = crawlerTargetService.getSearchDefaultSemester();
         CrawlTargetInfo target = crawlerTargetService.getCurrentTargetValue();
 
+        assertThat(response.getAcademicYear()).isEqualTo(ACADEMIC_YEAR);
         assertThat(response.getSemester()).isEqualTo(SemesterType.SUMMER_SESSION.getCode());
         assertThat(target.year()).isEqualTo(ACADEMIC_YEAR);
         assertThat(target.semester()).isEqualTo(SemesterType.SUMMER_SESSION);
@@ -61,6 +62,7 @@ class CourseCrawlerTargetServiceTest {
 
         assertThat(snapshot.year()).isEqualTo(ACADEMIC_YEAR);
         assertThat(snapshot.semester()).isEqualTo(SemesterType.FIRST_SEMESTER.getCode());
+        assertThat(response.getAcademicYear()).isEqualTo(ACADEMIC_YEAR);
         assertThat(response.getSemester()).isEqualTo(SemesterType.FIRST_SEMESTER.getCode());
         assertThat(target.year()).isEqualTo(ACADEMIC_YEAR);
         assertThat(target.semester()).isEqualTo(SemesterType.FIRST_SEMESTER);

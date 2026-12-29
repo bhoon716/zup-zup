@@ -79,14 +79,14 @@ public class UserController {
     public ResponseEntity<Void> sendVerificationCode(
             @Valid @RequestBody EmailRequest request, HttpServletRequest httpRequest) {
         userService.sendVerificationCode(new SendVerificationCodeCommand(request.getEmail()), ClientIp.resolve(httpRequest));
-        return ResponseEntity.ok(null);
+        return ResponseEntity.ok().build();
     }
 
     @PostMapping("/email/verify")
     public ResponseEntity<Void> verifyEmail(
             @Valid @RequestBody EmailVerificationRequest request) {
         userService.verifyEmail(new VerifyEmailCommand(request.getEmail(), request.getCode()));
-        return ResponseEntity.ok(null);
+        return ResponseEntity.ok().build();
     }
 
     @GetMapping("/me")
@@ -112,13 +112,13 @@ public class UserController {
     public ResponseEntity<Void> withdraw(HttpServletRequest request, HttpServletResponse response) {
         userService.withdraw();
         authSessionLogout.logoutAfterWithdrawal(request, response);
-        return ResponseEntity.ok(null);
+        return ResponseEntity.ok().build();
     }
 
     @DeleteMapping("/me/discord")
     public ResponseEntity<Void> unlinkDiscord() {
         userService.unlinkDiscord();
-        return ResponseEntity.ok(null);
+        return ResponseEntity.ok().build();
     }
 
     @GetMapping("/discord/authorize")

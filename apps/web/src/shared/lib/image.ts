@@ -17,14 +17,9 @@ export async function compressImage(
       img.src = event.target?.result as string;
       img.onload = () => {
         const canvas = document.createElement("canvas");
-        let width = img.width;
-        let height = img.height;
-
-        if (width > maxWidth) {
-          height = (height * maxWidth) / width;
-          width = maxWidth;
-        }
-
+        const scale = Math.min(1, maxWidth / img.width, 4096 / img.height);
+        const width = Math.max(1, Math.floor(img.width * scale));
+        const height = Math.max(1, Math.floor(img.height * scale));
         canvas.width = width;
         canvas.height = height;
 

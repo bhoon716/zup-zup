@@ -1,5 +1,4 @@
 import api from "@/shared/api/client";
-import type { AxiosRequestConfig } from "axios";
 import type {
   User,
   UserDeviceRequest,
@@ -10,19 +9,19 @@ import type {
   UserDeviceResponse,
 } from "@/shared/types/api";
 
+const usersPath = "/api/v1/users";
+
 export const completeOnboarding = async (request: OnboardingRequest): Promise<User> => {
-  const { data } = await api.post<User>("/api/v1/users/onboard", request);
+  const { data } = await api.post<User>(`${usersPath}/onboard`, request);
   return data;
 };
 
 export const sendVerificationCode = async (request: EmailRequest): Promise<void> => {
-  const { data } = await api.post<void>("/api/v1/users/email/code", request);
-  return data;
+  await api.post<void>(`${usersPath}/email/code`, request);
 };
 
 export const verifyEmail = async (request: EmailVerificationRequest): Promise<void> => {
-  const { data } = await api.post<void>("/api/v1/users/email/verify", request);
-  return data;
+  await api.post<void>(`${usersPath}/email/verify`, request);
 };
 
 interface MyProfileRequestOptions {
@@ -31,58 +30,49 @@ interface MyProfileRequestOptions {
 
 export const getMyProfile = async (options: MyProfileRequestOptions = {}): Promise<User> => {
   const { data } = options.silentAuthFailure
-    ? await api.get<User>("/api/v1/users/me", {
-        silentAuthFailure: true,
-      } as AxiosRequestConfig & { silentAuthFailure: boolean })
-    : await api.get<User>("/api/v1/users/me");
+    ? await api.get<User>(`${usersPath}/me`, { silentAuthFailure: true })
+    : await api.get<User>(`${usersPath}/me`);
   return data;
 };
 
 export const logout = async (): Promise<void> => {
-  const { data } = await api.post<void>("/api/auth/logout");
-  return data;
+  await api.post<void>("/api/auth/logout");
 };
 
 export const withdraw = async (): Promise<void> => {
-  const { data } = await api.delete<void>("/api/v1/users/me");
-  return data;
+  await api.delete<void>(`${usersPath}/me`);
 };
 
 export const getDevices = async (): Promise<UserDeviceResponse[]> => {
-  const { data } = await api.get<UserDeviceResponse[]>("/api/v1/users/devices");
+  const { data } = await api.get<UserDeviceResponse[]>(`${usersPath}/devices`);
   return data;
 };
 
 export const registerDevice = async (request: UserDeviceRequest): Promise<void> => {
-  const { data } = await api.post<void>("/api/v1/users/devices", request);
-  return data;
+  await api.post<void>(`${usersPath}/devices`, request);
 };
 
 export const deleteDevice = async (id: number): Promise<void> => {
-  const { data } = await api.delete<void>(`/api/v1/users/devices/${id}`);
-  return data;
+  await api.delete<void>(`${usersPath}/devices/${id}`);
 };
 
 export const unregisterDevice = async (token: string): Promise<void> => {
-  const { data } = await api.delete<void>("/api/v1/users/devices", { data: { token } });
-  return data;
+  await api.delete<void>(`${usersPath}/devices`, { data: { token } });
 };
 
 export const updateSettings = async (request: UserSettingsRequest): Promise<User> => {
-  const { data } = await api.patch<User>("/api/v1/users/settings", request);
+  const { data } = await api.patch<User>(`${usersPath}/settings`, request);
   return data;
 };
 
 export const unlinkDiscord = async (): Promise<void> => {
-  const { data } = await api.delete<void>("/api/v1/users/me/discord");
-  return data;
+  await api.delete<void>(`${usersPath}/me/discord`);
 };
 
 export const sendTestNotification = async (): Promise<void> => {
-  const { data } = await api.post<void>("/api/v1/notifications/test");
-  return data;
+  await api.post<void>("/api/v1/notifications/test");
 };
 
 export const sendOnboardingTestNotification = async (request: OnboardingRequest): Promise<void> => {
-  await api.post<void>("/api/v1/users/notifications/test/onboarding", request);
+  await api.post<void>(`${usersPath}/notifications/test/onboarding`, request);
 };

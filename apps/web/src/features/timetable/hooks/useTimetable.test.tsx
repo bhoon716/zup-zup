@@ -28,8 +28,8 @@ vi.mock("sonner", () => ({
 }));
 
 const mockTimetables = [
-  { id: 1, name: "Default", primary: true },
-  { id: 2, name: "Secondary", primary: false },
+  { id: 1, name: "Default", primary: true, courseCount: 0 },
+  { id: 2, name: "Secondary", primary: false, courseCount: 0 },
 ];
 
 const mockDetail = {
@@ -70,7 +70,7 @@ describe("useTimetable hooks", () => {
     const client = createTestQueryClient();
     const key = ["timetables"];
     client.setQueryData(key, []);
-    const created = { id: 3, name: "새 시간표", primary: true };
+    const created = { id: 3, name: "새 시간표", primary: true, courseCount: 0 };
     const requests: unknown[] = [];
     server.use(
       http.post("*/api/v1/timetables", async ({ request }) => {
@@ -103,7 +103,7 @@ describe("useTimetable hooks", () => {
   });
 
   it("useTimetableDetail does not fetch when disabled", async () => {
-    const spy = vi.spyOn(timetableApi.timetableApi, "getTimetable");
+    const spy = vi.spyOn(timetableApi, "getTimetable");
     const queryClient = createTestQueryClient();
     const wrapper = createQueryWrapper(queryClient);
     renderHook(() => useTimetableDetail(1, false), { wrapper });
@@ -193,9 +193,7 @@ describe("useTimetable hooks", () => {
 
   it("useAddCustomSchedule shows the server error message when adding fails", async () => {
     const error = { response: { data: { message: "시간이 겹치는 일정이 있습니다." } } };
-    const addCustomScheduleSpy = vi
-      .spyOn(timetableApi.timetableApi, "addCustomSchedule")
-      .mockRejectedValue(error);
+    const addCustomScheduleSpy = vi.spyOn(timetableApi, "addCustomSchedule").mockRejectedValue(error);
     const queryClient = createTestQueryClient();
     const wrapper = createQueryWrapper(queryClient);
     const { result } = renderHook(() => useAddCustomSchedule(), { wrapper });

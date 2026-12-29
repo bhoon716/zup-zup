@@ -1,4 +1,4 @@
-import type { TimetableResponse, CustomScheduleTimeResponse } from "@/shared/types/api";
+import type { TimetableContent, CustomScheduleTimeResponse } from "@/shared/types/api";
 import { formatDayOfWeek, formatClassroom } from "@/shared/lib/formatters";
 
 export const WEEK_DAYS = ["월", "화", "수", "목", "금", "토", "일"] as const;
@@ -73,7 +73,7 @@ export const isOverlapping = (s1: string, e1: string, s2: string, e2: string): b
   return start1 < end2 && start2 < end1;
 };
 
-export const getRenderingBlocks = (timetable: TimetableResponse): RenderingBlock[] => {
+export const getRenderingBlocks = (timetable: TimetableContent): RenderingBlock[] => {
   const flattened: RenderingBlock[] = [];
 
   timetable.courses?.forEach((entry) => {

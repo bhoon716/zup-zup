@@ -24,7 +24,7 @@ import { toast } from "sonner";
 import { reportClientError } from "@/shared/telemetry/client-error";
 
 const schema = z.object({
-  title: z.string().min(1, "과목명(일정 제목)을 입력해주세요."),
+  title: z.string().trim().min(1, "과목명(일정 제목)을 입력해주세요."),
   professor: z.string().optional(),
   classroom: z.string().optional(),
 });
@@ -128,6 +128,7 @@ export function CustomScheduleDialog({ timetableId, open, onOpenChange }: Custom
                 <div className="relative">
                   <Edit2 aria-hidden="true" className={fieldIconClassName} />
                   <Input
+                    maxLength={100}
                     {...register("title")}
                     id={`${formId}-title`}
                     aria-required="true"
@@ -149,6 +150,7 @@ export function CustomScheduleDialog({ timetableId, open, onOpenChange }: Custom
                 <div className="relative">
                   <User aria-hidden="true" className={fieldIconClassName} />
                   <Input
+                    maxLength={50}
                     {...register("professor")}
                     id={`${formId}-professor`}
                     className={fieldInputClassName}
@@ -162,6 +164,7 @@ export function CustomScheduleDialog({ timetableId, open, onOpenChange }: Custom
                 <div className="relative">
                   <MapPin aria-hidden="true" className={fieldIconClassName} />
                   <Input
+                    maxLength={100}
                     {...register("classroom")}
                     id={`${formId}-classroom`}
                     className={fieldInputClassName}

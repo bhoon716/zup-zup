@@ -1,7 +1,7 @@
 import { dashboardKey } from "@/shared/api/query-keys";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import * as scheduleApi from "@/features/schedule/api/schedule.api";
-import type { ScheduleResponse } from "@/shared/types/api";
+import type { ScheduleRequest, ScheduleResponse } from "@/shared/types/api";
 import type { PublicPageData } from "@/shared/lib/public-metadata";
 
 const SCHEDULE_QUERY_KEY = ["schedules"] as const;
@@ -46,7 +46,11 @@ export const useCreateSchedule = () => {
 
 export const useUpdateSchedule = () => {
   const onSuccess = useScheduleInvalidation();
-  return useMutation({ mutationFn: scheduleApi.updateSchedule, onSuccess });
+  return useMutation({
+    mutationFn: ({ id, request }: { id: number; request: ScheduleRequest }) =>
+      scheduleApi.updateSchedule(id, request),
+    onSuccess,
+  });
 };
 
 export const useDeleteSchedule = () => {

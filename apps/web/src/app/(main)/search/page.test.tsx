@@ -41,7 +41,7 @@ vi.mock("@/features/course/hooks/useCourses", () => ({
   useCourses: (...args: unknown[]) => mockUseCourses(...args),
 
   useSearchDefaultSemester: () => ({
-    data: { semester: "U211600010" },
+    data: { academicYear: "2027", semester: "U211600010" },
     isLoading: false,
   }),
 }));
@@ -87,6 +87,14 @@ describe("SearchPage", () => {
       hasNextPage: false,
       isFetchingNextPage: false,
     });
+  });
+
+  it("서버의 기본 학년도와 학기를 검색과 필터에 함께 적용한다", () => {
+    render(<SearchPage />);
+
+    const target = { academicYear: "2027", semester: "U211600010" };
+    expect(mockUseCourses.mock.lastCall?.[0]).toMatchObject(target);
+    expect(mockSearchBar.mock.lastCall?.[0].initialCondition).toMatchObject(target);
   });
 
   it.each([

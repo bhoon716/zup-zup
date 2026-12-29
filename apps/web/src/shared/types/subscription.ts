@@ -3,7 +3,7 @@ export interface Subscription {
   courseKey: string;
   courseName: string;
   professorName: string;
-  isActive: boolean;
+  active: boolean;
   createdAt: string;
 }
 

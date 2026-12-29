@@ -1,6 +1,6 @@
 "use client";
 
-import { localizedErrorMessage } from "@/shared/lib/error-message";
+import { getApiErrorMessage } from "@/shared/api/error-message";
 import { useEffect, useState, useRef } from "react";
 import { History, Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import { Suspense } from "react";
 
 import { compressImage, isSupportedImageType } from "@/shared/lib/image";
-import { MAX_FEEDBACK_ATTACHMENTS } from "@/features/feedback/feedback-limits";
+import { MAX_FEEDBACK_ATTACHMENTS, MAX_FEEDBACK_UPLOAD_BYTES } from "@/features/feedback/feedback-limits";
 import { buildFeedbackMetadata } from "@/features/feedback/feedback-metadata";
 import { useCreateFeedback } from "@/features/feedback/hooks/useFeedback";
 import { FeedbackCreateForm } from "@/features/feedback/components/feedback-create-form";
@@ -17,7 +17,7 @@ import { FeedbackCreateForm } from "@/features/feedback/components/feedback-crea
 function FeedbackWritePageContent() {
   const router = useRouter();
 
-  const [files, setFiles] = useState<File[]>([]);
+  const files = useRef<File[]>([]);
   const [previews, setPreviews] = useState<string[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const previewsRef = useRef<string[]>([]);
@@ -28,6 +28,7 @@ function FeedbackWritePageContent() {
   };
 
   useEffect(() => {
+    isMountedRef.current = true;
     return () => {
       isMountedRef.current = false;
       revokePreviewUrls(previewsRef.current);
@@ -39,36 +40,34 @@ function FeedbackWritePageContent() {
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const selectedFiles = Array.from(e.target.files || []);
+    e.target.value = "";
     if (selectedFiles.some((file) => !isSupportedImageType(file))) {
       toast.error("JPEG 또는 PNG 이미지만 첨부할 수 있습니다.");
       return;
     }
-    if (files.length + selectedFiles.length > MAX_FEEDBACK_ATTACHMENTS) {
+    if (files.current.length + selectedFiles.length > MAX_FEEDBACK_ATTACHMENTS) {
       toast.error(`최대 ${MAX_FEEDBACK_ATTACHMENTS}장까지만 첨부할 수 있습니다.`);
       return;
     }
 
-    const compressedFiles: File[] = [];
-    const newPreviews: string[] = [];
-
     try {
-      await Promise.all(
-        selectedFiles.map(async (file) => {
-          const compressed = await compressImage(file);
-          compressedFiles.push(compressed);
-          newPreviews.push(URL.createObjectURL(compressed));
-        }),
-      );
-      if (!isMountedRef.current) {
-        revokePreviewUrls(newPreviews);
+      const compressedFiles = await Promise.all(selectedFiles.map((file) => compressImage(file)));
+      if (!isMountedRef.current) return;
+      const nextFiles = [...files.current, ...compressedFiles];
+      if (nextFiles.length > MAX_FEEDBACK_ATTACHMENTS) {
+        toast.error(`최대 ${MAX_FEEDBACK_ATTACHMENTS}장까지만 첨부할 수 있습니다.`);
         return;
       }
-      setFiles((prev) => [...prev, ...compressedFiles]);
+      if (nextFiles.reduce((sum, file) => sum + file.size, 0) > MAX_FEEDBACK_UPLOAD_BYTES) {
+        toast.error("압축 후 첨부 이미지의 총 용량은 10MB 이하여야 합니다.");
+        return;
+      }
+      const newPreviews = compressedFiles.map((file) => URL.createObjectURL(file));
+      files.current = nextFiles;
       const nextPreviews = [...previewsRef.current, ...newPreviews];
       previewsRef.current = nextPreviews;
       setPreviews(nextPreviews);
     } catch {
-      revokePreviewUrls(newPreviews);
       toast.error("이미지 처리 중 오류가 발생했습니다.");
     }
   };
@@ -80,7 +79,7 @@ function FeedbackWritePageContent() {
     }
     const nextPreviews = previewsRef.current.filter((_, i) => i !== index);
     previewsRef.current = nextPreviews;
-    setFiles((prev) => prev.filter((_, i) => i !== index));
+    files.current = files.current.filter((_, i) => i !== index);
     setPreviews(nextPreviews);
   };
 
@@ -92,19 +91,16 @@ function FeedbackWritePageContent() {
     try {
       const metaInfo = buildFeedbackMetadata(navigator.platform, navigator.language);
 
-      await createFeedbackMutation.mutateAsync({ request: { ...values, metaInfo }, files });
+      await createFeedbackMutation.mutateAsync({ request: { ...values, metaInfo }, files: files.current });
 
       toast.success("소중한 의견 감사합니다!");
       revokePreviewUrls(previewsRef.current);
       previewsRef.current = [];
-      setFiles([]);
+      files.current = [];
       setPreviews([]);
       router.push("/feedback");
     } catch (error: unknown) {
-      const errorMessage = localizedErrorMessage(
-        error instanceof Error && error.message,
-        "피드백 전송에 실패했습니다.",
-      );
+      const errorMessage = getApiErrorMessage(error, "피드백 전송에 실패했습니다.");
       toast.error(errorMessage);
     }
   };

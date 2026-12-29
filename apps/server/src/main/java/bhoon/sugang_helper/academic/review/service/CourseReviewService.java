@@ -17,7 +17,9 @@ import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -65,10 +67,18 @@ public class CourseReviewService {
     public Page<ReviewResponse> getReviews(String courseKey, Pageable pageable) {
         Long currentUserId = currentUserQuery.findCurrentUser().map(UserIdentity::id).orElse(null);
         CourseReference course = requireCourse(courseKey);
-        Pageable boundedPageable = PageableGuard.requireBounded(pageable);
+        Pageable boundedPageable = reviewPage(PageableGuard.requireBounded(pageable));
         List<String> courseKeys = courseReviewCatalog.findReviewCourseKeys(course);
         return reviewRepository.findByCourseKeysWithMyReviewFirst(courseKeys, currentUserId, boundedPageable)
                 .map(review -> ReviewResponse.from(review, currentUserId));
+    }
+
+    private Pageable reviewPage(Pageable pageable) {
+        Sort sort = pageable.getSortOr(Sort.by("createdAt").descending());
+        if (sort.getOrderFor("id") == null) {
+            sort = sort.and(Sort.by("id").descending());
+        }
+        return PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), sort);
     }
 
     @Transactional

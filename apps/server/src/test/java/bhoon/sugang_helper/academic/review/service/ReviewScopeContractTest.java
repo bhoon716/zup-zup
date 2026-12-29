@@ -31,6 +31,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 @DataJpaTest
@@ -61,6 +62,22 @@ class ReviewScopeContractTest {
         UserIdentity user = new UserIdentity(1L, false);
         when(users.requireCurrentUser()).thenReturn(user);
         when(users.findCurrentUser()).thenReturn(Optional.of(user));
+    }
+
+    @Test
+    @DisplayName("본인 리뷰를 먼저 두고 나머지 리뷰에는 요청한 별점 정렬 방향을 적용한다")
+    void sortsOtherReviewsByRating() {
+        saveCourse(CURRENT, SUBJECT, "김교수");
+        saveReview(CURRENT, 1L, 3);
+        saveReview(CURRENT, 2L, 5);
+        saveReview(CURRENT, 3L, 1);
+        Sort rating = Sort.by("rating");
+
+        var ascending = reviewService.getReviews(CURRENT, PageRequest.of(0, 10, rating.ascending()));
+        var descending = reviewService.getReviews(CURRENT, PageRequest.of(0, 10, rating.descending()));
+
+        assertThat(ascending).extracting(ReviewResponse::rating).containsExactly(3, 1, 5);
+        assertThat(descending).extracting(ReviewResponse::rating).containsExactly(3, 5, 1);
     }
 
     @ParameterizedTest

@@ -1,8 +1,7 @@
-import { localizedErrorMessage } from "@/shared/lib/error-message";
+import { getApiErrorMessage } from "@/shared/api/error-message";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import * as subscriptionApi from "@/features/subscription/api/subscription.api";
 import { toast } from "sonner";
-import { type AxiosError } from "axios";
 
 import { useUser } from "@/features/user/hooks/useUser";
 import type { User } from "@/shared/types/api";
@@ -35,8 +34,8 @@ function useSubscriptionMutation<Input, Result>(
       void queryClient.invalidateQueries({ queryKey: subscriptionKey });
       toast.success(success);
     },
-    onError: (error: AxiosError<{ message: string }>) => {
-      toast.error(localizedErrorMessage(error.response?.data?.message, failure));
+    onError: (error) => {
+      toast.error(getApiErrorMessage(error, failure));
     },
   });
 }

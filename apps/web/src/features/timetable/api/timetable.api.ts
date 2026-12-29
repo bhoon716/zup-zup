@@ -1,62 +1,51 @@
 import api from "@/shared/api/client";
 import type {
-  TimetableListResponse,
+  TimetableResponse,
   TimetableDetailResponse,
   TimetableRequest,
   CustomScheduleRequest,
 } from "@/shared/types/api";
 
-const BASE_URL = "/api/v1/timetables";
+const timetablesPath = "/api/v1/timetables";
 
-export const timetableApi = {
-  getTimetables: async () => {
-    const { data } = await api.get<TimetableListResponse[]>(BASE_URL);
-    return data;
-  },
+export const getTimetables = async (): Promise<TimetableResponse[]> => {
+  const { data } = await api.get<TimetableResponse[]>(timetablesPath);
+  return data;
+};
 
-  getTimetable: async (id: number) => {
-    const { data } = await api.get<TimetableDetailResponse>(`${BASE_URL}/${id}`);
-    return data;
-  },
+export const getTimetable = async (id: number): Promise<TimetableDetailResponse> => {
+  const { data } = await api.get<TimetableDetailResponse>(`${timetablesPath}/${id}`);
+  return data;
+};
 
-  createTimetable: async (data: TimetableRequest) => {
-    const payload = {
-      name: data.name,
-      isPrimary: data.isPrimary ?? data.primary ?? false,
-    };
-    const { data: responseData } = await api.post<TimetableListResponse>(BASE_URL, payload);
-    return responseData;
-  },
+export const createTimetable = async (request: TimetableRequest): Promise<TimetableResponse> => {
+  const { data } = await api.post<TimetableResponse>(timetablesPath, request);
+  return data;
+};
 
-  setPrimary: async (id: number) => {
-    const { data } = await api.patch<void>(`${BASE_URL}/${id}/primary`);
-    return data;
-  },
+export const setPrimary = async (id: number): Promise<void> => {
+  await api.patch<void>(`${timetablesPath}/${id}/primary`);
+};
 
-  deleteTimetable: async (id: number) => {
-    const { data } = await api.delete<void>(`${BASE_URL}/${id}`);
-    return data;
-  },
+export const deleteTimetable = async (id: number): Promise<void> => {
+  await api.delete<void>(`${timetablesPath}/${id}`);
+};
 
-  addCourse: async (timetableId: number, courseKey: string) => {
-    const { data } = await api.post<void>(`${BASE_URL}/${timetableId}/courses`, { courseKey });
-    return data;
-  },
+export const addCourse = async (timetableId: number, courseKey: string): Promise<void> => {
+  await api.post<void>(`${timetablesPath}/${timetableId}/courses`, { courseKey });
+};
 
-  removeCourse: async (timetableId: number, courseKey: string) => {
-    const { data } = await api.delete<void>(
-      `${BASE_URL}/${timetableId}/courses/${encodeURIComponent(courseKey)}`,
-    );
-    return data;
-  },
+export const removeCourse = async (timetableId: number, courseKey: string): Promise<void> => {
+  await api.delete<void>(`${timetablesPath}/${timetableId}/courses/${encodeURIComponent(courseKey)}`);
+};
 
-  addCustomSchedule: async (timetableId: number, data: CustomScheduleRequest) => {
-    const { data: responseData } = await api.post<void>(`${BASE_URL}/${timetableId}/custom-schedules`, data);
-    return responseData;
-  },
+export const addCustomSchedule = async (
+  timetableId: number,
+  request: CustomScheduleRequest,
+): Promise<void> => {
+  await api.post<void>(`${timetablesPath}/${timetableId}/custom-schedules`, request);
+};
 
-  removeCustomSchedule: async (timetableId: number, scheduleId: number) => {
-    const { data } = await api.delete<void>(`${BASE_URL}/${timetableId}/custom-schedules/${scheduleId}`);
-    return data;
-  },
+export const removeCustomSchedule = async (timetableId: number, scheduleId: number): Promise<void> => {
+  await api.delete<void>(`${timetablesPath}/${timetableId}/custom-schedules/${scheduleId}`);
 };

@@ -38,7 +38,7 @@ public class CourseCrawlerTargetService implements CrawlerTargets, TrackedSemest
     @Transactional(readOnly = true)
     public SearchDefaultSemesterResponse getSearchDefaultSemester() {
         CrawlerSetting setting = resolveCurrentSetting();
-        return SearchDefaultSemesterResponse.of(setting.getTargetSemester());
+        return SearchDefaultSemesterResponse.of(setting.getTargetYear(), setting.getTargetSemester());
     }
 
     @Transactional

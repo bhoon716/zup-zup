@@ -225,6 +225,9 @@ public class CourseSearchCondition {
             return;
         }
         for (String credit : credits) {
+            if (CourseSearchCriteria.FOUR_OR_MORE_CREDITS.equals(credit)) {
+                continue;
+            }
             if (credit == null) {
                 throw invalidInput(CREDITS_FIELD);
             }

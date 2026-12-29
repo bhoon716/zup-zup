@@ -1,8 +1,8 @@
-import { localizedErrorMessage } from "@/shared/lib/error-message";
+import { getApiErrorMessage } from "@/shared/api/error-message";
 import { useQuery, useMutation, useMutationState, useQueryClient } from "@tanstack/react-query";
 import * as wishlistApi from "@/features/wishlist/api/wishlist.api";
 import { toast } from "sonner";
-import { CanceledError, type AxiosError } from "axios";
+import { CanceledError } from "axios";
 import { useAuthStore } from "@/features/auth/store/useAuthStore";
 import type { User, WishlistResponse } from "@/shared/types/api";
 
@@ -43,10 +43,7 @@ export const useSetWishlist = () => {
     },
     onError: (err, intent) => {
       if (!isCurrentSession(intent)) return;
-      const message = localizedErrorMessage(
-        (err as AxiosError<{ message: string }>).response?.data?.message,
-        "좋아요 상태 변경에 실패했습니다",
-      );
+      const message = getApiErrorMessage(err, "좋아요 상태 변경에 실패했습니다");
       toast.error(message);
     },
     onSuccess: async (saved, intent) => {

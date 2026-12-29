@@ -1,5 +1,5 @@
 import { announcementsKey } from "@/shared/api/query-keys";
-import { localizedErrorMessage } from "@/shared/lib/error-message";
+import { getApiErrorMessage } from "@/shared/api/error-message";
 import {
   type QueryClient,
   keepPreviousData,
@@ -7,7 +7,6 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { type AxiosError } from "axios";
 import { toast } from "sonner";
 import * as adminApi from "@/features/admin/api/admin.api";
 import type { AnnouncementDetailResponse, AnnouncementRequest, PageResponse } from "@/shared/types/api";
@@ -36,10 +35,8 @@ function useAnnouncementMutation<Input, Result>(
       void queryClient.invalidateQueries({ queryKey: announcementsKey });
       toast.success(`공지사항을 ${action}했습니다.`);
     },
-    onError: (error: AxiosError<{ message: string }>) => {
-      toast.error(
-        localizedErrorMessage(error.response?.data?.message, `공지사항 ${action} 중 오류가 발생했습니다.`),
-      );
+    onError: (error) => {
+      toast.error(getApiErrorMessage(error, `공지사항 ${action} 중 오류가 발생했습니다.`));
     },
   });
 }

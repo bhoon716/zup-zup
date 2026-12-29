@@ -23,12 +23,6 @@ vi.mock("../time-table-selector", () => ({
   TimeTableSelector: () => <div data-testid="time-table-selector">시간표</div>,
 }));
 
-vi.mock("@/features/timetable/api/timetable.api", () => ({
-  timetableApi: {
-    getTimetable: vi.fn(),
-  },
-}));
-
 vi.mock("@/features/auth/store/useAuthStore", () => ({
   useAuthStore: (selector: (state: { setLoginModalOpen: (open: boolean) => void }) => unknown) =>
     selector({ setLoginModalOpen: mockSetLoginModalOpen }),

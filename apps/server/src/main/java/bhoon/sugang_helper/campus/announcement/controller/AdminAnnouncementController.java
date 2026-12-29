@@ -3,11 +3,12 @@ package bhoon.sugang_helper.campus.announcement.controller;
 import bhoon.sugang_helper.campus.announcement.dto.request.AnnouncementRequest;
 import bhoon.sugang_helper.campus.announcement.dto.response.AnnouncementDetailResponse;
 import bhoon.sugang_helper.campus.announcement.service.AnnouncementService;
+import bhoon.sugang_helper.common.api.web.PageableGuard;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PagedModel;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -34,7 +35,7 @@ public class AdminAnnouncementController {
     @GetMapping
     public ResponseEntity<PagedModel<AnnouncementDetailResponse>> getAnnouncements(
             Pageable pageable) {
-        Pageable fixedPageable = PageRequest.of(pageable.getPageNumber(), ANNOUNCEMENTS_PER_PAGE);
+        Pageable fixedPageable = PageableGuard.fixedSize(pageable.getPageNumber(), ANNOUNCEMENTS_PER_PAGE, Sort.unsorted());
         Page<AnnouncementDetailResponse> response = announcementService.getAdminAnnouncements(fixedPageable);
         return ResponseEntity.ok(new PagedModel<>(response));
     }
@@ -62,6 +63,6 @@ public class AdminAnnouncementController {
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteAnnouncement(@PathVariable Long id) {
         announcementService.deleteAnnouncement(id);
-        return ResponseEntity.ok(null);
+        return ResponseEntity.ok().build();
     }
 }

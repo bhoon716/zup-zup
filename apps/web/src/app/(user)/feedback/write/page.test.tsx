@@ -3,6 +3,7 @@ import type { ChangeEventHandler, RefObject } from "react";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { toast } from "sonner";
 import FeedbackWritePage from "./page";
 
 type FormValues = {
@@ -27,6 +28,8 @@ const { mockCompressImage, mockCreateFeedback, mockCreateObjectUrl, mockPush, mo
     mockPush: vi.fn(),
     mockRevokeObjectUrl: vi.fn(),
   }));
+
+vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: mockPush }),
@@ -101,6 +104,20 @@ describe("FeedbackWritePage attachment previews", () => {
       configurable: true,
       value: originalRevokeObjectUrl,
     });
+  });
+
+  it("압축한 이미지의 누적 크기가 10MB를 초과하면 기존 첨부만 유지한다", async () => {
+    render(<FeedbackWritePage />);
+    const file = new File(["image"], "feedback.png", { type: "image/png" });
+    mockCompressImage.mockResolvedValue({ size: 6 * 1024 * 1024 });
+
+    const input = screen.getByLabelText("이미지 선택");
+    fireEvent.change(input, { target: { files: [file] } });
+    await waitFor(() => expect(mockCreateObjectUrl).toHaveBeenCalledTimes(1));
+    fireEvent.change(input, { target: { files: [file] } });
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("10MB")));
+    expect(mockCreateObjectUrl).toHaveBeenCalledTimes(1);
   });
 
   it("페이지를 벗어나면 모든 미리보기 Blob URL을 해제한다", async () => {

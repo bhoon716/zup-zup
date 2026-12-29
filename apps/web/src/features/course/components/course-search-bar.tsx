@@ -98,6 +98,7 @@ export const CourseSearchBar = memo(function CourseSearchBar({
                 type="search"
                 aria-label="강의명"
                 placeholder="강의명"
+                maxLength={100}
                 value={keyword}
                 onChange={(e) => setKeyword(e.target.value)}
                 onFocus={() => {

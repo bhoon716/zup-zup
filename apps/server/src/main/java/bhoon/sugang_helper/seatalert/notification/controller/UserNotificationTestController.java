@@ -7,21 +7,23 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
+@RequestMapping("/api/v1")
 @RequiredArgsConstructor
 public class UserNotificationTestController {
 
     private final UserNotificationTestService notificationTestService;
 
-    @PostMapping({"/api/v1/notifications/test", "/api/v1/users/notifications/test"})
+    @PostMapping({"/notifications/test", "/users/notifications/test"})
     public ResponseEntity<Void> sendTestNotification() {
         notificationTestService.sendTestNotification();
-        return ResponseEntity.ok(null);
+        return ResponseEntity.ok().build();
     }
 
-    @PostMapping("/api/v1/users/notifications/test/onboarding")
+    @PostMapping("/users/notifications/test/onboarding")
     public ResponseEntity<Void> sendOnboardingTestNotification(
             @Valid @RequestBody OnboardingNotificationTestRequest request) {
         notificationTestService.sendOnboardingTestNotification(request.notificationEmail(), request.selectedChannels());

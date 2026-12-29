@@ -12,7 +12,6 @@ import jakarta.validation.Valid;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.Resource;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
@@ -43,7 +42,6 @@ public class FeedbackController {
             @Valid @RequestPart("feedback") FeedbackCreateRequest request,
             @RequestPart(value = "files", required = false) List<MultipartFile> files,
             HttpServletRequest httpRequest) {
-
         Long feedbackId = feedbackService.createFeedbackForCurrentUser(
                 request, files, ClientIp.resolve(httpRequest));
         return ResponseEntity.status(HttpStatus.CREATED)
@@ -53,8 +51,7 @@ public class FeedbackController {
     @GetMapping("/me")
     public ResponseEntity<PagedModel<FeedbackResponse>> getMyFeedbacks(
             @PageableDefault(sort = {"createdAt", "id"}, direction = Sort.Direction.DESC) Pageable pageable) {
-        Pageable fixedPageable = PageableGuard.requireBounded(
-                PageRequest.of(pageable.getPageNumber(), FEEDBACKS_PER_PAGE, pageable.getSort()));
+        Pageable fixedPageable = PageableGuard.fixedSize(pageable, FEEDBACKS_PER_PAGE);
 
         return ResponseEntity.ok(new PagedModel<>(feedbackService.getMyFeedbacksForCurrentUser(fixedPageable)));
     }
@@ -62,7 +59,6 @@ public class FeedbackController {
     @GetMapping("/{feedbackId}")
     public ResponseEntity<FeedbackDetailResponse> getMyFeedbackDetail(
             @PathVariable Long feedbackId) {
-
         return ResponseEntity.ok(feedbackService.getMyFeedbackDetailForCurrentUser(feedbackId));
     }
 
@@ -74,7 +70,6 @@ public class FeedbackController {
 
     @DeleteMapping("/{feedbackId}")
     public ResponseEntity<Void> deleteFeedback(@PathVariable Long feedbackId) {
-
         feedbackService.deleteCurrentUsersFeedback(feedbackId);
         return ResponseEntity.noContent().build();
     }

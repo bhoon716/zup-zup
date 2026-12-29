@@ -6,6 +6,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 
 public final class PageableGuard {
 
@@ -24,11 +25,17 @@ public final class PageableGuard {
     }
 
     public static Pageable fixedSize(Pageable pageable, int pageSize) {
-        if (pageable == null || !pageable.isPaged() || pageable.getPageNumber() < 0) {
+        if (pageable == null || !pageable.isPaged()) {
             throw new CustomException(ErrorCode.INVALID_INPUT, "페이지 번호는 0 이상이어야 합니다.");
         }
-        return requireBounded(PageRequest.of(pageable.getPageNumber(), pageSize, pageable.getSort()),
-                pageSize, DEFAULT_MAX_OFFSET);
+        return fixedSize(pageable.getPageNumber(), pageSize, pageable.getSort());
+    }
+
+    public static Pageable fixedSize(int page, int pageSize, Sort sort) {
+        if (page < 0) {
+            throw new CustomException(ErrorCode.INVALID_INPUT, "페이지 번호는 0 이상이어야 합니다.");
+        }
+        return requireBounded(PageRequest.of(page, pageSize, sort), pageSize, DEFAULT_MAX_OFFSET);
     }
 
     public static Pageable requireBounded(Pageable pageable) {

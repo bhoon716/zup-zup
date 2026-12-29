@@ -71,7 +71,6 @@ public class AdminFeedbackController {
     public ResponseEntity<Void> updateFeedbackStatus(
             @PathVariable Long feedbackId,
             @Valid @RequestBody FeedbackStatusUpdateRequest request) {
-
         adminFeedbackService.updateFeedbackStatusForCurrentAdmin(feedbackId, request);
         return ResponseEntity.ok().build();
     }
@@ -80,7 +79,6 @@ public class AdminFeedbackController {
     public ResponseEntity<Long> createReply(
             @PathVariable Long feedbackId,
             @Valid @RequestBody FeedbackReplyCreateRequest request) {
-
         Long replyId = adminFeedbackService.createFeedbackReplyForCurrentAdmin(feedbackId, request);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(replyId);
@@ -90,7 +88,6 @@ public class AdminFeedbackController {
     public ResponseEntity<Void> updateReply(
             @PathVariable Long replyId,
             @Valid @RequestBody FeedbackReplyUpdateRequest request) {
-
         adminFeedbackService.updateFeedbackReplyForCurrentAdmin(replyId, request);
         return ResponseEntity.ok().build();
     }
@@ -98,9 +95,7 @@ public class AdminFeedbackController {
     @DeleteMapping("/reply/{replyId}")
     public ResponseEntity<Void> deleteReply(
             @PathVariable Long replyId) {
-
         adminFeedbackService.deleteFeedbackReplyForCurrentAdmin(replyId);
         return ResponseEntity.noContent().build();
     }
-
 }

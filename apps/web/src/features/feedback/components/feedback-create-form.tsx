@@ -14,8 +14,16 @@ import { MAX_FEEDBACK_ATTACHMENTS } from "@/features/feedback/feedback-limits";
 
 const formSchema = z.object({
   type: z.enum(["BUG", "SUGGESTION", "OTHER"] as const),
-  title: z.string().min(2, "제목은 2자 이상 입력해주세요.").max(100, "제목은 100자 이하로 입력해주세요."),
-  content: z.string().min(5, "내용을 더 자세히 적어주세요.").max(1000, "내용은 1000자 이하로 입력해주세요."),
+  title: z
+    .string()
+    .trim()
+    .min(2, "제목은 2자 이상 입력해주세요.")
+    .max(100, "제목은 100자 이하로 입력해주세요."),
+  content: z
+    .string()
+    .trim()
+    .min(5, "내용을 더 자세히 적어주세요.")
+    .max(1000, "내용은 1000자 이하로 입력해주세요."),
 });
 
 type FormValues = z.infer<typeof formSchema>;
@@ -46,15 +54,10 @@ export function FeedbackCreateForm({
     },
   });
 
-  const handleSubmit = async (values: FormValues) => {
-    await onSubmit(values);
-    form.reset();
-  };
-
   return (
     <div>
       <Form {...form}>
-        <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-6">
+        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
           <FormField
             control={form.control}
             name="type"

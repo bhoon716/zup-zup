@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { isOverlapping, getRenderingBlocks, mergeAdjacentSchedules } from "./timetable";
-import { type TimetableResponse } from "@/shared/types/api";
+import { type TimetableContent } from "@/shared/types/api";
 
 describe("Timetable Utils", () => {
   describe("isOverlapping", () => {
@@ -17,10 +17,9 @@ describe("Timetable Utils", () => {
   });
 
   describe("getRenderingBlocks", () => {
-    const mockTimetable: TimetableResponse = {
+    const mockTimetable: TimetableContent = {
       id: 1,
       name: "Test Timetable",
-      primary: true,
       courses: [
         {
           courseKey: "COURSE1",
@@ -93,7 +92,7 @@ describe("Timetable Utils", () => {
     });
 
     it("should zero-pad overlap times and merge identical overlap regions", () => {
-      const paddedOverlapTimetable: TimetableResponse = {
+      const paddedOverlapTimetable: TimetableContent = {
         ...mockTimetable,
         courses: [
           {

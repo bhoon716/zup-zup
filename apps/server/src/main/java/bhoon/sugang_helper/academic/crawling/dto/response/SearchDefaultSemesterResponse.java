@@ -8,9 +8,10 @@ import lombok.Getter;
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
 public class SearchDefaultSemesterResponse {
 
+    private final String academicYear;
     private final String semester;
 
-    public static SearchDefaultSemesterResponse of(String semester) {
-        return new SearchDefaultSemesterResponse(semester);
+    public static SearchDefaultSemesterResponse of(String academicYear, String semester) {
+        return new SearchDefaultSemesterResponse(academicYear, semester);
     }
 }

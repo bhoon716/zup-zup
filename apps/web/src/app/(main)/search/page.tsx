@@ -5,7 +5,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { CourseSearchBar } from "@/features/course/components/course-search-bar";
 import { CourseTable } from "@/features/course/components/course-table";
 import { CourseTableSkeleton } from "@/features/course/components/course-table-skeleton";
-import { type CourseSortOption } from "@/features/course/lib/course-sort";
+import type { CourseSortOption } from "@/shared/types/api";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
@@ -34,6 +34,7 @@ function MobileKeywordSearch({ initialKeyword, isLoading, onSearch }: MobileKeyw
       <div className="relative min-w-0 flex-1">
         <Input
           type="search"
+          maxLength={100}
           aria-label="강의명"
           placeholder="강의명"
           value={keyword}

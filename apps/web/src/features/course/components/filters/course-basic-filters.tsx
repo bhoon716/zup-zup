@@ -18,6 +18,10 @@ export function CourseBasicFilters({
   setCondition,
   idBasePrefix = "course-basic",
 }: CourseBasicFiltersProps) {
+  const years =
+    condition.academicYear && !YEARS.includes(condition.academicYear)
+      ? [condition.academicYear, ...YEARS]
+      : YEARS;
   const academicYearSelectId = `${idBasePrefix}-academic-year-select`;
   const semesterSelectId = `${idBasePrefix}-semester-select`;
   const professorId = `${idBasePrefix}-professor`;
@@ -69,7 +73,7 @@ export function CourseBasicFilters({
               <SelectValue placeholder="- 선택 -" />
             </SelectTrigger>
             <SelectContent id={`${academicYearSelectId}-content`}>
-              {YEARS.map((year) => (
+              {years.map((year) => (
                 <SelectItem key={year} value={year}>
                   {year}
                 </SelectItem>
@@ -110,6 +114,7 @@ export function CourseBasicFilters({
             교수명
           </Label>
           <Input
+            maxLength={100}
             id={professorId}
             aria-describedby={`${professorId}-hint`}
             value={localProf}
@@ -132,6 +137,7 @@ export function CourseBasicFilters({
             학과명
           </Label>
           <Input
+            maxLength={100}
             id={departmentId}
             aria-describedby={`${departmentId}-hint`}
             value={localDept}

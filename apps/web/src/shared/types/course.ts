@@ -100,6 +100,9 @@ export interface ScheduleCondition {
   endTime: string;
 }
 
+export type CourseSortOption = "name" | "popular" | "rating" | "current" | "available";
+export type CourseSortOrder = "asc" | "desc";
+
 export interface CourseSearchCondition {
   academicYear?: string;
   semester?: string;
@@ -125,13 +128,12 @@ export interface CourseSearchCondition {
   targetGrades?: string[];
   disclosure?: string;
   courseDirection?: string;
-  sortBy?: string;
-  sortOrder?: "asc" | "desc";
-  collegeId?: number;
-  departmentId?: number;
+  sortBy?: CourseSortOption;
+  sortOrder?: CourseSortOrder;
 }
 
 export interface SearchDefaultSemesterResponse {
+  academicYear?: string;
   semester: string;
 }
 

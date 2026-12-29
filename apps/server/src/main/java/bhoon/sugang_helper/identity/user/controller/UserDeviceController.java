@@ -41,19 +41,19 @@ public class UserDeviceController {
                 request.getP256dh(),
                 request.getAuth(),
                 request.getAlias()));
-        return ResponseEntity.ok(null);
+        return ResponseEntity.ok().build();
     }
 
     @DeleteMapping
     public ResponseEntity<Void> unregisterDevice(
             @Valid @RequestBody UserDeviceUnregisterRequest request) {
         userDeviceService.unregisterDevice(request.token());
-        return ResponseEntity.ok(null);
+        return ResponseEntity.ok().build();
     }
 
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteDevice(@PathVariable Long id) {
         userDeviceService.deleteDeviceById(id);
-        return ResponseEntity.ok(null);
+        return ResponseEntity.ok().build();
     }
 }

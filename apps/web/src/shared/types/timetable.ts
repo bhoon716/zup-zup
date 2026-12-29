@@ -30,29 +30,28 @@ export interface CustomScheduleResponse {
   schedules: CustomScheduleTimeResponse[];
 }
 
-export interface TimetableResponse {
+export interface TimetableContent {
   id: number;
   name: string;
-  primary: boolean;
   courses: TimetableEntryResponse[];
   customSchedules: CustomScheduleResponse[];
 }
 
-export interface TimetableDetailResponse extends TimetableResponse {
+export interface TimetableDetailResponse extends TimetableContent {
+  primary: boolean;
   totalCredits: string;
 }
 
-export interface TimetableListResponse {
+export interface TimetableResponse {
   id: number;
   name: string;
   primary: boolean;
-  courseCount?: number;
+  courseCount: number;
 }
 
 export interface TimetableRequest {
   name: string;
-  isPrimary?: boolean;
-  primary?: boolean;
+  isPrimary: boolean;
 }
 
 export interface CustomScheduleTimeRequest {

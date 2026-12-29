@@ -36,7 +36,6 @@ const wishlistItem = (courseKey: string): WishlistResponse => {
   const target = courseKey === otherSection.courseKey ? otherSection : course;
   return {
     id: target === otherSection ? 2 : 1,
-    userId: 1,
     courseKey,
     courseName: target.name,
     professor: target.professor ?? "",

@@ -31,13 +31,13 @@ public class AdminController {
     }
 
     @GetMapping("/notifications/traffic")
-    public List<Bucket> getNotificationTraffic(@RequestParam Range range) {
-        return notificationTraffic.findRecent(range);
+    public ResponseEntity<List<Bucket>> getNotificationTraffic(@RequestParam Range range) {
+        return ResponseEntity.ok(notificationTraffic.findRecent(range));
     }
 
     @PostMapping("/notifications/test")
     public ResponseEntity<Void> sendTestNotification() {
         adminService.sendTestNotification();
-        return ResponseEntity.ok(null);
+        return ResponseEntity.ok().build();
     }
 }

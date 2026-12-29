@@ -1,6 +1,5 @@
 export interface WishlistResponse {
   id: number;
-  userId?: number;
   courseKey: string;
   courseName: string;
   professor: string;

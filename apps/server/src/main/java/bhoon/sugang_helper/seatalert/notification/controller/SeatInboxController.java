@@ -29,7 +29,7 @@ public class SeatInboxController {
     private final SeatInboxService seatInboxService;
 
     @GetMapping
-    public PagedModel<SeatInboxItemResponse> getInbox(
+    public ResponseEntity<PagedModel<SeatInboxItemResponse>> getInbox(
             @RequestParam(defaultValue = "0") @Min(0) @Max(MAX_INBOX_PAGE) int page,
             @RequestParam(defaultValue = "INBOX") SeatInboxView view,
             @RequestParam(required = false) SeatInboxReadFilter read,
@@ -37,7 +37,8 @@ public class SeatInboxController {
             @RequestParam(required = false) String courseName,
             @RequestParam(required = false) String keyword,
             @RequestParam(defaultValue = "NEWEST") SeatInboxSort sort) {
-        return new PagedModel<>(seatInboxService.getInbox(view, read, type, courseName, keyword, sort, page));
+        var response = seatInboxService.getInbox(view, read, type, courseName, keyword, sort, page);
+        return ResponseEntity.ok(new PagedModel<>(response));
     }
 
     @PatchMapping("/{id}/read")

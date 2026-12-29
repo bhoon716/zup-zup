@@ -1,9 +1,8 @@
 import { timetableKeys } from "@/shared/api/query-keys";
-import { localizedErrorMessage } from "@/shared/lib/error-message";
+import { getApiErrorMessage } from "@/shared/api/error-message";
 import { queryOptions, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { timetableApi } from "@/features/timetable/api/timetable.api";
+import * as timetableApi from "@/features/timetable/api/timetable.api";
 import { toast } from "sonner";
-import { isAxiosError, type AxiosError } from "axios";
 import type { CustomScheduleRequest, User } from "@/shared/types/api";
 
 import { useAuthStore } from "@/features/auth/store/useAuthStore";
@@ -56,8 +55,8 @@ function useTimetableMutation<Input extends { timetableId: number }>(
       void queryClient.invalidateQueries({ queryKey: timetableKeys.detail(timetableId) });
       toast.success(success);
     },
-    onError: (error: AxiosError<{ message: string }>) => {
-      toast.error(localizedErrorMessage(error.response?.data?.message, failure));
+    onError: (error) => {
+      toast.error(getApiErrorMessage(error, failure));
     },
   });
 }
@@ -94,8 +93,7 @@ export const useRemoveCourseFromTimetable = () => {
     },
 
     onError: (error) => {
-      const message = isAxiosError<{ message?: unknown }>(error) ? error.response?.data?.message : undefined;
-      toast.error(localizedErrorMessage(message, "강의 삭제에 실패했습니다. 다시 시도해 주세요."));
+      toast.error(getApiErrorMessage(error, "강의 삭제에 실패했습니다. 다시 시도해 주세요."));
     },
   });
 };
