@@ -11,7 +11,13 @@ interface AdminOverviewProps {
   isSendingTest: boolean;
 }
 
-export function AdminOverview({ serverClock, onRefresh, isRefreshing, onSendTest, isSendingTest }: AdminOverviewProps) {
+export function AdminOverview({
+  serverClock,
+  onRefresh,
+  isRefreshing,
+  onSendTest,
+  isSendingTest,
+}: AdminOverviewProps) {
   return (
     <section className="bg-white border-b border-slate-100">
       <div className="mx-auto flex max-w-[1920px] flex-col justify-between gap-4 px-4 py-6 sm:gap-6 sm:px-6 sm:py-8 md:flex-row md:items-end lg:px-8">
@@ -20,7 +26,9 @@ export function AdminOverview({ serverClock, onRefresh, isRefreshing, onSendTest
             <div className="h-1 w-8 bg-primary rounded-full"></div>
             개요
           </div>
-          <h1 className="mb-2 text-2xl font-black tracking-tight text-slate-900 sm:text-3xl lg:text-4xl">시스템 현황 개요</h1>
+          <h1 className="mb-2 text-2xl font-black tracking-tight text-slate-900 sm:text-3xl lg:text-4xl">
+            시스템 현황 개요
+          </h1>
           <p className="text-slate-500 font-medium">
             서버 클럭: <span className="font-mono text-primary font-bold">{serverClock} (KST)</span>
           </p>
@@ -43,7 +51,11 @@ export function AdminOverview({ serverClock, onRefresh, isRefreshing, onSendTest
             onClick={onRefresh}
             disabled={isRefreshing}
           >
-            {isRefreshing ? <Loader2 aria-hidden="true" className="size-4 animate-spin" /> : <RefreshCcw aria-hidden="true" className="size-4" />}
+            {isRefreshing ? (
+              <Loader2 aria-hidden="true" className="size-4 animate-spin" />
+            ) : (
+              <RefreshCcw aria-hidden="true" className="size-4" />
+            )}
             {isRefreshing ? "새로고침 중…" : "데이터 새로고침"}
           </Button>
         </div>

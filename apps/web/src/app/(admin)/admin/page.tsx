@@ -8,7 +8,10 @@ import { AdminOverview } from "@/features/admin/components/admin-overview";
 import { AdminStatGroup } from "@/features/admin/components/admin-stat-group";
 import { AdminTrafficChart } from "@/features/admin/components/admin-traffic-chart";
 import { useSendTestNotification } from "@/features/admin/hooks/useAdminActions";
-import { useAdminDashboardSnapshot, useAdminNotificationTraffic } from "@/features/admin/hooks/useAdminDashboard";
+import {
+  useAdminDashboardSnapshot,
+  useAdminNotificationTraffic,
+} from "@/features/admin/hooks/useAdminDashboard";
 import { CRAWL_SEMESTER_OPTIONS } from "@/features/admin/lib/crawl-semester-options";
 import { formatRelative, formatTime, getStatusMeta } from "@/features/admin/lib/formatters";
 import type { AdminTrafficRange } from "@/shared/types/api";
@@ -67,14 +70,20 @@ export default function AdminDashboardPage() {
           </div>
           <h2 className="text-xl font-bold text-slate-900 mb-2">연결 오류</h2>
           <p className="text-sm text-slate-500 mb-8 leading-relaxed">
-            관리자 대시보드 데이터를 불러오지 못했습니다.<br />서버 상태를 확인하거나 잠시 후 다시 시도해 주세요.
+            관리자 대시보드 데이터를 불러오지 못했습니다.
+            <br />
+            서버 상태를 확인하거나 잠시 후 다시 시도해 주세요.
           </p>
           <Button
             onClick={handleRefresh}
             disabled={isRefreshing}
             className="w-full h-14 rounded-2xl bg-primary hover:bg-primary-dark transition-all text-base font-semibold"
           >
-            {isRefreshing ? <Loader2 aria-hidden="true" className="mr-2 h-5 w-5 animate-spin" /> : <RefreshCcw aria-hidden="true" className="mr-2 h-5 w-5" />}
+            {isRefreshing ? (
+              <Loader2 aria-hidden="true" className="mr-2 h-5 w-5 animate-spin" />
+            ) : (
+              <RefreshCcw aria-hidden="true" className="mr-2 h-5 w-5" />
+            )}
             {isRefreshing ? "새로고침 중…" : "다시 시도하기"}
           </Button>
         </div>
@@ -82,7 +91,10 @@ export default function AdminDashboardPage() {
     );
   }
 
-  const { overview, crawlTarget: { year, semester } } = snapshot;
+  const {
+    overview,
+    crawlTarget: { year, semester },
+  } = snapshot;
   const semesterLabel = CRAWL_SEMESTER_OPTIONS.find((option) => option.code === semester)?.label ?? semester;
   const status = getStatusMeta(overview.crawlingStatus);
 
@@ -102,11 +114,15 @@ export default function AdminDashboardPage() {
             <div>
               <dt className="text-xs font-medium text-slate-600 sm:text-sm">최근 크롤링</dt>
               <dd className="mt-1.5">
-                <span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-sm font-semibold ${status.badgeClass}`}>
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-sm font-semibold ${status.badgeClass}`}
+                >
                   <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
                   {status.label}
                 </span>
-                <span className="mt-1 block text-xs text-slate-600">{formatRelative(overview.lastCrawledAt)}</span>
+                <span className="mt-1 block text-xs text-slate-600">
+                  {formatRelative(overview.lastCrawledAt)}
+                </span>
               </dd>
             </div>
           </AdminStatGroup>
@@ -124,7 +140,9 @@ export default function AdminDashboardPage() {
                 <span className="block text-lg font-semibold tabular-nums text-slate-900">
                   {overview.totalActiveSubscriptions.toLocaleString("ko-KR")}건
                 </span>
-                <span className="block text-xs text-slate-600">{year}학년도 {semesterLabel}</span>
+                <span className="block text-xs text-slate-600">
+                  {year}학년도 {semesterLabel}
+                </span>
               </dd>
             </div>
           </AdminStatGroup>

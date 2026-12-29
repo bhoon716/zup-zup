@@ -3,7 +3,11 @@
 import { Loader2, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRef, useState } from "react";
-import { useSubscriptions, useUnsubscribe, useUnsubscribeAll } from "@/features/subscription/hooks/useSubscriptions";
+import {
+  useSubscriptions,
+  useUnsubscribe,
+  useUnsubscribeAll,
+} from "@/features/subscription/hooks/useSubscriptions";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import { CourseDetailDialog } from "@/features/course/components/course-detail-dialog";
@@ -20,7 +24,11 @@ export function SubscriptionList({ user }: { user: User }) {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const detailTrigger = useRef<HTMLButtonElement>(null);
 
-  const openCourseDetail = (sub: Subscription, { subjectCode, classNumber }: ReturnType<typeof parseCourseKey>, trigger: HTMLButtonElement) => {
+  const openCourseDetail = (
+    sub: Subscription,
+    { subjectCode, classNumber }: ReturnType<typeof parseCourseKey>,
+    trigger: HTMLButtonElement,
+  ) => {
     detailTrigger.current = trigger;
     const mapped: Course = {
       courseKey: sub.courseKey,
@@ -45,7 +53,9 @@ export function SubscriptionList({ user }: { user: User }) {
   if (isError && !subscriptions) {
     return (
       <div className="space-y-3 p-4 sm:p-5">
-        <p role="alert" className="text-sm text-muted-foreground">강의 구독을 불러오지 못했습니다.</p>
+        <p role="alert" className="text-sm text-muted-foreground">
+          강의 구독을 불러오지 못했습니다.
+        </p>
         <Button type="button" variant="outline" disabled={isFetching} onClick={() => void refetch()}>
           다시 불러오기
         </Button>
@@ -57,7 +67,9 @@ export function SubscriptionList({ user }: { user: User }) {
     return (
       <div className="p-4 sm:p-5">
         <p className="text-sm font-medium">구독 중인 강의가 없습니다.</p>
-        <p className="mt-1 break-keep text-sm text-muted-foreground">강의 검색에서 빈자리 알림을 신청할 수 있습니다.</p>
+        <p className="mt-1 break-keep text-sm text-muted-foreground">
+          강의 검색에서 빈자리 알림을 신청할 수 있습니다.
+        </p>
         <Button asChild variant="outline" className="mt-4">
           <Link href="/search">강의 검색</Link>
         </Button>
@@ -93,7 +105,10 @@ export function SubscriptionList({ user }: { user: User }) {
           const termLabel = [yearLabel, semesterLabel].filter(Boolean).join(" · ");
 
           return (
-            <li key={sub.id} className="group relative flex items-center gap-3 px-4 py-3 hover:bg-muted/40 last:rounded-b-xl sm:px-5">
+            <li
+              key={sub.id}
+              className="group relative flex items-center gap-3 px-4 py-3 hover:bg-muted/40 last:rounded-b-xl sm:px-5"
+            >
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                   <h3 className="min-w-0 text-sm font-semibold group-hover:text-primary">

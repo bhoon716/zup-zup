@@ -10,7 +10,10 @@ import { Button } from "@/shared/ui/button";
 export const courseResultActionSize = "h-7 w-7 rounded-lg md:h-8 md:w-8";
 export const courseResultActionBorder = "border-gray-200 text-gray-500";
 
-export function CourseSeatAlertButton({ subscribed, ...buttonProps }: {
+export function CourseSeatAlertButton({
+  subscribed,
+  ...buttonProps
+}: {
   subscribed: boolean;
 } & Pick<ComponentProps<typeof Button>, "onClick" | "disabled" | "aria-label" | "title" | "tabIndex">) {
   return (
@@ -18,7 +21,10 @@ export function CourseSeatAlertButton({ subscribed, ...buttonProps }: {
       type="button"
       variant={subscribed ? "default" : "outline"}
       size="icon"
-      className={cn(courseResultActionSize, subscribed ? "bg-primary text-white hover:bg-primary/90" : courseResultActionBorder)}
+      className={cn(
+        courseResultActionSize,
+        subscribed ? "bg-primary text-white hover:bg-primary/90" : courseResultActionBorder,
+      )}
       {...buttonProps}
     >
       <Bell className={cn("h-4 w-4", subscribed && "fill-white")} />
@@ -72,7 +78,13 @@ function getClassificationStripe(classification?: string) {
   return "bg-gray-400";
 }
 
-export function CourseResultCard({ course, unmaskPublicCourseInfo, onFocus, onOpen, actions }: {
+export function CourseResultCard({
+  course,
+  unmaskPublicCourseInfo,
+  onFocus,
+  onOpen,
+  actions,
+}: {
   course: NormalizedCourse;
   unmaskPublicCourseInfo?: boolean;
   onFocus?: FocusEventHandler<HTMLElement>;
@@ -91,12 +103,7 @@ export function CourseResultCard({ course, unmaskPublicCourseInfo, onFocus, onOp
       onFocus={onFocus}
     >
       <div className="flex items-stretch">
-        <div
-          className={cn(
-            "w-1 shrink-0 md:w-1.5",
-            getClassificationStripe(course.classification),
-          )}
-        />
+        <div className={cn("w-1 shrink-0 md:w-1.5", getClassificationStripe(course.classification))} />
 
         <div className="flex min-w-0 flex-1 flex-col p-3 md:flex-row md:items-center md:gap-4 md:p-4">
           <div className="min-w-0 flex-1">
@@ -106,7 +113,10 @@ export function CourseResultCard({ course, unmaskPublicCourseInfo, onFocus, onOp
                   <span className="rounded border border-primary/20 bg-primary/10 px-1.5 py-0.5 text-[10px] font-bold text-primary">
                     {formatClassification(course.classification)}
                   </span>
-                  <span data-clarity-unmask={clarityUnmask} className="rounded border border-gray-200 bg-gray-100 px-1.5 py-0.5 text-[10px] font-bold text-gray-600">
+                  <span
+                    data-clarity-unmask={clarityUnmask}
+                    className="rounded border border-gray-200 bg-gray-100 px-1.5 py-0.5 text-[10px] font-bold text-gray-600"
+                  >
                     {course.credits || 0}학점
                   </span>
                   <span className="text-[10px] font-semibold tracking-wide text-gray-600">
@@ -114,7 +124,10 @@ export function CourseResultCard({ course, unmaskPublicCourseInfo, onFocus, onOp
                   </span>
                 </div>
 
-                <h2 data-clarity-unmask={clarityUnmask} className="mb-1 text-sm font-bold text-foreground md:mb-1.5 md:text-base">
+                <h2
+                  data-clarity-unmask={clarityUnmask}
+                  className="mb-1 text-sm font-bold text-foreground md:mb-1.5 md:text-base"
+                >
                   {onOpen ? (
                     <button
                       type="button"
@@ -123,7 +136,9 @@ export function CourseResultCard({ course, unmaskPublicCourseInfo, onFocus, onOp
                     >
                       {course.name}
                     </button>
-                  ) : course.name}
+                  ) : (
+                    course.name
+                  )}
                 </h2>
               </div>
 
@@ -153,13 +168,14 @@ export function CourseResultCard({ course, unmaskPublicCourseInfo, onFocus, onOp
             <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-gray-600 md:text-[11px]">
               <span className="flex items-center gap-1">
                 <UserRound className="h-3 w-3 text-gray-400 md:h-3.5 md:w-3.5" />
-                <span className="font-medium text-gray-700">
-                  {course.professor || "미지정"}
-                </span>
+                <span className="font-medium text-gray-700">{course.professor || "미지정"}</span>
               </span>
 
               <span className="flex min-w-0 items-baseline gap-1">
-                <Clock3 aria-hidden="true" className="relative top-0.5 h-3 w-3 shrink-0 self-start text-gray-400 md:h-3.5 md:w-3.5" />
+                <Clock3
+                  aria-hidden="true"
+                  className="relative top-0.5 h-3 w-3 shrink-0 self-start text-gray-400 md:h-3.5 md:w-3.5"
+                />
                 <span data-clarity-unmask={clarityUnmask} className="tabular-nums">
                   {blocks.length > 0 ? blocks.map(({ label }) => label).join(", ") : fallback}
                 </span>
@@ -177,12 +193,7 @@ export function CourseResultCard({ course, unmaskPublicCourseInfo, onFocus, onOp
           <div className="mt-3 flex items-center justify-between border-t border-border pt-2.5 md:mt-0 md:flex md:flex-col md:justify-center md:min-w-[190px] md:border-l md:border-t-0 md:pl-6 md:pt-0">
             <div className="hidden w-full md:block">
               <div className="mb-2.5 flex items-center justify-between gap-2">
-                <span
-                  className={cn(
-                    "rounded px-1.5 py-0.5 text-[10px] font-bold",
-                    seatStatus.badgeClass,
-                  )}
-                >
+                <span className={cn("rounded px-1.5 py-0.5 text-[10px] font-bold", seatStatus.badgeClass)}>
                   {seatStatus.label}
                 </span>
                 <span className="text-xs font-bold text-gray-900">
@@ -198,18 +209,16 @@ export function CourseResultCard({ course, unmaskPublicCourseInfo, onFocus, onOp
               </div>
             </div>
 
-            <div
-              className="relative z-10 mt-0 flex w-full items-center justify-between gap-1 md:mt-4 md:w-full md:gap-1.5"
-            >
+            <div className="relative z-10 mt-0 flex w-full items-center justify-between gap-1 md:mt-4 md:w-full md:gap-1.5">
               <div className="flex items-center gap-1">
                 <Star className="h-3.5 w-3.5 fill-yellow-400 text-yellow-400" />
-                <span className="text-xs font-bold text-gray-700">{course.averageRating ? course.averageRating.toFixed(1) : "0.0"}</span>
+                <span className="text-xs font-bold text-gray-700">
+                  {course.averageRating ? course.averageRating.toFixed(1) : "0.0"}
+                </span>
                 <span className="text-[10px] text-gray-600">({course.reviewCount || 0})</span>
               </div>
 
-              <div className="flex items-center gap-1 md:gap-1.5">
-                {actions}
-              </div>
+              <div className="flex items-center gap-1 md:gap-1.5">{actions}</div>
             </div>
           </div>
         </div>

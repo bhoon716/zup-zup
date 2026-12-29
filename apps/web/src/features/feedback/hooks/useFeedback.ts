@@ -1,8 +1,8 @@
 import { useQuery, useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { 
-  createFeedback, 
-  getMyFeedbacks, 
-  getMyFeedbackDetail, 
+import {
+  createFeedback,
+  getMyFeedbacks,
+  getMyFeedbackDetail,
   deleteFeedback,
   getFeedbacksForAdmin,
   getFeedbackDetailForAdmin,
@@ -13,21 +13,25 @@ import {
   downloadFeedbackAttachmentForAdmin,
 } from "../api/feedback.api";
 import type {
-  FeedbackCreateRequest, 
-  FeedbackReplyCreateRequest, 
-  FeedbackReplyUpdateRequest, 
+  FeedbackCreateRequest,
+  FeedbackReplyCreateRequest,
+  FeedbackReplyUpdateRequest,
   AdminFeedbackDeletionFilter,
   AdminFeedbackOrder,
   AdminFeedbackSearch,
-  FeedbackStatusUpdateRequest 
+  FeedbackStatusUpdateRequest,
 } from "@/shared/types/api";
 
 export const feedbackKeys = {
   all: ["feedback"] as const,
   myList: (page: number) => [...feedbackKeys.all, "my", { page }] as const,
 
-  adminList: (page: number, deletion: AdminFeedbackDeletionFilter, order: AdminFeedbackOrder, search?: AdminFeedbackSearch) =>
-    [...feedbackKeys.all, "admin", { page, deletion, order, ...search }] as const,
+  adminList: (
+    page: number,
+    deletion: AdminFeedbackDeletionFilter,
+    order: AdminFeedbackOrder,
+    search?: AdminFeedbackSearch,
+  ) => [...feedbackKeys.all, "admin", { page, deletion, order, ...search }] as const,
 
   detail: (id: number) => [...feedbackKeys.all, "detail", id] as const,
 };
@@ -42,20 +46,14 @@ function invalidateFeedbackListsAndDetail(queryClient: QueryClient, id?: number)
 export function useMyFeedbacks(page: number = 0) {
   return useQuery({
     queryKey: feedbackKeys.myList(page),
-    queryFn: async () => {
-      const response = await getMyFeedbacks(page);
-      return response;
-    },
+    queryFn: () => getMyFeedbacks(page),
   });
 }
 
 export function useFeedbackDetail(id: number, enabled: boolean = true) {
   return useQuery({
     queryKey: feedbackKeys.detail(id),
-    queryFn: async () => {
-      const response = await getMyFeedbackDetail(id);
-      return response;
-    },
+    queryFn: () => getMyFeedbackDetail(id),
     enabled: enabled && !!id,
   });
 }
@@ -63,7 +61,7 @@ export function useFeedbackDetail(id: number, enabled: boolean = true) {
 export function useCreateFeedback() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ request, files }: { request: FeedbackCreateRequest; files: File[] }) => 
+    mutationFn: ({ request, files }: { request: FeedbackCreateRequest; files: File[] }) =>
       createFeedback(request, files),
 
     onSuccess: () => {
@@ -105,10 +103,7 @@ export function useAdminFeedbackAttachmentDownload() {
 export function useAdminFeedbackDetail(id: number, enabled: boolean = true) {
   return useQuery({
     queryKey: [...feedbackKeys.detail(id), "admin"],
-    queryFn: async () => {
-      const response = await getFeedbackDetailForAdmin(id);
-      return response;
-    },
+    queryFn: () => getFeedbackDetailForAdmin(id),
     enabled: enabled && !!id,
   });
 }
@@ -116,7 +111,7 @@ export function useAdminFeedbackDetail(id: number, enabled: boolean = true) {
 export function useUpdateFeedbackStatus() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, request }: { id: number; request: FeedbackStatusUpdateRequest }) => 
+    mutationFn: ({ id, request }: { id: number; request: FeedbackStatusUpdateRequest }) =>
       updateFeedbackStatus(id, request),
 
     onSuccess: (_, { id }) => {
@@ -128,7 +123,7 @@ export function useUpdateFeedbackStatus() {
 export function useCreateFeedbackReply() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, request }: { id: number; request: FeedbackReplyCreateRequest }) => 
+    mutationFn: ({ id, request }: { id: number; request: FeedbackReplyCreateRequest }) =>
       createFeedbackReply(id, request),
 
     onSuccess: (_, { id }) => {
@@ -140,8 +135,14 @@ export function useCreateFeedbackReply() {
 export function useUpdateFeedbackReply() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ replyId, request }: { replyId: number; feedbackId: number; request: FeedbackReplyUpdateRequest }) => 
-      updateFeedbackReply(replyId, request),
+    mutationFn: ({
+      replyId,
+      request,
+    }: {
+      replyId: number;
+      feedbackId: number;
+      request: FeedbackReplyUpdateRequest;
+    }) => updateFeedbackReply(replyId, request),
 
     onSuccess: (_, { feedbackId }) => {
       invalidateFeedbackListsAndDetail(queryClient, feedbackId);
@@ -152,8 +153,7 @@ export function useUpdateFeedbackReply() {
 export function useDeleteFeedbackReply() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ replyId }: { replyId: number; feedbackId: number }) => 
-      deleteFeedbackReply(replyId),
+    mutationFn: ({ replyId }: { replyId: number; feedbackId: number }) => deleteFeedbackReply(replyId),
 
     onSuccess: (_, { feedbackId }) => {
       invalidateFeedbackListsAndDetail(queryClient, feedbackId);

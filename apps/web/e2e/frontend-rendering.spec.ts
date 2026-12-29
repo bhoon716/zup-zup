@@ -18,7 +18,10 @@ function makeCourse(number: number) {
   };
 }
 
-test("긴 검색 목록은 페이지를 추가해도 카드 수를 제한하고 상세를 닫으면 초점을 돌려준다", async ({ page, baseURL }) => {
+test("긴 검색 목록은 페이지를 추가해도 카드 수를 제한하고 상세를 닫으면 초점을 돌려준다", async ({
+  page,
+  baseURL,
+}) => {
   const requestedPages = new Set<number>();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -27,11 +30,14 @@ test("긴 검색 목록은 페이지를 추가해도 카드 수를 제한하고 
     if (url.origin !== new URL(baseURL!).origin) return route.abort();
     if (!url.pathname.startsWith("/api/")) return route.continue();
     if (url.pathname === "/api/v1/users/me") return route.fulfill({ status: 401, json: { code: "A001" } });
-    if (url.pathname === "/api/v1/courses/search-default-semester") return route.fulfill({ json: { semester } });
+    if (url.pathname === "/api/v1/courses/search-default-semester")
+      return route.fulfill({ json: { semester } });
     if (url.pathname === "/api/v1/courses/search") {
       const number = Number(url.searchParams.get("page"));
       requestedPages.add(number);
-      const content = Array.from({ length: pageSize }, (_, index) => makeCourse(number * pageSize + index + 1));
+      const content = Array.from({ length: pageSize }, (_, index) =>
+        makeCourse(number * pageSize + index + 1),
+      );
       return route.fulfill({ json: { content, last: (number + 1) * pageSize >= courseCount, number } });
     }
     const lastCourse = makeCourse(courseCount);

@@ -49,42 +49,55 @@ export function CourseSmartFilters({
   const queryClient = useQueryClient();
   const { data: user } = useUser({ enabled: initialUser === undefined && !skipPersonalFetch });
   const { data: timetables, isLoading: isTimetableLoading } = useTimetables(
-    timetableMenuOpen && !initialTimetables && !skipPersonalFetch, initialUser,
+    timetableMenuOpen && !initialTimetables && !skipPersonalFetch,
+    initialUser,
   );
   const setLoginModalOpen = useAuthStore((state) => state.setLoginModalOpen);
   const resolvedUser = initialUser !== undefined ? initialUser : user;
   const resolvedTimetables = initialTimetables ?? timetables;
 
-  const handleTimetableMenuOpenChange = useCallback((open: boolean) => {
-    if (!resolvedUser) {
-      setTimetableMenuOpen(false);
-      if (open) {
-        setLoginModalOpen(true);
+  const handleTimetableMenuOpenChange = useCallback(
+    (open: boolean) => {
+      if (!resolvedUser) {
+        setTimetableMenuOpen(false);
+        if (open) {
+          setLoginModalOpen(true);
+        }
+        return;
       }
-      return;
-    }
 
-    setTimetableMenuOpen(open);
-  }, [resolvedUser, setLoginModalOpen]);
+      setTimetableMenuOpen(open);
+    },
+    [resolvedUser, setLoginModalOpen],
+  );
 
-  const handleWishedOnlyChange = useCallback((checked: boolean) => {
-    if (checked && !resolvedUser) {
-      toast.error("찜한 강의 필터는 로그인 후 사용할 수 있습니다.");
-      return;
-    }
-    setCondition((prev) => ({ ...prev, isWishedOnly: checked || undefined }));
-  }, [resolvedUser, setCondition]);
+  const handleWishedOnlyChange = useCallback(
+    (checked: boolean) => {
+      if (checked && !resolvedUser) {
+        toast.error("찜한 강의 필터는 로그인 후 사용할 수 있습니다.");
+        return;
+      }
+      setCondition((prev) => ({ ...prev, isWishedOnly: checked || undefined }));
+    },
+    [resolvedUser, setCondition],
+  );
 
-  const handleAvailableOnlyChange = useCallback((checked: boolean) => {
-    setCondition((prev) => ({ ...prev, isAvailableOnly: checked || undefined }));
-  }, [setCondition]);
+  const handleAvailableOnlyChange = useCallback(
+    (checked: boolean) => {
+      setCondition((prev) => ({ ...prev, isAvailableOnly: checked || undefined }));
+    },
+    [setCondition],
+  );
 
-  const handleSchedulesChange = useCallback((selected: ScheduleCondition[]) => {
-    setCondition((prev) => ({
-      ...prev,
-      selectedSchedules: selected.length > 0 ? selected : undefined,
-    }));
-  }, [setCondition]);
+  const handleSchedulesChange = useCallback(
+    (selected: ScheduleCondition[]) => {
+      setCondition((prev) => ({
+        ...prev,
+        selectedSchedules: selected.length > 0 ? selected : undefined,
+      }));
+    },
+    [setCondition],
+  );
 
   const handleImportFromTimetable = async (timetableId: number, name: string) => {
     try {
@@ -115,7 +128,6 @@ export function CourseSmartFilters({
   return (
     <div className="space-y-6">
       <div className="space-y-4">
-        {               }
         <div className="flex items-center justify-between">
           <Label htmlFor="wished-only" className="text-sm font-medium">
             찜한 강의만 보기
@@ -127,7 +139,6 @@ export function CourseSmartFilters({
           />
         </div>
 
-        {                  }
         <div className="flex items-center justify-between">
           <Label htmlFor="available-only" className="text-sm font-medium">
             빈자리 있는 강의만 보기
@@ -139,7 +150,6 @@ export function CourseSmartFilters({
           />
         </div>
 
-        {               }
         <div className="flex items-center justify-between">
           <Label htmlFor="disclosure-only" className="text-sm font-medium">
             공개 강의만 보기
@@ -157,17 +167,15 @@ export function CourseSmartFilters({
         </div>
       </div>
 
-      {               }
       <div className="space-y-2">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Label className="text-sm font-medium">공강 시간표 설정</Label>
-            {condition.selectedSchedules &&
-              condition.selectedSchedules.length > 0 && (
-                <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary">
-                  {condition.selectedSchedules.length}개 선택됨
-                </span>
-              )}
+            {condition.selectedSchedules && condition.selectedSchedules.length > 0 && (
+              <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary">
+                {condition.selectedSchedules.length}개 선택됨
+              </span>
+            )}
           </div>
           <div className="flex items-center gap-1">
             <DropdownMenu open={timetableMenuOpen} onOpenChange={handleTimetableMenuOpenChange}>
@@ -184,7 +192,12 @@ export function CourseSmartFilters({
                   <CalendarPlus className="h-4 w-4 text-muted-foreground transition-colors hover:text-primary" />
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent id={timetableMenuContentId} aria-labelledby={timetableMenuTriggerId} align="end" className="w-48">
+              <DropdownMenuContent
+                id={timetableMenuContentId}
+                aria-labelledby={timetableMenuTriggerId}
+                align="end"
+                className="w-48"
+              >
                 <DropdownMenuLabel className="text-xs font-semibold">내 시간표 선택</DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 {!resolvedUser ? (
@@ -237,10 +250,7 @@ export function CourseSmartFilters({
           </div>
         </div>
         <div id={timetableSectionContentId} hidden={!scheduleOpen}>
-          <TimeTableSelector
-            selected={condition.selectedSchedules ?? []}
-            onChange={handleSchedulesChange}
-          />
+          <TimeTableSelector selected={condition.selectedSchedules ?? []} onChange={handleSchedulesChange} />
         </div>
       </div>
     </div>

@@ -26,12 +26,7 @@ export function FilterSection({
   const contentId = `${idBase}-content`;
 
   return (
-    <div
-      className={cn(
-        "rounded-lg border bg-card",
-        className,
-      )}
-    >
+    <div className={cn("rounded-lg border bg-card", className)}>
       <Button
         id={triggerId}
         type="button"
@@ -45,20 +40,11 @@ export function FilterSection({
           {icon}
           <span className="text-sm font-semibold text-foreground">{title}</span>
         </div>
-        <div
-          className={cn(
-            "rounded-lg p-1 transition-colors hover:bg-muted",
-            open && "rotate-180",
-          )}
-        >
+        <div className={cn("rounded-lg p-1 transition-colors hover:bg-muted", open && "rotate-180")}>
           <ChevronDown className="h-4 w-4 text-muted-foreground transition-transform duration-300" />
         </div>
       </Button>
-      <div
-        id={contentId}
-        hidden={!open}
-        className="border-t px-2.5 py-3"
-      >
+      <div id={contentId} hidden={!open} className="border-t px-2.5 py-3">
         {children}
       </div>
     </div>

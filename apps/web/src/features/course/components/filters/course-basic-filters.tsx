@@ -3,13 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/shared/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
 import { YEARS, SEMESTERS } from "../../constants/course-options";
 import type { CourseSearchCondition } from "@/shared/types/api";
 
@@ -60,14 +54,18 @@ export function CourseBasicFilters({
     <div className="space-y-3">
       <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-2">
         <div className="space-y-1.5">
-          <Label htmlFor={academicYearSelectId} className="text-xs font-medium text-muted-foreground">학년도</Label>
+          <Label htmlFor={academicYearSelectId} className="text-xs font-medium text-muted-foreground">
+            학년도
+          </Label>
           <Select
             value={condition.academicYear}
-            onValueChange={(value) =>
-              setCondition((prev) => ({ ...prev, academicYear: value }))
-            }
+            onValueChange={(value) => setCondition((prev) => ({ ...prev, academicYear: value }))}
           >
-            <SelectTrigger id={academicYearSelectId} aria-controls={`${academicYearSelectId}-content`} className="h-10 w-full rounded-lg bg-card px-2 text-sm">
+            <SelectTrigger
+              id={academicYearSelectId}
+              aria-controls={`${academicYearSelectId}-content`}
+              className="h-10 w-full rounded-lg bg-card px-2 text-sm"
+            >
               <SelectValue placeholder="- 선택 -" />
             </SelectTrigger>
             <SelectContent id={`${academicYearSelectId}-content`}>
@@ -81,14 +79,18 @@ export function CourseBasicFilters({
         </div>
 
         <div className="space-y-1.5">
-          <Label htmlFor={semesterSelectId} className="text-xs font-medium text-muted-foreground">학기</Label>
+          <Label htmlFor={semesterSelectId} className="text-xs font-medium text-muted-foreground">
+            학기
+          </Label>
           <Select
             value={condition.semester}
-            onValueChange={(value) =>
-              setCondition((prev) => ({ ...prev, semester: value }))
-            }
+            onValueChange={(value) => setCondition((prev) => ({ ...prev, semester: value }))}
           >
-            <SelectTrigger id={semesterSelectId} aria-controls={`${semesterSelectId}-content`} className="h-10 w-full gap-1 rounded-lg bg-card px-2 text-sm *:data-[slot=select-value]:block *:data-[slot=select-value]:truncate">
+            <SelectTrigger
+              id={semesterSelectId}
+              aria-controls={`${semesterSelectId}-content`}
+              className="h-10 w-full gap-1 rounded-lg bg-card px-2 text-sm *:data-[slot=select-value]:block *:data-[slot=select-value]:truncate"
+            >
               <SelectValue placeholder="- 선택 -" />
             </SelectTrigger>
             <SelectContent id={`${semesterSelectId}-content`}>
@@ -102,10 +104,11 @@ export function CourseBasicFilters({
         </div>
       </div>
 
-      {                                  }
       <div className="flex flex-col gap-3">
         <div className="space-y-1.5">
-          <Label htmlFor={professorId} className="text-xs font-medium text-muted-foreground">교수명</Label>
+          <Label htmlFor={professorId} className="text-xs font-medium text-muted-foreground">
+            교수명
+          </Label>
           <Input
             id={professorId}
             aria-describedby={`${professorId}-hint`}
@@ -125,7 +128,9 @@ export function CourseBasicFilters({
           </p>
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor={departmentId} className="text-xs font-medium text-muted-foreground">학과명</Label>
+          <Label htmlFor={departmentId} className="text-xs font-medium text-muted-foreground">
+            학과명
+          </Label>
           <Input
             id={departmentId}
             aria-describedby={`${departmentId}-hint`}

@@ -12,6 +12,6 @@ export const setWishlist = async (courseKey: string, wished: boolean): Promise<W
     const { data } = await api.put<WishlistResponse>(path);
     return data;
   }
-  await api.delete(path);
+  await api.delete<WishlistResponse | null>(path);
   return null;
 };

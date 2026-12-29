@@ -1,8 +1,8 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect } from "react";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
-  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+  userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 }
 
 export const usePWAInstall = () => {
@@ -16,7 +16,9 @@ export const usePWAInstall = () => {
     let timeoutId: number | undefined;
     if (typeof window !== "undefined") {
       const userAgent = window.navigator.userAgent.toLowerCase();
-      const isStandalone = (window.navigator as unknown as { standalone?: boolean }).standalone === true || window.matchMedia("(display-mode: standalone)").matches;
+      const isStandalone =
+        (window.navigator as unknown as { standalone?: boolean }).standalone === true ||
+        window.matchMedia("(display-mode: standalone)").matches;
 
       timeoutId = window.setTimeout(() => {
         if (userAgent.includes("iphone") || userAgent.includes("ipad") || userAgent.includes("ipod")) {
@@ -55,7 +57,9 @@ export const usePWAInstall = () => {
 
   const install = async () => {
     if (platform === "ios") {
-      alert("아이폰/아이패드에서는 Safari 하단 중앙의 '공유' 아이콘(□↑)을 누른 후, 리스트에서 '홈 화면에 추가'를 선택해 주세요.");
+      alert(
+        "아이폰/아이패드에서는 Safari 하단 중앙의 '공유' 아이콘(□↑)을 누른 후, 리스트에서 '홈 화면에 추가'를 선택해 주세요.",
+      );
       return;
     }
 

@@ -24,7 +24,12 @@ const settingsLinks = [
 
 export default function ProfilePage() {
   const [isWithdrawDialogOpen, setIsWithdrawDialogOpen] = useState(false);
-  const { mutate: withdraw, isPending: isWithdrawing, isError: withdrawFailed, reset: resetWithdraw } = useWithdraw();
+  const {
+    mutate: withdraw,
+    isPending: isWithdrawing,
+    isError: withdrawFailed,
+    reset: resetWithdraw,
+  } = useWithdraw();
 
   return (
     <ProfileScreen title="설정">
@@ -40,7 +45,10 @@ export default function ProfilePage() {
                   >
                     <Icon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
                     {label}
-                    <ChevronRight aria-hidden="true" className="ml-auto size-4 shrink-0 text-muted-foreground group-hover:text-primary" />
+                    <ChevronRight
+                      aria-hidden="true"
+                      className="ml-auto size-4 shrink-0 text-muted-foreground group-hover:text-primary"
+                    />
                   </Link>
                 </li>
               ))}
@@ -56,7 +64,9 @@ export default function ProfilePage() {
               }}
             >
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <h2 id="account-management" className="text-sm font-semibold">계정 관리</h2>
+                <h2 id="account-management" className="text-sm font-semibold">
+                  계정 관리
+                </h2>
                 <DialogTrigger asChild>
                   <Button type="button" variant="outline" className="text-destructive hover:text-destructive">
                     회원 탈퇴
@@ -77,9 +87,16 @@ export default function ProfilePage() {
                 )}
                 <DialogFooter className="flex-row justify-end">
                   <DialogClose asChild>
-                    <Button type="button" variant="outline" disabled={isWithdrawing}>취소</Button>
+                    <Button type="button" variant="outline" disabled={isWithdrawing}>
+                      취소
+                    </Button>
                   </DialogClose>
-                  <Button type="button" variant="destructive" disabled={isWithdrawing} onClick={() => withdraw()}>
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    disabled={isWithdrawing}
+                    onClick={() => withdraw()}
+                  >
                     {isWithdrawing ? "탈퇴 처리 중…" : "회원 탈퇴"}
                   </Button>
                 </DialogFooter>

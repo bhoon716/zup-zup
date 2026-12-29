@@ -4,7 +4,7 @@ import { type KakaoMapApi, escapeHtml, renderKakaoMapByKeyword } from "./kakao-m
 describe("kakao-map escapeHtml 및 InfoWindow XSS 검증", () => {
   it("HTML 특수 문자(&, <, >, \", ')를 올바르게 이스케이프한다", () => {
     expect(escapeHtml("<script>alert('xss & \"test\"')</script>")).toBe(
-      "&lt;script&gt;alert(&#39;xss &amp; &quot;test&quot;&#39;)&lt;/script&gt;"
+      "&lt;script&gt;alert(&#39;xss &amp; &quot;test&quot;&#39;)&lt;/script&gt;",
     );
   });
 
@@ -68,7 +68,7 @@ describe("kakao-map escapeHtml 및 InfoWindow XSS 검증", () => {
                 y: "35.846521",
               },
             ],
-            "OK"
+            "OK",
           );
         });
 
@@ -105,7 +105,9 @@ describe("kakao-map escapeHtml 및 InfoWindow XSS 검증", () => {
       expect(result.status).toBe("OK");
 
       expect(mockInfoWindowContent).not.toContain("<img src=x onerror=alert('xss')>");
-      expect(mockInfoWindowContent).toContain("&lt;img src=x onerror=alert(&#39;xss&#39;)&gt; &amp; &quot;건물&quot;");
+      expect(mockInfoWindowContent).toContain(
+        "&lt;img src=x onerror=alert(&#39;xss&#39;)&gt; &amp; &quot;건물&quot;",
+      );
     });
   });
 });

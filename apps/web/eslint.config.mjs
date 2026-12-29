@@ -6,6 +6,31 @@ import boundaries from "eslint-plugin-boundaries";
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
+  {
+    files: ["**/*.{ts,tsx}"],
+    rules: { "@typescript-eslint/consistent-type-imports": ["error", { fixStyle: "inline-type-imports" }] },
+  },
+  {
+    files: [
+      "src/app/**/*.{ts,tsx}",
+      "src/widgets/**/*.{ts,tsx}",
+      "src/features/*/{components,ui}/**/*.{ts,tsx}",
+    ],
+    ignores: ["**/*.test.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["**/*.api", "**/*.api.ts"],
+              message: "화면에서는 기능 훅을 사용하고 데이터 타입과 검증 규칙은 API 모듈에서 분리하세요.",
+            },
+          ],
+        },
+      ],
+    },
+  },
   globalIgnores([
     ".next/**",
     "out/**",
@@ -60,30 +85,19 @@ const eslintConfig = defineConfig([
             },
             {
               from: { type: "widgets" },
-              allow: [
-                { to: { type: "features" } },
-                { to: { type: "entities" } },
-                { to: { type: "shared" } },
-              ],
+              allow: [{ to: { type: "features" } }, { to: { type: "entities" } }, { to: { type: "shared" } }],
             },
             {
               from: { type: "features" },
-              allow: [
-                { to: { type: "entities" } },
-                { to: { type: "shared" } },
-              ],
+              allow: [{ to: { type: "entities" } }, { to: { type: "shared" } }],
             },
             {
               from: { type: "entities" },
-              allow: [
-                { to: { type: "shared" } },
-              ],
+              allow: [{ to: { type: "shared" } }],
             },
             {
               from: { type: "shared" },
-              allow: [
-                { to: { type: "shared" } },
-              ],
+              allow: [{ to: { type: "shared" } }],
             },
           ],
         },

@@ -90,7 +90,9 @@ describe("useAdminActions hooks", () => {
     });
     const queryClient = createTestQueryClient();
     const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries");
-    const { result } = renderHook(() => useCrawlCoursesByTarget(), { wrapper: createQueryWrapper(queryClient) });
+    const { result } = renderHook(() => useCrawlCoursesByTarget(), {
+      wrapper: createQueryWrapper(queryClient),
+    });
 
     act(() => {
       result.current.mutate({ year: "2026", semester: "U211600010" });
@@ -153,5 +155,4 @@ describe("useAdminActions hooks", () => {
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["admin", "dashboard-snapshot"] });
     expect(toast.success).toHaveBeenCalledWith("특정 타겟 크롤링 시작");
   });
-
 });

@@ -1,11 +1,6 @@
 "use client";
 
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from "@/shared/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/shared/ui/dialog";
 import type { Course } from "@/shared/types/api";
 import { useCourseDetail } from "@/features/course/hooks/useCourses";
 import { Loader2 } from "lucide-react";
@@ -21,7 +16,13 @@ interface CourseDetailDialogProps {
   returnFocusRef?: RefObject<HTMLButtonElement | null>;
 }
 
-export function CourseDetailDialog({ course, open, onOpenChange, unmaskPublicCourseInfo = false, returnFocusRef }: CourseDetailDialogProps) {
+export function CourseDetailDialog({
+  course,
+  open,
+  onOpenChange,
+  unmaskPublicCourseInfo = false,
+  returnFocusRef,
+}: CourseDetailDialogProps) {
   const courseKey = course?.courseKey ?? "";
   const { data: detailedCourse, isLoading } = useCourseDetail(open ? courseKey : "");
   if (!course) return null;

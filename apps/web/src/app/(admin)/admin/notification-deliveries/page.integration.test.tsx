@@ -9,15 +9,30 @@ import { createQueryWrapper, createTestQueryClient } from "@/test/query-client";
 import AdminNotificationDeliveriesPage from "./page";
 
 const delivery: AdminNotificationDeliveryResponse = {
-  id: 41, outboxId: 11, courseKey: "course", courseName: "강좌", channel: "EMAIL", status: "DLQ",
-  attempts: 5, lastError: "N001", lastErrorReason: "수신 실패", deadLetteredAt: "2026-11-11T00:00:00",
+  id: 41,
+  outboxId: 11,
+  courseKey: "course",
+  courseName: "강좌",
+  channel: "EMAIL",
+  status: "DLQ",
+  attempts: 5,
+  lastError: "N001",
+  lastErrorReason: "수신 실패",
+  deadLetteredAt: "2026-11-11T00:00:00",
   idempotencyKeyRetained: true,
 };
 
 const dlqPage: PageResponse<AdminNotificationDeliveryResponse> = {
   content: [delivery],
   pageable: { pageNumber: 0, pageSize: 30, sort: { empty: true, sorted: false, unsorted: true } },
-  totalElements: 1, totalPages: 1, last: true, size: 30, number: 0, first: true, numberOfElements: 1, empty: false,
+  totalElements: 1,
+  totalPages: 1,
+  last: true,
+  size: 30,
+  number: 0,
+  first: true,
+  numberOfElements: 1,
+  empty: false,
 };
 
 vi.mock("@/features/admin/api/admin.api", () => ({
@@ -42,7 +57,8 @@ describe("AdminNotificationDeliveriesPage query integration", () => {
     queryClient.setDefaultOptions({ queries: { staleTime: 60_000, retry: false } });
     let currentDelivery = delivery;
     vi.mocked(adminApi.getAdminDlqNotificationDeliveries).mockImplementation(async () => ({
-      ...dlqPage, content: [currentDelivery],
+      ...dlqPage,
+      content: [currentDelivery],
     }));
     vi.mocked(adminApi.getAdminNotificationDelivery).mockImplementation(async () => currentDelivery);
     vi.mocked(adminApi.replayAdminNotificationDelivery).mockImplementation(async () => {
@@ -63,7 +79,9 @@ describe("AdminNotificationDeliveriesPage query integration", () => {
       await user.click(refresh);
       await user.click(await screen.findByRole("button", { name: /강좌.*시도 6회/ }));
 
-      await waitFor(() => expect(screen.getByRole("button", { name: "선택한 발송 작업 재처리" })).toBeEnabled());
+      await waitFor(() =>
+        expect(screen.getByRole("button", { name: "선택한 발송 작업 재처리" })).toBeEnabled(),
+      );
       expect(screen.getByText("재처리 후 다시 실패", { exact: true })).toBeInTheDocument();
     } finally {
       confirm.mockRestore();

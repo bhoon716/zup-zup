@@ -16,7 +16,7 @@ import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 import { Switch } from "@/shared/ui/switch";
-import type { SettingsPageModel } from "./useSettingsPage";
+import type { NotificationSettingsModel } from "@/features/user/hooks/useNotificationSettings";
 
 const noteClassName = "mx-0.5 mt-[5px] wrap-anywhere text-xs leading-normal text-muted-foreground";
 
@@ -28,7 +28,7 @@ export function DiscordIntegrationSection({
   handleDiscordConnect,
   handleDiscordUnlink,
 }: Pick<
-  SettingsPageModel,
+  NotificationSettingsModel,
   "user" | "discordEnabled" | "setValue" | "isUnlinking" | "handleDiscordConnect" | "handleDiscordUnlink"
 >) {
   const linked = Boolean(user?.discordId);
@@ -50,7 +50,13 @@ export function DiscordIntegrationSection({
       }
     >
       <div className="flex flex-wrap items-center justify-end gap-2.5">
-        <p aria-live="polite" className={cn("text-xs", linked ? "font-semibold text-[#067347] dark:text-emerald-400" : "text-muted-foreground")}>
+        <p
+          aria-live="polite"
+          className={cn(
+            "text-xs",
+            linked ? "font-semibold text-[#067347] dark:text-emerald-400" : "text-muted-foreground",
+          )}
+        >
           {linked ? "연동됨" : "연동 안 됨"}
         </p>
         {linked ? (
@@ -93,7 +99,7 @@ export function EmailNotificationSection({
   onSendCode,
   onVerifyCode,
 }: Pick<
-  SettingsPageModel,
+  NotificationSettingsModel,
   | "user"
   | "authCode"
   | "setAuthCode"
@@ -154,13 +160,19 @@ export function EmailNotificationSection({
         )}
       </div>
       {emailError ? (
-        <p id="notification-email-error" role="alert" className={cn(noteClassName, "text-destructive")}>{emailError}</p>
+        <p id="notification-email-error" role="alert" className={cn(noteClassName, "text-destructive")}>
+          {emailError}
+        </p>
       ) : (
-        <p id="notification-email-note" className={noteClassName}>다른 이메일을 쓰려면 인증해 주세요.</p>
+        <p id="notification-email-note" className={noteClassName}>
+          다른 이메일을 쓰려면 인증해 주세요.
+        </p>
       )}
       {!verified && emailSent && (
         <div className="mt-2.5">
-          <Label htmlFor="notification-email-code" className="mb-1.5 text-xs text-muted-foreground">인증 코드</Label>
+          <Label htmlFor="notification-email-code" className="mb-1.5 text-xs text-muted-foreground">
+            인증 코드
+          </Label>
           <div className="flex items-center gap-1.5">
             <Input
               id="notification-email-code"
@@ -200,7 +212,7 @@ export function WebPushSection({
   handleRegisterDevice,
   handleDeleteDevice,
 }: Pick<
-  SettingsPageModel,
+  NotificationSettingsModel,
   | "deviceAlias"
   | "setDeviceAlias"
   | "devices"
@@ -263,11 +275,18 @@ export function WebPushSection({
               const alias = device.alias || "알 수 없는 기기";
 
               return (
-                <li key={device.id} className="grid grid-cols-[16px_minmax(0,1fr)_auto] items-center gap-2 py-1.5 text-muted-foreground">
+                <li
+                  key={device.id}
+                  className="grid grid-cols-[16px_minmax(0,1fr)_auto] items-center gap-2 py-1.5 text-muted-foreground"
+                >
                   <Monitor aria-hidden="true" className="size-4" />
                   <div className="min-w-0">
-                    <p className="wrap-anywhere text-[13px] font-semibold text-[#101828] dark:text-foreground">{alias}</p>
-                    <p className="mt-px text-[11px]">{new Date(device.registeredAt).toLocaleDateString("ko-KR")} 등록</p>
+                    <p className="wrap-anywhere text-[13px] font-semibold text-[#101828] dark:text-foreground">
+                      {alias}
+                    </p>
+                    <p className="mt-px text-[11px]">
+                      {new Date(device.registeredAt).toLocaleDateString("ko-KR")} 등록
+                    </p>
                   </div>
                   <Button
                     type="button"
@@ -291,8 +310,10 @@ export function WebPushSection({
   );
 }
 
-type SettingsActionBarProps = Pick<SettingsPageModel, "isSubmitting" | "isDirty"> &
-  Partial<Pick<SettingsPageModel, "isSendingTest" | "testCooldownSeconds" | "handleSendTestNotification">> & {
+type SettingsActionBarProps = Pick<NotificationSettingsModel, "isSubmitting" | "isDirty"> &
+  Partial<
+    Pick<NotificationSettingsModel, "isSendingTest" | "testCooldownSeconds" | "handleSendTestNotification">
+  > & {
     onCancel: () => void;
   };
 
@@ -311,13 +332,18 @@ export function SettingsActionBar({
     testLabel = `다시 테스트까지 ${testCooldownSeconds}초`;
   }
   const actionsDisabled = !isDirty || isSubmitting;
-  const actionButtonClassName = cn(notificationButtonClassName, "max-[420px]:px-2 max-[420px]:has-[>svg]:px-2");
+  const actionButtonClassName = cn(
+    notificationButtonClassName,
+    "max-[420px]:px-2 max-[420px]:has-[>svg]:px-2",
+  );
 
   return (
     <NotificationActions>
       {handleSendTestNotification && (
         <>
-          <span id="notification-test-description" className="sr-only">저장된 설정으로 테스트합니다.</span>
+          <span id="notification-test-description" className="sr-only">
+            저장된 설정으로 테스트합니다.
+          </span>
           <Button
             type="button"
             variant="outline"
@@ -326,7 +352,11 @@ export function SettingsActionBar({
             aria-describedby="notification-test-description"
             className={actionButtonClassName}
           >
-            {isSendingTest ? <Loader2 aria-hidden="true" className="size-[15px] animate-spin" /> : <Bell aria-hidden="true" className="size-[15px]" />}
+            {isSendingTest ? (
+              <Loader2 aria-hidden="true" className="size-[15px] animate-spin" />
+            ) : (
+              <Bell aria-hidden="true" className="size-[15px]" />
+            )}
             {testLabel}
           </Button>
         </>
@@ -336,16 +366,20 @@ export function SettingsActionBar({
         variant="ghost"
         disabled={actionsDisabled}
         onClick={onCancel}
-      className={cn(actionButtonClassName, "text-muted-foreground")}
+        className={cn(actionButtonClassName, "text-muted-foreground")}
       >
         변경 취소
       </Button>
       <Button
         type="submit"
         disabled={actionsDisabled}
-      className={cn(actionButtonClassName, "min-w-[95px] disabled:opacity-[.68] max-[420px]:min-w-0")}
+        className={cn(actionButtonClassName, "min-w-[95px] disabled:opacity-[.68] max-[420px]:min-w-0")}
       >
-        {isSubmitting ? <Loader2 aria-hidden="true" className="size-[15px] animate-spin" /> : <Check aria-hidden="true" className="size-[15px]" />}
+        {isSubmitting ? (
+          <Loader2 aria-hidden="true" className="size-[15px] animate-spin" />
+        ) : (
+          <Check aria-hidden="true" className="size-[15px]" />
+        )}
         {isSubmitting ? "저장 중…" : "변경 저장"}
       </Button>
     </NotificationActions>

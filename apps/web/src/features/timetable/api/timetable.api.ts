@@ -1,7 +1,12 @@
 import api from "@/shared/api/client";
-import { TimetableListResponse, TimetableDetailResponse, TimetableRequest, CustomScheduleRequest } from '@/shared/types/api';
+import type {
+  TimetableListResponse,
+  TimetableDetailResponse,
+  TimetableRequest,
+  CustomScheduleRequest,
+} from "@/shared/types/api";
 
-const BASE_URL = '/api/v1/timetables';
+const BASE_URL = "/api/v1/timetables";
 
 export const timetableApi = {
   getTimetables: async () => {
@@ -39,7 +44,9 @@ export const timetableApi = {
   },
 
   removeCourse: async (timetableId: number, courseKey: string) => {
-    const { data } = await api.delete<void>(`${BASE_URL}/${timetableId}/courses/${encodeURIComponent(courseKey)}`);
+    const { data } = await api.delete<void>(
+      `${BASE_URL}/${timetableId}/courses/${encodeURIComponent(courseKey)}`,
+    );
     return data;
   },
 

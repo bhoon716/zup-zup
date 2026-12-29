@@ -104,7 +104,10 @@ describe("Providers", () => {
 
     if (shouldReport) {
       expect(mockReportClientError).toHaveBeenCalledOnce();
-      expect(mockReportClientError).toHaveBeenCalledWith(error, { source: "react-query", operation: "mutation" });
+      expect(mockReportClientError).toHaveBeenCalledWith(error, {
+        source: "react-query",
+        operation: "mutation",
+      });
     } else {
       expect(mockReportClientError).not.toHaveBeenCalled();
     }
@@ -116,7 +119,7 @@ describe("Providers", () => {
     render(
       <Providers>
         <div>child</div>
-      </Providers>
+      </Providers>,
     );
 
     await waitFor(() => expect(mockRegisterAuthFailureHandler).toHaveBeenCalledTimes(1));
@@ -136,7 +139,7 @@ describe("Providers", () => {
     render(
       <Providers>
         <div>child</div>
-      </Providers>
+      </Providers>,
     );
 
     await waitFor(() => expect(mockRegisterAuthFailureHandler).toHaveBeenCalledTimes(1));
@@ -154,7 +157,7 @@ describe("Providers", () => {
     render(
       <Providers>
         <div>child</div>
-      </Providers>
+      </Providers>,
     );
 
     await waitFor(() => expect(mockCheckSession).toHaveBeenCalledTimes(1));
@@ -173,7 +176,7 @@ describe("Providers", () => {
     render(
       <Providers>
         <div>child</div>
-      </Providers>
+      </Providers>,
     );
 
     await waitFor(() => expect(mockCheckSession).toHaveBeenCalledTimes(1));
@@ -193,7 +196,7 @@ describe("Providers", () => {
     render(
       <Providers>
         <div>child</div>
-      </Providers>
+      </Providers>,
     );
 
     await waitFor(() => expect(mockCheckSession).toHaveBeenCalledTimes(1));
@@ -216,7 +219,7 @@ describe("Providers", () => {
     render(
       <Providers>
         <div>public child</div>
-      </Providers>
+      </Providers>,
     );
 
     await waitFor(() => expect(mockCheckSession).toHaveBeenCalledTimes(1));
@@ -238,7 +241,7 @@ describe("Providers", () => {
     render(
       <Providers>
         <div>protected child</div>
-      </Providers>
+      </Providers>,
     );
 
     await waitFor(() => expect(mockReplace).toHaveBeenCalledWith("/onboarding"));
@@ -296,10 +299,10 @@ describe("Providers", () => {
     );
 
     await waitFor(() => {
-      expect(mockReportClientError).toHaveBeenCalledWith(
-        expect.any(Error),
-        { source: "react-query", operation: "query" },
-      );
+      expect(mockReportClientError).toHaveBeenCalledWith(expect.any(Error), {
+        source: "react-query",
+        operation: "query",
+      });
     });
   });
 });

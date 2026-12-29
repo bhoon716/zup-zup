@@ -5,11 +5,7 @@ import * as reviewApi from "@/features/review/api/review.api";
 import { getReviewScopeKey, normalizeCourse } from "@/shared/lib/course";
 import type { Course, EmojiReviewResponse, ReviewResponse } from "@/shared/types/api";
 import { createQueryWrapper, createTestQueryClient } from "@/test/query-client";
-import {
-  useCourseEmojis,
-  useReviews,
-  useToggleCourseEmoji,
-} from "./useReviews";
+import { useCourseEmojis, useReviews, useToggleCourseEmoji } from "./useReviews";
 
 vi.mock("@/features/review/api/review.api", () => ({
   getReviews: vi.fn(),
@@ -68,8 +64,9 @@ describe("강의 리뷰 훅", () => {
 
     expect(getReviewScopeKey(rawCourse)).toBe(`course:${COURSE_KEY}`);
     expect(getReviewScopeKey(normalizedCourse)).toBe(`course:${COURSE_KEY}`);
-    expect(getReviewScopeKey({ courseKey: COURSE_KEY, subjectCode: "CSE101", professor: "외부교원1" }))
-      .toBe("CSE101::외부교원1");
+    expect(getReviewScopeKey({ courseKey: COURSE_KEY, subjectCode: "CSE101", professor: "외부교원1" })).toBe(
+      "CSE101::외부교원1",
+    );
   });
 
   const MOCK_REVIEW: ReviewResponse = {
@@ -90,10 +87,10 @@ describe("강의 리뷰 훅", () => {
 
   it("첫 번째 리뷰가 타인의 리뷰면 내 리뷰로 반환하지 않는다", async () => {
     vi.mocked(reviewApi.getReviews).mockResolvedValue({
-        content: [{ ...MOCK_REVIEW, isMine: false }],
-        last: true,
-        number: 0,
-      } as Awaited<ReturnType<typeof reviewApi.getReviews>>);
+      content: [{ ...MOCK_REVIEW, isMine: false }],
+      last: true,
+      number: 0,
+    } as Awaited<ReturnType<typeof reviewApi.getReviews>>);
 
     const queryClient = createTestQueryClient();
     const wrapper = createQueryWrapper(queryClient);
@@ -113,21 +110,29 @@ describe("강의 리뷰 훅", () => {
 
     vi.mocked(reviewApi.getCourseEmojis).mockImplementation(async (courseKey) => {
       fetchCounts.set(courseKey, (fetchCounts.get(courseKey) ?? 0) + 1);
-      const data = courseKey === COURSE_KEY
-        ? (fetchCounts.get(courseKey) === 1 ? MOCK_EMOJIS : authoritativeEmojis)
-        : [{ emoji: "🥹", count: 7, isMine: false }];
+      const data =
+        courseKey === COURSE_KEY
+          ? fetchCounts.get(courseKey) === 1
+            ? MOCK_EMOJIS
+            : authoritativeEmojis
+          : [{ emoji: "🥹", count: 7, isMine: false }];
 
       return data as Awaited<ReturnType<typeof reviewApi.getCourseEmojis>>;
     });
-    vi.mocked(reviewApi.toggleCourseEmoji).mockResolvedValue(undefined as Awaited<ReturnType<typeof reviewApi.toggleCourseEmoji>>);
+    vi.mocked(reviewApi.toggleCourseEmoji).mockResolvedValue(
+      undefined as Awaited<ReturnType<typeof reviewApi.toggleCourseEmoji>>,
+    );
 
     const queryClient = createTestQueryClient();
     const wrapper = createQueryWrapper(queryClient);
-    const { result } = renderHook(() => ({
-      emojis: useCourseEmojis(REVIEW_SCOPE_KEY, COURSE_KEY),
-      differentScopeEmojis: useCourseEmojis(differentScopeKey, DIFFERENT_SCOPE_COURSE_KEY),
-      toggle: useToggleCourseEmoji(REVIEW_SCOPE_KEY, COURSE_KEY),
-    }), { wrapper });
+    const { result } = renderHook(
+      () => ({
+        emojis: useCourseEmojis(REVIEW_SCOPE_KEY, COURSE_KEY),
+        differentScopeEmojis: useCourseEmojis(differentScopeKey, DIFFERENT_SCOPE_COURSE_KEY),
+        toggle: useToggleCourseEmoji(REVIEW_SCOPE_KEY, COURSE_KEY),
+      }),
+      { wrapper },
+    );
 
     await waitFor(() => {
       expect(result.current.emojis.isSuccess).toBe(true);
@@ -157,14 +162,19 @@ describe("강의 리뷰 훅", () => {
     vi.mocked(reviewApi.getCourseEmojis)
       .mockResolvedValueOnce(MOCK_EMOJIS as Awaited<ReturnType<typeof reviewApi.getCourseEmojis>>)
       .mockReturnValueOnce(pendingRefetch);
-    vi.mocked(reviewApi.toggleCourseEmoji).mockResolvedValue(undefined as Awaited<ReturnType<typeof reviewApi.toggleCourseEmoji>>);
+    vi.mocked(reviewApi.toggleCourseEmoji).mockResolvedValue(
+      undefined as Awaited<ReturnType<typeof reviewApi.toggleCourseEmoji>>,
+    );
 
     const queryClient = createTestQueryClient();
     const wrapper = createQueryWrapper(queryClient);
-    const { result } = renderHook(() => ({
-      emojis: useCourseEmojis(REVIEW_SCOPE_KEY, COURSE_KEY),
-      toggle: useToggleCourseEmoji(REVIEW_SCOPE_KEY, COURSE_KEY),
-    }), { wrapper });
+    const { result } = renderHook(
+      () => ({
+        emojis: useCourseEmojis(REVIEW_SCOPE_KEY, COURSE_KEY),
+        toggle: useToggleCourseEmoji(REVIEW_SCOPE_KEY, COURSE_KEY),
+      }),
+      { wrapper },
+    );
 
     await waitFor(() => expect(result.current.emojis.isSuccess).toBe(true));
 
@@ -199,10 +209,13 @@ describe("강의 리뷰 훅", () => {
 
     const queryClient = createTestQueryClient();
     const wrapper = createQueryWrapper(queryClient);
-    const { result } = renderHook(() => ({
-      emojis: useCourseEmojis(REVIEW_SCOPE_KEY, COURSE_KEY),
-      toggle: useToggleCourseEmoji(REVIEW_SCOPE_KEY, COURSE_KEY),
-    }), { wrapper });
+    const { result } = renderHook(
+      () => ({
+        emojis: useCourseEmojis(REVIEW_SCOPE_KEY, COURSE_KEY),
+        toggle: useToggleCourseEmoji(REVIEW_SCOPE_KEY, COURSE_KEY),
+      }),
+      { wrapper },
+    );
 
     await waitFor(() => expect(result.current.emojis.isSuccess).toBe(true));
 
@@ -215,15 +228,20 @@ describe("강의 리뷰 훅", () => {
   });
 
   it("이모지 토글 시 캐시를 즉시 반영하고 0개가 되면 제거한다", async () => {
-    vi.mocked(reviewApi.toggleCourseEmoji).mockResolvedValue(undefined as Awaited<ReturnType<typeof reviewApi.toggleCourseEmoji>>);
+    vi.mocked(reviewApi.toggleCourseEmoji).mockResolvedValue(
+      undefined as Awaited<ReturnType<typeof reviewApi.toggleCourseEmoji>>,
+    );
 
     const queryClient = createTestQueryClient();
     const wrapper = createQueryWrapper(queryClient);
-    queryClient.setQueryData(["course-emojis", REVIEW_SCOPE_KEY], [
-      { emoji: "👍", count: 3, isMine: true },
-      { emoji: "😂", count: 1, isMine: false },
-      { emoji: "🥹", count: 1, isMine: true },
-    ]);
+    queryClient.setQueryData(
+      ["course-emojis", REVIEW_SCOPE_KEY],
+      [
+        { emoji: "👍", count: 3, isMine: true },
+        { emoji: "😂", count: 1, isMine: false },
+        { emoji: "🥹", count: 1, isMine: true },
+      ],
+    );
 
     const { result } = renderHook(() => useToggleCourseEmoji(REVIEW_SCOPE_KEY, COURSE_KEY), { wrapper });
 

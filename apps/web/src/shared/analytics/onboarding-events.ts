@@ -13,8 +13,7 @@ function readPhase(accountId: number): Phase | undefined {
   try {
     const value = window.sessionStorage.getItem(`onboarding-analytics:${accountId}`);
     if (value === "started" || value === "completed") return value;
-  } catch {
-  }
+  } catch {}
   return phases.get(accountId);
 }
 
@@ -22,8 +21,7 @@ function writePhase(accountId: number, phase: Phase) {
   phases.set(accountId, phase);
   try {
     window.sessionStorage.setItem(`onboarding-analytics:${accountId}`, phase);
-  } catch {
-  }
+  } catch {}
 }
 
 function send(event: OnboardingEvent) {
@@ -47,8 +45,7 @@ function send(event: OnboardingEvent) {
       window.dataLayer = window.dataLayer || [];
       window.dataLayer.push(["event", event.name, payload]);
     }
-  } catch {
-  }
+  } catch {}
 }
 
 export function initializeOnboardingAnalytics(measurementId: string) {

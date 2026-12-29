@@ -8,10 +8,7 @@ type ServiceWorkerEventHandler = (event: {
   waitUntil: (work: Promise<unknown>) => void;
 }) => void;
 
-const serviceWorkerSource = readFileSync(
-  resolve(process.cwd(), "public/sw.js"),
-  "utf8",
-);
+const serviceWorkerSource = readFileSync(resolve(process.cwd(), "public/sw.js"), "utf8");
 
 function loadServiceWorker() {
   const listeners = new Map<string, ServiceWorkerEventHandler>();
@@ -40,10 +37,7 @@ function loadServiceWorker() {
   return { listeners, showNotification };
 }
 
-async function dispatchPush(
-  listener: ServiceWorkerEventHandler,
-  payload: Record<string, unknown>,
-) {
+async function dispatchPush(listener: ServiceWorkerEventHandler, payload: Record<string, unknown>) {
   let work: Promise<unknown> | undefined;
   listener({
     data: { json: () => payload },
@@ -66,10 +60,13 @@ describe("service worker push notification", () => {
       url: "/courses/CS-101",
     });
 
-    expect(showNotification).toHaveBeenCalledWith("여석 발생", expect.objectContaining({
-      tag: idempotencyKey,
-      renotify: false,
-    }));
+    expect(showNotification).toHaveBeenCalledWith(
+      "여석 발생",
+      expect.objectContaining({
+        tag: idempotencyKey,
+        renotify: false,
+      }),
+    );
   });
 
   it("keeps legacy payloads independent when they do not contain an idempotency key", async () => {

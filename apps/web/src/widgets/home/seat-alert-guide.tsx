@@ -64,7 +64,10 @@ const exampleCourse = normalizeCourse({
   current: 40,
 });
 
-const exampleActionClass = cn("inline-flex shrink-0 items-center justify-center border", courseResultActionSize);
+const exampleActionClass = cn(
+  "inline-flex shrink-0 items-center justify-center border",
+  courseResultActionSize,
+);
 const STATUS_VISIBILITY_THRESHOLD = 0.9;
 
 export function SeatAlertGuide() {
@@ -117,10 +120,13 @@ export function SeatAlertGuide() {
       }
     };
 
-    const observer = new IntersectionObserver((entries) => {
-      latestIntersection = entries.at(-1);
-      updatePlayback();
-    }, { threshold: [0, STATUS_VISIBILITY_THRESHOLD] });
+    const observer = new IntersectionObserver(
+      (entries) => {
+        latestIntersection = entries.at(-1);
+        updatePlayback();
+      },
+      { threshold: [0, STATUS_VISIBILITY_THRESHOLD] },
+    );
 
     observer.observe(status);
     motionPreference.addEventListener("change", updatePlayback);
@@ -139,7 +145,10 @@ export function SeatAlertGuide() {
       className="mx-auto w-full max-w-[1200px] px-4 pb-16 sm:px-6 lg:pb-24"
     >
       <div className="grid gap-y-6 rounded-[1.75rem] border border-primary/10 bg-white p-4 sm:gap-y-8 sm:p-8 min-[900px]:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] min-[900px]:gap-x-8 lg:p-10 xl:gap-x-12 xl:p-12 dark:bg-card">
-        <h2 id="seat-alert-guide-title" className="break-keep text-2xl font-bold tracking-tight text-foreground sm:text-3xl lg:text-4xl">
+        <h2
+          id="seat-alert-guide-title"
+          className="break-keep text-2xl font-bold tracking-tight text-foreground sm:text-3xl lg:text-4xl"
+        >
           빈자리 알림 받는 법
         </h2>
 
@@ -148,9 +157,18 @@ export function SeatAlertGuide() {
             <li
               key={step.id}
               aria-current={step === activeStep ? "step" : undefined}
-              className={cn(styles.step, "relative grid grid-cols-[2.125rem_minmax(0,1fr)] gap-x-3.5 not-last:after:absolute not-last:after:top-[2.125rem] not-last:after:bottom-0 not-last:after:left-[1rem] not-last:after:w-px not-last:after:bg-primary/20 sm:gap-x-4")}
+              className={cn(
+                styles.step,
+                "relative grid grid-cols-[2.125rem_minmax(0,1fr)] gap-x-3.5 not-last:after:absolute not-last:after:top-[2.125rem] not-last:after:bottom-0 not-last:after:left-[1rem] not-last:after:w-px not-last:after:bg-primary/20 sm:gap-x-4",
+              )}
             >
-              <span aria-hidden="true" className={cn(styles.stepMarker, "relative z-1 grid size-[2.125rem] place-items-center rounded-full border border-neutral-200 bg-neutral-100 text-sm font-bold tabular-nums text-neutral-600 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-400")}>
+              <span
+                aria-hidden="true"
+                className={cn(
+                  styles.stepMarker,
+                  "relative z-1 grid size-[2.125rem] place-items-center rounded-full border border-neutral-200 bg-neutral-100 text-sm font-bold tabular-nums text-neutral-600 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-400",
+                )}
+              >
                 {index + 1}
               </span>
               <div className={cn(styles.stepCopy, "text-neutral-600 dark:text-neutral-400")}>
@@ -170,12 +188,14 @@ export function SeatAlertGuide() {
           <figcaption className="mb-3 flex items-center gap-2 px-1 text-sm font-semibold text-primary sm:mb-4">
             <Search aria-hidden="true" className="size-4 shrink-0" />
             강의 검색
-            <span className="sr-only">. {exampleSectionName} 카드에서 알림 구독 버튼을 누르는 예시입니다.</span>
+            <span className="sr-only">
+              . {exampleSectionName} 카드에서 알림 구독 버튼을 누르는 예시입니다.
+            </span>
           </figcaption>
           <div aria-hidden="true" className="pointer-events-none [&_h2]:break-keep">
             <CourseResultCard
               course={course}
-              actions={(
+              actions={
                 <>
                   <span className={cn(exampleActionClass, courseResultActionBorder)}>
                     <CalendarPlus className="size-4" />
@@ -187,9 +207,15 @@ export function SeatAlertGuide() {
                     <Bell className="size-4" />
                   </span>
                 </>
-              )}
+              }
             />
-            <div ref={statusRef} className={cn(styles.statusGrid, "mt-2.5 grid rounded-xl border border-primary/10 bg-[#f6effa] px-2.5 py-2 sm:px-3")}>
+            <div
+              ref={statusRef}
+              className={cn(
+                styles.statusGrid,
+                "mt-2.5 grid rounded-xl border border-primary/10 bg-[#f6effa] px-2.5 py-2 sm:px-3",
+              )}
+            >
               {steps.map((step) => (
                 <p
                   key={step.id}
@@ -200,7 +226,12 @@ export function SeatAlertGuide() {
                     "flex items-center gap-2.5 text-primary",
                   )}
                 >
-                  <span className={cn(styles.statusIcon, "grid size-6 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground")}>
+                  <span
+                    className={cn(
+                      styles.statusIcon,
+                      "grid size-6 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground",
+                    )}
+                  >
                     <step.StatusIcon className="size-3.5" strokeWidth={2.5} />
                   </span>
                   <span className="grid min-w-0 break-keep">

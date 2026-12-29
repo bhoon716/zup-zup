@@ -1,13 +1,18 @@
 "use client";
 
-import { useMemo, useRef, useState, type CSSProperties } from 'react';
-import type { Course, TimetableResponse } from '@/shared/types/api';
-import { parseCourseKey } from '@/shared/lib/course';
-import { cn } from '@/shared/lib/utils';
-import { getRenderingBlocks, getTimeInMinutes, WEEK_DAYS, type RenderingBlock } from '@/features/timetable/lib/timetable';
-import { CourseDetailDialog } from '@/features/course/components/course-detail-dialog';
-import { CustomScheduleDetailDialog } from './custom-schedule-detail-dialog';
-import { TimetableBlock, type OpenTimetableBlock, type TimetableBlockLayout } from './timetable-block';
+import { useMemo, useRef, useState, type CSSProperties } from "react";
+import type { Course, TimetableResponse } from "@/shared/types/api";
+import { parseCourseKey } from "@/shared/lib/course";
+import { cn } from "@/shared/lib/utils";
+import {
+  getRenderingBlocks,
+  getTimeInMinutes,
+  WEEK_DAYS,
+  type RenderingBlock,
+} from "@/features/timetable/lib/timetable";
+import { CourseDetailDialog } from "@/features/course/components/course-detail-dialog";
+import { CustomScheduleDetailDialog } from "./custom-schedule-detail-dialog";
+import { TimetableBlock, type OpenTimetableBlock, type TimetableBlockLayout } from "./timetable-block";
 
 interface TimetableGridProps {
   timetable: TimetableResponse;
@@ -29,7 +34,10 @@ function sortBlocksByTime(a: RenderingBlock, b: RenderingBlock): number {
   return getTimeInMinutes(a.endTime) - getTimeInMinutes(b.endTime);
 }
 
-function buildLayoutsForDay(dayBlocks: RenderingBlock[], isPreview: boolean): Map<string, TimetableBlockLayout> {
+function buildLayoutsForDay(
+  dayBlocks: RenderingBlock[],
+  isPreview: boolean,
+): Map<string, TimetableBlockLayout> {
   const layouts = new Map<string, TimetableBlockLayout>();
   if (dayBlocks.length === 0) {
     return layouts;
@@ -97,7 +105,7 @@ function buildLayoutsForDay(dayBlocks: RenderingBlock[], isPreview: boolean): Ma
       }
 
       if (column === 0) {
-        layouts.set(key, { left: '0%', width: '100%', layer });
+        layouts.set(key, { left: "0%", width: "100%", layer });
         continue;
       }
 
@@ -110,17 +118,22 @@ function buildLayoutsForDay(dayBlocks: RenderingBlock[], isPreview: boolean): Ma
   return layouts;
 }
 
-export function TimetableGrid({ timetable, className, isPreview = false, allowHorizontalScroll = false }: TimetableGridProps) {
+export function TimetableGrid({
+  timetable,
+  className,
+  isPreview = false,
+  allowHorizontalScroll = false,
+}: TimetableGridProps) {
   const blocks = useMemo(() => getRenderingBlocks(timetable), [timetable]);
-  const displayDays = blocks.some((block) => block.dayOfWeek === '일') ? WEEK_DAYS : MONDAY_TO_SATURDAY;
+  const displayDays = blocks.some((block) => block.dayOfWeek === "일") ? WEEK_DAYS : MONDAY_TO_SATURDAY;
   const [selectedBlock, setSelectedBlock] = useState<RenderingBlock | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
   const returnFocusRef = useRef<HTMLButtonElement>(null);
   const hasWideColumns = allowHorizontalScroll && !isPreview;
 
   const initialCourse = useMemo(() => {
-    if (selectedBlock?.type !== 'course') return null;
-    const courseKey = selectedBlock.courseKey ?? '';
+    if (selectedBlock?.type !== "course") return null;
+    const courseKey = selectedBlock.courseKey ?? "";
     const { subjectCode, classNumber } = parseCourseKey(courseKey);
     return {
       courseKey,
@@ -158,9 +171,7 @@ export function TimetableGrid({ timetable, className, isPreview = false, allowHo
     const map = new Map<string, RenderingBlock[]>();
 
     displayDays.forEach((day) => {
-      const sortedBlocks = blocks
-        .filter((block) => block.dayOfWeek === day)
-        .sort(sortBlocksByTime);
+      const sortedBlocks = blocks.filter((block) => block.dayOfWeek === day).sort(sortBlocksByTime);
       map.set(day, sortedBlocks);
     });
 
@@ -183,7 +194,7 @@ export function TimetableGrid({ timetable, className, isPreview = false, allowHo
     setDetailOpen(true);
   };
 
-  const columns = 'grid grid-cols-[var(--time-column)_repeat(var(--day-count),minmax(0,1fr))]';
+  const columns = "grid grid-cols-[var(--time-column)_repeat(var(--day-count),minmax(0,1fr))]";
 
   return (
     <div className="relative min-w-0">
@@ -195,24 +206,32 @@ export function TimetableGrid({ timetable, className, isPreview = false, allowHo
       >
         <div
           className={cn(
-            'timetable-grid-content relative bg-white',
+            "timetable-grid-content relative bg-white",
             isPreview
-              ? '[--time-column:40px] [--slot-height:45px]'
-              : '[--time-column:42px] [--slot-height:42px] md:[--time-column:52px] md:[--slot-height:60px]',
-            hasWideColumns ? 'min-w-[max(100%,calc(var(--time-column)+var(--day-count)*7.5rem))]' : 'min-w-full',
+              ? "[--time-column:40px] [--slot-height:45px]"
+              : "[--time-column:42px] [--slot-height:42px] md:[--time-column:52px] md:[--slot-height:60px]",
+            hasWideColumns
+              ? "min-w-[max(100%,calc(var(--time-column)+var(--day-count)*7.5rem))]"
+              : "min-w-full",
             className,
           )}
-          style={{ '--day-count': displayDays.length } as CSSProperties}
+          style={{ "--day-count": displayDays.length } as CSSProperties}
         >
-          <div className={cn(columns, 'sticky top-0 z-40 border-b border-slate-200 bg-slate-50', isPreview && 'h-8')}>
+          <div
+            className={cn(
+              columns,
+              "sticky top-0 z-40 border-b border-slate-200 bg-slate-50",
+              isPreview && "h-8",
+            )}
+          >
             <div className="sticky left-0 z-10 border-r border-slate-200 bg-slate-50" />
             {displayDays.map((day) => (
               <div
                 key={day}
                 className={cn(
-                  'flex items-center justify-center border-r border-slate-200/70 p-2 text-center text-xs font-semibold text-slate-700 last:border-r-0 md:py-3 md:text-sm',
-                  isPreview && 'p-0.5 text-[10px]',
-                  (day === '토' || day === '일') && 'text-slate-500',
+                  "flex items-center justify-center border-r border-slate-200/70 p-2 text-center text-xs font-semibold text-slate-700 last:border-r-0 md:py-3 md:text-sm",
+                  isPreview && "p-0.5 text-[10px]",
+                  (day === "토" || day === "일") && "text-slate-500",
                 )}
               >
                 {day}
@@ -220,16 +239,22 @@ export function TimetableGrid({ timetable, className, isPreview = false, allowHo
             ))}
           </div>
 
-          <div className={cn(columns, 'relative')}>
+          <div className={cn(columns, "relative")}>
             <div className="sticky left-0 z-30 col-start-1 row-start-1 border-r border-slate-200 bg-slate-50 select-none">
               {hoursArray.map((hour) => (
-                <div key={hour} className="flex h-(--slot-height) flex-col items-center justify-center border-b border-slate-200 text-slate-600">
-                  <span className={cn('text-[10px] font-semibold tabular-nums md:text-xs', isPreview && 'text-[8px]')}>
+                <div
+                  key={hour}
+                  className="flex h-(--slot-height) flex-col items-center justify-center border-b border-slate-200 text-slate-600"
+                >
+                  <span
+                    className={cn(
+                      "text-[10px] font-semibold tabular-nums md:text-xs",
+                      isPreview && "text-[8px]",
+                    )}
+                  >
                     {hour - 8}
                   </span>
-                  <span className={cn('text-[9px] tabular-nums', isPreview && 'text-[7px]')}>
-                    {hour}:00
-                  </span>
+                  <span className={cn("text-[9px] tabular-nums", isPreview && "text-[7px]")}>{hour}:00</span>
                 </div>
               ))}
             </div>
@@ -279,15 +304,19 @@ export function TimetableGrid({ timetable, className, isPreview = false, allowHo
 
       <CourseDetailDialog
         course={initialCourse}
-        open={detailOpen && selectedBlock?.type === 'course'}
+        open={detailOpen && selectedBlock?.type === "course"}
         onOpenChange={setDetailOpen}
         returnFocusRef={returnFocusRef}
       />
 
       <CustomScheduleDetailDialog
-        schedule={selectedBlock?.type === 'custom' ? timetable.customSchedules?.find(({ id }) => id === selectedBlock.id) : undefined}
+        schedule={
+          selectedBlock?.type === "custom"
+            ? timetable.customSchedules?.find(({ id }) => id === selectedBlock.id)
+            : undefined
+        }
         timetableId={timetable.id}
-        open={detailOpen && selectedBlock?.type === 'custom'}
+        open={detailOpen && selectedBlock?.type === "custom"}
         onOpenChange={setDetailOpen}
         returnFocusRef={returnFocusRef}
       />

@@ -3,7 +3,13 @@
 import { useAuthStore } from "@/features/auth/store/useAuthStore";
 import { registerAuthFailureHandler } from "@/shared/api/client";
 import { resolveAllowedPwaUrl } from "@/shared/lib/pwa-navigation";
-import { MutationCache, QueryCache, QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
+import {
+  MutationCache,
+  QueryCache,
+  QueryClient,
+  QueryClientProvider,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Toaster, toast } from "sonner";
 import { LoginModal } from "@/widgets/auth/login-modal";
@@ -20,8 +26,11 @@ const createQueryClient = () =>
     }),
     mutationCache: new MutationCache({
       onError: (error) => {
-        if (isAxiosError<{ code?: string }>(error)
-            && error.response?.status === 409 && error.response.data?.code === "C006") {
+        if (
+          isAxiosError<{ code?: string }>(error) &&
+          error.response?.status === 409 &&
+          error.response.data?.code === "C006"
+        ) {
           return;
         }
         reportClientError(error, { source: "react-query", operation: "mutation" });
@@ -37,7 +46,13 @@ const createQueryClient = () =>
           if (error && typeof error === "object" && "response" in error) {
             const responseError = error as { response?: { status?: number } };
             const status = responseError.response?.status;
-            if (typeof status === "number" && status >= 400 && status < 500 && status !== 408 && status !== 429) {
+            if (
+              typeof status === "number" &&
+              status >= 400 &&
+              status < 500 &&
+              status !== 408 &&
+              status !== 429
+            ) {
               return false;
             }
           }
@@ -112,38 +127,36 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
           () => {},
           (err) => {
             reportClientError(err, { source: "service-worker", operation: "registration" });
-          }
+          },
         );
       });
     }
 
     const handleServiceWorkerMessage = (event: MessageEvent) => {
-      if (event.data && event.data.type === 'PUSH_NOTIFICATION') {
-
+      if (event.data && event.data.type === "PUSH_NOTIFICATION") {
         const { title, body } = event.data;
         toast.info(title, {
           description: body,
           duration: 5000,
           action: {
-            label: '보기',
+            label: "보기",
             onClick: () => {
-
               window.location.href = resolveAllowedPwaUrl(event.data.url, window.location.origin);
             },
-          }
+          },
         });
       }
     };
 
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.addEventListener('message', handleServiceWorkerMessage);
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.addEventListener("message", handleServiceWorkerMessage);
     }
 
     return () => {
       window.removeEventListener("focus", revalidateRestoredSession);
       window.removeEventListener("online", revalidateRestoredSession);
-      if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.removeEventListener('message', handleServiceWorkerMessage);
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.removeEventListener("message", handleServiceWorkerMessage);
       }
     };
   }, [checkSession, queryClient]);
@@ -157,7 +170,12 @@ export default function Providers({ children }: { children: React.ReactNode }) {
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
-        <Toaster position="top-right" richColors closeButton toastOptions={{ closeButtonAriaLabel: "알림 닫기" }} />
+        <Toaster
+          position="top-right"
+          richColors
+          closeButton
+          toastOptions={{ closeButtonAriaLabel: "알림 닫기" }}
+        />
         <AuthProvider>
           {children}
           <LoginModal />

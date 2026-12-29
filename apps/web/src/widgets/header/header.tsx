@@ -4,21 +4,11 @@ import { useLogout } from "@/features/user/hooks/useUser";
 import { Button } from "@/shared/ui/button";
 import Link from "next/link";
 import Image from "next/image";
-import {
-  Menu,
-  Download,
-  LogOut,
-} from "lucide-react";
+import { Menu, Download, LogOut } from "lucide-react";
 import { usePathname } from "next/navigation";
-import { useAuthStore } from "@/features/auth/store/useAuthStore";
+import { useVerifiedUser } from "@/features/auth/hooks/useVerifiedUser";
 import { useState } from "react";
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from "@/shared/ui/sheet";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/shared/ui/sheet";
 import { usePWAInstall } from "@/shared/hooks/usePWAInstall";
 import { cn } from "@/shared/lib/utils";
 
@@ -30,7 +20,7 @@ import { HeaderUserActions } from "./ui/user-status";
 export function Header() {
   const mobileMenuTriggerId = "header-mobile-menu-trigger";
   const mobileMenuContentId = "header-mobile-menu-content";
-  const verifiedUser = useAuthStore((state) => state.isAuthenticated ? state.user : null);
+  const verifiedUser = useVerifiedUser();
   const { mutate: logout, isPending } = useLogout();
   const pathname = usePathname();
   const { install, platform } = usePWAInstall();
@@ -69,15 +59,15 @@ export function Header() {
     <header className="sticky top-0 z-50 w-full border-b bg-card/90 backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-6">
         <div className="flex items-center gap-4">
-          <Link href="/" className="flex h-9 shrink-0 items-center gap-2 rounded-xl text-primary transition-colors hover:text-primary/80">
+          <Link
+            href="/"
+            className="flex h-9 shrink-0 items-center gap-2 rounded-xl text-primary transition-colors hover:text-primary/80"
+          >
             <Image src="/zub-zub-logo.png" alt="" width={32} height={32} className="size-8 object-contain" />
             <span className="text-[1.375rem] leading-none font-bold">줍줍</span>
           </Link>
           <nav aria-label="주요 메뉴" className="hidden items-center xl:flex 2xl:gap-1">
-            <NavLinks
-              isLoggedIn={Boolean(verifiedUser)}
-              isAdmin={verifiedUser?.role === "ADMIN"}
-            />
+            <NavLinks isLoggedIn={Boolean(verifiedUser)} isAdmin={verifiedUser?.role === "ADMIN"} />
           </nav>
         </div>
 
@@ -122,7 +112,13 @@ export function Header() {
               >
                 <SheetHeader className="h-[72px] shrink-0 justify-center border-b border-border px-6">
                   <SheetTitle className="flex items-center gap-2.5 text-left font-bold text-primary">
-                    <Image src="/zub-zub-logo.png" alt="" width={32} height={32} className="size-8 object-contain" />
+                    <Image
+                      src="/zub-zub-logo.png"
+                      alt=""
+                      width={32}
+                      height={32}
+                      className="size-8 object-contain"
+                    />
                     줍줍
                   </SheetTitle>
                 </SheetHeader>
@@ -157,7 +153,10 @@ export function Header() {
                           closeMenu();
                         }}
                         disabled={isPending}
-                        className={cn(mobileMenuRowClass, "text-muted-foreground hover:bg-destructive/5 hover:text-destructive")}
+                        className={cn(
+                          mobileMenuRowClass,
+                          "text-muted-foreground hover:bg-destructive/5 hover:text-destructive",
+                        )}
                       >
                         <LogOut aria-hidden="true" />
                         로그아웃

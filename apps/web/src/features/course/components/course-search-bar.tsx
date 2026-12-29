@@ -37,9 +37,9 @@ export const CourseSearchBar = memo(function CourseSearchBar({
 }: CourseSearchBarProps) {
   const resolvedDefaultCondition: CourseSearchCondition = defaultCondition ?? DEFAULT_CONDITION;
   const initialSnapshot = JSON.stringify(initialCondition ?? resolvedDefaultCondition);
-  const [condition, setCondition] = useState<CourseSearchCondition>(
-    () => ({ ...(initialCondition ?? resolvedDefaultCondition) }),
-  );
+  const [condition, setCondition] = useState<CourseSearchCondition>(() => ({
+    ...(initialCondition ?? resolvedDefaultCondition),
+  }));
   const [keyword, setKeyword] = useState(() => initialCondition?.keyword || "");
   const prevInitialRef = useRef(initialSnapshot);
   const isFocusedRef = useRef(false);
@@ -100,19 +100,21 @@ export const CourseSearchBar = memo(function CourseSearchBar({
                 placeholder="강의명"
                 value={keyword}
                 onChange={(e) => setKeyword(e.target.value)}
-                onFocus={() => { isFocusedRef.current = true; }}
-                onBlur={() => { isFocusedRef.current = false; }}
+                onFocus={() => {
+                  isFocusedRef.current = true;
+                }}
+                onBlur={() => {
+                  isFocusedRef.current = false;
+                }}
                 onKeyDown={(e) => e.key === "Enter" && handleSearch()}
                 className="h-10 rounded-lg bg-card pl-9"
               />
-              <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Search
+                aria-hidden="true"
+                className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+              />
             </div>
-            <Button
-              type="button"
-              onClick={handleSearch}
-              disabled={isLoading}
-              className="h-10 rounded-lg"
-            >
+            <Button type="button" onClick={handleSearch} disabled={isLoading} className="h-10 rounded-lg">
               {isLoading ? (
                 <span className="h-4 w-4 rounded-full border-2 border-white/30 border-t-white animate-spin" />
               ) : (
@@ -135,7 +137,6 @@ export const CourseSearchBar = memo(function CourseSearchBar({
       )}
 
       <div className={cn("space-y-2", !hideHeader ? "flex-1 overflow-y-auto" : "h-auto overflow-visible")}>
-        {               }
         <FilterSection
           idBase="course-search-smart"
           title="스마트 필터"
@@ -154,7 +155,6 @@ export const CourseSearchBar = memo(function CourseSearchBar({
           />
         </FilterSection>
 
-        {              }
         <FilterSection
           idBase="course-search-basic"
           title="기본 정보"
@@ -169,7 +169,6 @@ export const CourseSearchBar = memo(function CourseSearchBar({
           />
         </FilterSection>
 
-        {              }
         <FilterSection
           idBase="course-search-detail"
           title="강의 상세"
@@ -177,10 +176,7 @@ export const CourseSearchBar = memo(function CourseSearchBar({
           open={detailOpen}
           onOpenChange={setDetailOpen}
         >
-          <CourseDetailFilters
-            condition={condition}
-            setCondition={setCondition}
-          />
+          <CourseDetailFilters condition={condition} setCondition={setCondition} />
         </FilterSection>
 
         {hideHeader && (

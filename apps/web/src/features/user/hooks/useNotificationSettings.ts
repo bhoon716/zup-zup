@@ -1,6 +1,6 @@
 "use client";
 
-import { localizedErrorMessage } from "@/shared/lib/error-message";
+import { getApiErrorMessage } from "@/shared/api/error-message";
 import { useEffect, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -8,7 +8,9 @@ import * as z from "zod";
 import { toast } from "sonner";
 import { AxiosError, CanceledError, isCancel } from "axios";
 import { useRouter, useSearchParams } from "next/navigation";
+import { useEmailVerification } from "./useEmailVerification";
 import { useWebPush } from "@/features/user/hooks/useWebPush";
+import { useVerifiedUser } from "@/features/auth/hooks/useVerifiedUser";
 import { useAuthStore } from "@/features/auth/store/useAuthStore";
 import type { User, UserDeviceResponse } from "@/shared/types/api";
 import {
@@ -16,8 +18,6 @@ import {
   getDevices,
   deleteDevice,
   unlinkDiscord,
-  sendVerificationCode,
-  verifyEmail,
   sendTestNotification,
 } from "@/features/user/api/user.api";
 import { reportClientError } from "@/shared/telemetry/client-error";
@@ -30,16 +30,6 @@ const settingsSchema = z.object({
 });
 
 export type SettingsFormValues = z.infer<typeof settingsSchema>;
-
-const getErrorMessage = (error: unknown, fallbackMessage: string) => {
-  if (error instanceof AxiosError) {
-    const responseData: unknown = error.response?.data;
-    if (responseData && typeof responseData === "object" && "message" in responseData) {
-      return localizedErrorMessage(responseData.message, fallbackMessage);
-    }
-  }
-  return fallbackMessage;
-};
 
 function savedSettings(user: User): SettingsFormValues {
   return {
@@ -55,22 +45,28 @@ function loadSettingsProfile() {
   return auth.refreshUser(auth.hasCheckedSession ? undefined : { silentAuthFailure: true });
 }
 
-export const useSettingsPage = () => {
+export const useNotificationSettings = () => {
   const router = useRouter();
   const searchParams = useSearchParams();
   const discordStatus = searchParams.get("discord");
 
-  const authUser = useAuthStore((state) => state.isAuthenticated ? state.user : null);
+  const authUser = useVerifiedUser();
   const refreshUser = useAuthStore((state) => state.refreshUser);
   const [readyUserId, setReadyUserId] = useState<number | null>(null);
   const user = authUser?.id === readyUserId ? authUser : null;
   const [loading, setLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [pendingVerificationEmail, setPendingVerificationEmail] = useState("");
-  const [verifiedEmail, setVerifiedEmail] = useState("");
-  const [authCode, setAuthCode] = useState("");
-  const [verifying, setVerifying] = useState(false);
-  const [sending, setSending] = useState(false);
+  const {
+    pendingVerificationEmail,
+    setPendingVerificationEmail,
+    verifiedEmail,
+    authCode,
+    setAuthCode,
+    verifying,
+    sending,
+    sendCode,
+    verifyCode,
+  } = useEmailVerification();
   const [isUnlinking, setIsUnlinking] = useState(false);
   const [deviceAlias, setDeviceAlias] = useState("");
   const [devices, setDevices] = useState<UserDeviceResponse[]>([]);
@@ -118,7 +114,10 @@ export const useSettingsPage = () => {
     const fetchProfile = async () => {
       try {
         const [profileRes, deviceRes] = await Promise.all([
-          loadSettingsProfile().then(profile => ({ profile, version: useAuthStore.getState().sessionVersion })),
+          loadSettingsProfile().then((profile) => ({
+            profile,
+            version: useAuthStore.getState().sessionVersion,
+          })),
           getDevices(),
         ]);
         if (!active) return;
@@ -138,7 +137,9 @@ export const useSettingsPage = () => {
     };
 
     void fetchProfile();
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [reset]);
 
   useEffect(() => {
@@ -155,36 +156,12 @@ export const useSettingsPage = () => {
 
   const onSendCode = async () => {
     const email = notificationEmail.trim();
-    if (sending || !email || !await trigger("notificationEmail")) return;
+    if (sending || !email || !(await trigger("notificationEmail"))) return;
 
-    setSending(true);
-    try {
-      await sendVerificationCode({ email });
-      setPendingVerificationEmail(email);
-      setAuthCode("");
-      toast.success("인증 코드가 전송되었습니다.");
-    } catch (error: unknown) {
-      toast.error(getErrorMessage(error, "인증 코드 전송 실패"));
-    } finally {
-      setSending(false);
-    }
+    await sendCode(email);
   };
 
-  const onVerifyCode = async () => {
-    const email = notificationEmail.trim();
-    if (verifying || authCode.length !== 6 || pendingVerificationEmail !== email) return;
-    setVerifying(true);
-    try {
-      await verifyEmail({ email, code: authCode });
-      setVerifiedEmail(email);
-      setPendingVerificationEmail("");
-      toast.success("이메일이 인증되었습니다.");
-    } catch (error: unknown) {
-      toast.error(getErrorMessage(error, "인증 실패"));
-    } finally {
-      setVerifying(false);
-    }
-  };
+  const onVerifyCode = () => verifyCode(notificationEmail.trim());
 
   const handleSendTestNotification = async () => {
     if (testCooldownSeconds > 0) {
@@ -201,7 +178,7 @@ export const useSettingsPage = () => {
       if (error instanceof AxiosError && error.response?.status === 429) {
         setTestCooldownSeconds(10);
       }
-      toast.error(getErrorMessage(error, "알림 테스트 전송에 실패했습니다."));
+      toast.error(getApiErrorMessage(error, "알림 테스트 전송에 실패했습니다."));
     } finally {
       setIsSendingTest(false);
     }
@@ -225,7 +202,7 @@ export const useSettingsPage = () => {
       if (version !== useAuthStore.getState().sessionVersion) return;
       setValue("discordEnabled", false);
     } catch (error: unknown) {
-      toast.error(getErrorMessage(error, "연동 해제 실패"));
+      toast.error(getApiErrorMessage(error, "연동 해제 실패"));
     } finally {
       setIsUnlinking(false);
     }
@@ -246,7 +223,7 @@ export const useSettingsPage = () => {
       }
     } catch (error: unknown) {
       reportClientError(error, { source: "settings", operation: "register-device" });
-      toast.error(getErrorMessage(error, "기기 등록 중 오류가 발생했습니다."));
+      toast.error(getApiErrorMessage(error, "기기 등록 중 오류가 발생했습니다."));
     }
   };
 
@@ -258,7 +235,7 @@ export const useSettingsPage = () => {
       setDevices((prev) => prev.filter((device) => device.id !== id));
       toast.success("기기가 삭제되었습니다.");
     } catch (error: unknown) {
-      toast.error(getErrorMessage(error, "기기 삭제 실패"));
+      toast.error(getApiErrorMessage(error, "기기 삭제 실패"));
     }
   };
 
@@ -288,22 +265,25 @@ export const useSettingsPage = () => {
       setAuthCode("");
     } catch (error: unknown) {
       reportClientError(error, { source: "settings", operation: "update" });
-      toast.error(getErrorMessage(error, "설정 저장에 실패했습니다."));
+      toast.error(getApiErrorMessage(error, "설정 저장에 실패했습니다."));
     } finally {
       setIsSubmitting(false);
     }
   };
 
   const email = notificationEmail.trim();
-  const verified = Boolean(email && (user?.notificationEmail === email || user?.email === email || verifiedEmail === email));
+  const verified = Boolean(
+    email && (user?.notificationEmail === email || user?.email === email || verifiedEmail === email),
+  );
   const emailSent = Boolean(email && pendingVerificationEmail === email && !verified);
   const saved = user && savedSettings(user);
-  const isDirty = Boolean(saved && (
-    email !== saved.notificationEmail
-    || emailEnabled !== saved.emailEnabled
-    || webPushEnabled !== saved.webPushEnabled
-    || discordEnabled !== saved.discordEnabled
-  ));
+  const isDirty = Boolean(
+    saved &&
+      (email !== saved.notificationEmail ||
+        emailEnabled !== saved.emailEnabled ||
+        webPushEnabled !== saved.webPushEnabled ||
+        discordEnabled !== saved.discordEnabled),
+  );
 
   const cancelChanges = () => {
     if (!saved) return;
@@ -350,4 +330,4 @@ export const useSettingsPage = () => {
   };
 };
 
-export type SettingsPageModel = ReturnType<typeof useSettingsPage>;
+export type NotificationSettingsModel = ReturnType<typeof useNotificationSettings>;

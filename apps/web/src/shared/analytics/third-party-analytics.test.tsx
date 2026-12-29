@@ -62,27 +62,26 @@ describe("ThirdPartyAnalytics", () => {
     expect(screen.getAllByTestId("ga-loader")).toHaveLength(1);
   });
 
-  it.each(["development", "test", "preview"])("%s 환경에서는 외부 분석 스크립트를 렌더링하지 않는다", (environment) => {
-    render(
-      <ThirdPartyAnalytics
-        environment={environment}
-        clarityProjectId="clarity123"
-        gaMeasurementId="G-ABC123"
-      />,
-    );
+  it.each(["development", "test", "preview"])(
+    "%s 환경에서는 외부 분석 스크립트를 렌더링하지 않는다",
+    (environment) => {
+      render(
+        <ThirdPartyAnalytics
+          environment={environment}
+          clarityProjectId="clarity123"
+          gaMeasurementId="G-ABC123"
+        />,
+      );
 
-    expect(screen.queryByTestId("clarity-script")).not.toBeInTheDocument();
-    expect(screen.queryByTestId("ga-loader")).not.toBeInTheDocument();
-    expect(onboardingEvents.initializeOnboardingAnalytics).not.toHaveBeenCalled();
-  });
+      expect(screen.queryByTestId("clarity-script")).not.toBeInTheDocument();
+      expect(screen.queryByTestId("ga-loader")).not.toBeInTheDocument();
+      expect(onboardingEvents.initializeOnboardingAnalytics).not.toHaveBeenCalled();
+    },
+  );
 
   it("production이어도 ID가 없거나 형식이 잘못되면 해당 공급자를 초기화하지 않는다", () => {
     render(
-      <ThirdPartyAnalytics
-        environment="production"
-        clarityProjectId=""
-        gaMeasurementId="not-a-ga-id"
-      />,
+      <ThirdPartyAnalytics environment="production" clarityProjectId="" gaMeasurementId="not-a-ga-id" />,
     );
 
     expect(screen.queryByTestId("clarity-script")).not.toBeInTheDocument();
@@ -90,13 +89,7 @@ describe("ThirdPartyAnalytics", () => {
   });
 
   it("GA4 page_view에는 query나 사용자 식별값 없이 경로만 전송한다", async () => {
-    render(
-      <ThirdPartyAnalytics
-        environment="production"
-        clarityProjectId=""
-        gaMeasurementId="G-ABC123"
-      />,
-    );
+    render(<ThirdPartyAnalytics environment="production" clarityProjectId="" gaMeasurementId="G-ABC123" />);
 
     await waitFor(() => expect(window.dataLayer.length).toBeGreaterThan(0));
     const pageView = window.dataLayer
@@ -113,17 +106,14 @@ describe("ThirdPartyAnalytics", () => {
   });
 
   it("GA4는 개인정보 옵션을 적용한 뒤 페이지 조회를 전송하고 경로가 바뀔 때만 다시 전송한다", () => {
-    const analytics = (
-      <ThirdPartyAnalytics
-        environment="production"
-        gaMeasurementId="G-ABC123"
-      />
-    );
+    const analytics = <ThirdPartyAnalytics environment="production" gaMeasurementId="G-ABC123" />;
     const { rerender } = render(analytics);
     const commands = () => window.dataLayer.map((entry) => Array.from(entry));
 
     expect(window.dataLayer.map((entry) => Object.prototype.toString.call(entry))).toEqual([
-      "[object Arguments]", "[object Arguments]", "[object Arguments]",
+      "[object Arguments]",
+      "[object Arguments]",
+      "[object Arguments]",
     ]);
     expect(commands().map(([command]) => command)).toEqual(["js", "config", "event"]);
     expect(commands()[1]).toEqual([
@@ -149,7 +139,11 @@ describe("ThirdPartyAnalytics", () => {
   it("외부 스크립트 실행 전 Clarity 이벤트를 보관하고 StrictMode 재실행에서도 초기화는 한 번만 한다", () => {
     render(
       <StrictMode>
-        <ThirdPartyAnalytics environment="production" clarityProjectId="clarity123" gaMeasurementId="G-ABC123" />
+        <ThirdPartyAnalytics
+          environment="production"
+          clarityProjectId="clarity123"
+          gaMeasurementId="G-ABC123"
+        />
       </StrictMode>,
     );
 

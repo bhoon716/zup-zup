@@ -19,10 +19,9 @@ vi.mock("@/features/user/hooks/useUser", () => ({
 const authSession = vi.hoisted(() => ({ isAuthenticated: true, sessionVersion: 1 }));
 
 vi.mock("@/features/auth/store/useAuthStore", () => ({
-  useAuthStore: Object.assign(
-    (selector: (state: typeof authSession) => unknown) => selector(authSession),
-    { getState: () => authSession },
-  ),
+  useAuthStore: Object.assign((selector: (state: typeof authSession) => unknown) => selector(authSession), {
+    getState: () => authSession,
+  }),
 }));
 
 vi.mock("sonner", () => ({
@@ -41,23 +40,23 @@ describe("useWishlist hooks", () => {
   it("로그인 사용자일 때 찜 목록을 조회한다", async () => {
     vi.mocked(useUser).mockReturnValue({ data: { id: 1 } } as never);
     vi.mocked(wishlistApi.getMyWishlist).mockResolvedValue([
-        {
-          id: 1,
-          userId: 1,
-          courseKey: "CSE-101",
-          courseName: "자료구조",
-          professor: "김교수",
-          classification: "전공",
-          credits: "3",
-          classTime: "월 09:00-10:15",
-          capacity: 40,
-          current: 30,
-          available: 10,
-          subjectCode: "CSE101",
-          classNumber: "01",
-          createdAt: "2026-01-01T00:00:00",
-        },
-      ] as never);
+      {
+        id: 1,
+        userId: 1,
+        courseKey: "CSE-101",
+        courseName: "자료구조",
+        professor: "김교수",
+        classification: "전공",
+        credits: "3",
+        classTime: "월 09:00-10:15",
+        capacity: 40,
+        current: 30,
+        available: 10,
+        subjectCode: "CSE101",
+        classNumber: "01",
+        createdAt: "2026-01-01T00:00:00",
+      },
+    ] as never);
 
     const queryClient = createTestQueryClient();
     const wrapper = createQueryWrapper(queryClient);
@@ -101,9 +100,14 @@ describe("useWishlist hooks", () => {
       second.result.current.mutate({ courseKey: "NEW", wished: true });
     });
 
-    await waitFor(() => expect(first.result.current.pendingWishlist).toEqual(
-      new Map([["EXISTING", false], ["NEW", true]]),
-    ));
+    await waitFor(() =>
+      expect(first.result.current.pendingWishlist).toEqual(
+        new Map([
+          ["EXISTING", false],
+          ["NEW", true],
+        ]),
+      ),
+    );
     expect(second.result.current.pendingWishlist).toEqual(first.result.current.pendingWishlist);
     expect(wishlistApi.setWishlist).toHaveBeenCalledTimes(2);
     expect(wishlistApi.setWishlist).toHaveBeenNthCalledWith(1, "EXISTING", false);
@@ -126,9 +130,7 @@ describe("useWishlist hooks", () => {
   it("쓰기 성공 후 재조회가 실패해도 추가와 해제의 확정 상태를 유지한다", async () => {
     const saved = { id: 15, courseKey: "CSE-101", courseName: "자료구조" } as WishlistResponse;
     const queryClient = createTestQueryClient();
-    vi.mocked(wishlistApi.getMyWishlist)
-      .mockResolvedValueOnce([])
-      .mockRejectedValue(new Error("GET failed"));
+    vi.mocked(wishlistApi.getMyWishlist).mockResolvedValueOnce([]).mockRejectedValue(new Error("GET failed"));
     vi.mocked(wishlistApi.setWishlist).mockResolvedValueOnce(saved).mockResolvedValueOnce(null);
     const { result } = renderHook(() => ({ list: useWishlist(), change: useSetWishlist() }), {
       wrapper: createQueryWrapper(queryClient),
@@ -171,7 +173,9 @@ describe("useWishlist hooks", () => {
     });
     act(() => result.current.change.mutate({ courseKey: "CSE-101", wished: false }));
     await waitFor(() => expect(result.current.list.data).toEqual([]));
-    await act(async () => { refresh.resolve([saved]); });
+    await act(async () => {
+      refresh.resolve([saved]);
+    });
     expect(result.current.list.data).toEqual([]);
   });
 
@@ -198,7 +202,9 @@ describe("useWishlist hooks", () => {
     const obsoleteSignal = vi.mocked(wishlistApi.getMyWishlist).mock.calls[1][0];
     secondWrite.resolve(second);
     await waitFor(() => expect(obsoleteSignal?.aborted).toBe(true));
-    await act(async () => { stale.resolve([first]); });
+    await act(async () => {
+      stale.resolve([first]);
+    });
     await waitFor(() => {
       expect(result.current.change.pendingWishlist.size).toBe(0);
       expect(result.current.list.data).toEqual([second, first]);
@@ -223,7 +229,9 @@ describe("useWishlist hooks", () => {
     queryClient.setQueryData(["wishlist", 2], [newItem]);
     rerender();
     await waitFor(() => expect(result.current.change.pendingWishlist.size).toBe(0));
-    await act(async () => { pending.resolve(oldItem); });
+    await act(async () => {
+      pending.resolve(oldItem);
+    });
     await waitFor(() => expect(result.current.change.isSuccess).toBe(true));
     expect(result.current.list.data).toEqual([newItem]);
     expect(queryClient.getQueryData(["wishlist", 1])).toEqual([]);
@@ -242,11 +250,12 @@ describe("useWishlist hooks", () => {
     act(() => result.current.mutate({ courseKey: "A", wished: true }));
     await waitFor(() => expect(cancelQueries).toHaveBeenCalledOnce());
     authSession.sessionVersion = 2;
-    await act(async () => { cancellation.resolve(); });
+    await act(async () => {
+      cancellation.resolve();
+    });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(queryClient.getQueryData(["wishlist", 1])).toEqual([]);
     expect(queryClient.getQueryData(["wishlist", 2])).toBeUndefined();
     expect(toast.success).not.toHaveBeenCalled();
   });
-
 });

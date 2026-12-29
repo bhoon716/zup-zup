@@ -28,13 +28,16 @@ export function useCourseListWindow(courses: Course[], activeIndex: number | nul
   }, [enabled]);
 
   const getItemKey = useCallback((index: number) => `${courses[index].courseKey}-${index}`, [courses]);
-  const rangeExtractor = useCallback((range: Range) => {
-    const indices = defaultRangeExtractor(range);
-    if (activeIndex === null || activeIndex >= range.count || indices.includes(activeIndex)) {
-      return indices;
-    }
-    return [...indices, activeIndex].sort((a, b) => a - b);
-  }, [activeIndex]);
+  const rangeExtractor = useCallback(
+    (range: Range) => {
+      const indices = defaultRangeExtractor(range);
+      if (activeIndex === null || activeIndex >= range.count || indices.includes(activeIndex)) {
+        return indices;
+      }
+      return [...indices, activeIndex].sort((a, b) => a - b);
+    },
+    [activeIndex],
+  );
 
   const virtualizer = useWindowVirtualizer({
     count: courses.length,
