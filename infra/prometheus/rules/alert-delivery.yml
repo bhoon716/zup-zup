@@ -70,7 +70,10 @@ groups:
       - alert: AlertDeliveryTelemetryUnavailable
         expr: |
           ((up{job="prometheus"} == 1 and on(job,instance) (prometheus_notifications_alertmanagers_discovered{job="prometheus"} > 0))
-            unless on(job,instance) (prometheus_notifications_errors_total{job="prometheus"} >= 0 and prometheus_notifications_dropped_total{job="prometheus"} >= 0 and prometheus_notifications_queue_length{job="prometheus"} >= 0))
+            unless on(job,instance)
+              ((prometheus_notifications_errors_total{job="prometheus"} >= 0)
+                and on(job,instance) (prometheus_notifications_dropped_total{job="prometheus"} >= 0)
+                and on(job,instance) (prometheus_notifications_queue_length{job="prometheus"} >= 0)))
           or (up{job="alertmanager"} == 1 unless on(job,instance)
             ((alertmanager_notifications_failed_total{job="alertmanager",integration="slack"} >= 0)
               and on(job,instance) (alertmanager_notification_requests_failed_total{job="alertmanager",integration="slack"} >= 0)

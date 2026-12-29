@@ -331,6 +331,23 @@ tests:
               first_action: "앱 메트릭과 직접 알림 설정을 확인하세요."
               observed_value: "유효 분류·결과 지표 미확인"
               threshold: "실패·거부 카운터 누락 2분"
+  - name: "per-alertmanager errors and global delivery metrics are present on the same prometheus instance"
+    interval: 1m
+    input_series:
+      - series: 'up{job="prometheus",instance="prometheus:9090"}'
+        values: "1x5"
+      - series: 'prometheus_notifications_alertmanagers_discovered{job="prometheus",instance="prometheus:9090"}'
+        values: "1x5"
+      - series: 'prometheus_notifications_errors_total{job="prometheus",instance="prometheus:9090",alertmanager="http://alertmanager:9093/api/v2/alerts"}'
+        values: "0x5"
+      - series: 'prometheus_notifications_dropped_total{job="prometheus",instance="prometheus:9090"}'
+        values: "0x5"
+      - series: 'prometheus_notifications_queue_length{job="prometheus",instance="prometheus:9090"}'
+        values: "0x5"
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: AlertDeliveryTelemetryUnavailable
+        exp_alerts: []
   - name: "missing required delivery and log telemetry despite up"
     interval: 1m
     input_series:
