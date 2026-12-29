@@ -12,6 +12,7 @@ import bhoon.sugang_helper.academic.course.controller.CourseController;
 import bhoon.sugang_helper.academic.course.service.CourseService;
 import bhoon.sugang_helper.academic.review.controller.CourseReviewController;
 import bhoon.sugang_helper.academic.review.dto.response.ReviewResponse;
+import bhoon.sugang_helper.academic.review.entity.CourseReview;
 import bhoon.sugang_helper.academic.review.service.CourseReviewService;
 import bhoon.sugang_helper.campus.announcement.controller.AdminAnnouncementController;
 import bhoon.sugang_helper.campus.announcement.controller.AnnouncementController;
@@ -51,6 +52,7 @@ import org.springframework.data.web.config.SpringDataJacksonConfiguration.PageMo
 import org.springframework.data.web.config.SpringDataWebSettings;
 import org.springframework.http.MediaType;
 import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -155,7 +157,9 @@ class PaginationResponseContractTest {
     @Test
     @DisplayName("PagedModel은 내용과 페이지 메타데이터만 반환한다")
     void pagedModelPreservesContentAndTotals() throws Exception {
-        var review = new ReviewResponse(1L, "CS101", 5, 0, 0, true, null, null);
+        CourseReview entity = CourseReview.builder().courseKey("CS101").userId(1L).rating(5).build();
+        ReflectionTestUtils.setField(entity, "id", 1L);
+        var review = ReviewResponse.from(entity, 1L);
         var first = new PageImpl<>(List.of(review), PageRequest.of(0, 1), 2);
         var last = new PageImpl<>(List.of(review), PageRequest.of(1, 1), 2);
 
