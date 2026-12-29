@@ -4,17 +4,11 @@ set -euo pipefail
 readonly RELEASE_ROOT="/home/ubuntu/jbnu-sugang-helper"
 readonly RUNTIME_ENV="${RELEASE_ROOT}/.env"
 readonly COMPOSE_FILE="${RELEASE_ROOT}/docker-compose.yml"
-diagnostics_env=""
 
 fail() {
   echo "모니터링 진단에 실패했습니다: $*" >&2
   exit 1
 }
-
-cleanup() {
-  [ -z "${diagnostics_env}" ] || rm -f -- "${diagnostics_env}"
-}
-trap cleanup EXIT
 
 operation="${1:-}"
 [ -n "${operation}" ] || fail "ps, logs, probe, start 중 하나를 지정해야 합니다."
@@ -34,13 +28,6 @@ esac
 [ -f "${COMPOSE_FILE}" ] || fail "실행 환경의 Compose 파일이 없습니다: ${COMPOSE_FILE}"
 command -v docker >/dev/null || fail "Docker가 필요합니다."
 
-diagnostics_env="$(mktemp "${RELEASE_ROOT}/.compose-diagnostics.XXXXXX")"
-printf '%s\n' \
-  "APP_BUILD_CONTEXT=${RELEASE_ROOT}" \
-  "APP_ENV_FILE=${RELEASE_ROOT}/apps/server/.env" \
-  "APP_PROD_CONFIG_PATH=${RELEASE_ROOT}/application-prod.yml" \
-  >"${diagnostics_env}"
-chmod 0600 "${diagnostics_env}"
 export APP_BUILD_CONTEXT="${RELEASE_ROOT}"
 export APP_ENV_FILE="${RELEASE_ROOT}/apps/server/.env"
 export APP_PROD_CONFIG_PATH="${RELEASE_ROOT}/application-prod.yml"
@@ -48,9 +35,8 @@ export APP_PROD_CONFIG_PATH="${RELEASE_ROOT}/application-prod.yml"
 compose=(
   docker compose
   --project-name sugang-helper
-  --env-file "${RELEASE_ROOT}/.env"
-  --env-file "${diagnostics_env}"
-  -f "${RELEASE_ROOT}/docker-compose.yml"
+  --env-file "${RUNTIME_ENV}"
+  -f "${COMPOSE_FILE}"
   --profile observability
 )
 
