@@ -38,7 +38,7 @@ class NotificationProviderResilienceTest {
         callers = Executors.newFixedThreadPool(2);
         meterRegistry = new SimpleMeterRegistry();
         resilience = new NotificationProviderResilience(
-                meterRegistry, Duration.ofMillis(40), 2, Duration.ofSeconds(30), executor);
+                meterRegistry, Duration.ofSeconds(5), 2, Duration.ofSeconds(30), executor);
     }
 
     @AfterEach
@@ -52,16 +52,31 @@ class NotificationProviderResilienceTest {
     @DisplayName("제공자 호출 제한 시간을 적용하고 지연·초과 지표를 남긴다")
     void timesOutProviderCallAndRecordsLatencyAndTimeoutMetrics() {
 
-        assertThatThrownBy(() -> resilience.execute(NotificationChannel.EMAIL,
-                () -> sleep(Duration.ofMillis(200))))
-                .isInstanceOf(NotificationProviderException.class)
-                .extracting("retryable")
-                .isEqualTo(true);
+        CountDownLatch release = new CountDownLatch(1);
+        SimpleMeterRegistry timeoutRegistry = new SimpleMeterRegistry();
 
-        assertThat(meterRegistry.get("notification.provider.timeout")
-                .tag("provider", "EMAIL").counter().count()).isEqualTo(1);
-        assertThat(meterRegistry.get("notification.provider.latency")
-                .tag("provider", "EMAIL").timer().count()).isEqualTo(1);
+        try (NotificationProviderResilience timeoutResilience = new NotificationProviderResilience(
+                timeoutRegistry, Duration.ofMillis(40), 2, Duration.ofSeconds(30),
+                Executors.newSingleThreadExecutor())) {
+            assertThatThrownBy(() -> timeoutResilience.execute(NotificationChannel.EMAIL, () -> {
+                try {
+                    release.await();
+                } catch (InterruptedException exception) {
+                    Thread.currentThread().interrupt();
+                }
+            })).isInstanceOfSatisfying(NotificationProviderException.class, failure -> {
+                assertThat(failure.isRetryable()).isTrue();
+                assertThat(failure.getReason()).isEqualTo("TIMEOUT");
+            });
+
+            assertThat(timeoutRegistry.get("notification.provider.timeout")
+                    .tag("provider", "EMAIL").counter().count()).isEqualTo(1);
+            assertThat(timeoutRegistry.get("notification.provider.latency")
+                    .tag("provider", "EMAIL").timer().count()).isEqualTo(1);
+        } finally {
+            release.countDown();
+            timeoutRegistry.close();
+        }
     }
 
     @Test
@@ -208,7 +223,7 @@ class NotificationProviderResilienceTest {
 
         ExecutorService halfOpenExecutor = Executors.newFixedThreadPool(4);
         NotificationProviderResilience halfOpenResilience = new NotificationProviderResilience(
-                meterRegistry, Duration.ofMillis(40), 2, Duration.ZERO, halfOpenExecutor);
+                meterRegistry, Duration.ofSeconds(5), 2, Duration.ZERO, halfOpenExecutor);
         NotificationProviderException outage = new NotificationProviderException(
                 ErrorCode.WEB_PUSH_SEND_ERROR, true, "OUTAGE", null, null);
         Runnable permanentFailure = () -> {
@@ -270,15 +285,6 @@ class NotificationProviderResilienceTest {
 
         Assertions.assertThat(observedCorrelationId).hasValue("request-123");
         Assertions.assertThat(leakedWorkerValue.get()).isNull();
-    }
-
-    private void sleep(Duration duration) {
-        try {
-            Thread.sleep(duration.toMillis());
-        } catch (InterruptedException exception) {
-            Thread.currentThread().interrupt();
-            throw new RuntimeException(exception);
-        }
     }
 
     private void await(CountDownLatch latch) {
