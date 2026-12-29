@@ -31,6 +31,8 @@
 
 Grafana: https://grafana.zup-zup.com/d/zup-zup-operations (권한 필요). 조회·로그 확인은 읽기 전용으로 시작한다. 실제 복구나 운영 경보 수신 여부는 별도로 확인하고, 무단 재실행·데이터 삭제·웹훅 재설정은 하지 않는다.
 
+자원 포화·응답 지연 경보는 [판정 기준과 복구 확인 절차](../../infra/prometheus/resource-alerts.md)를 따른다.
+
 ## 독립 감시 검토
 
 - 기존 Zup OCI 인프라 경보 6개 및 Flow Logs와 기존 운영 Slack 수신자를 유지한다. 새 OCI 경보·네트워크 자원·유료 서비스는 생성하지 않는다.

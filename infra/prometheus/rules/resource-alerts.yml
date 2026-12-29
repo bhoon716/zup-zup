@@ -1,0 +1,192 @@
+groups:
+  - name: sugang-helper-resources
+    rules:
+      - record: zupzup:cpu:ratio2m
+        expr: |
+          avg_over_time(system_cpu_usage{job="sugang-helper-app"}[2m])
+          and on(job,instance) (up{job="sugang-helper-app"} == 1)
+          and (system_cpu_usage{job="sugang-helper-app"} >= 0)
+      - alert: CpuSaturationWarning
+        expr: zupzup:cpu:ratio2m >= 0.8
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "앱 실행 환경의 CPU 사용률이 높습니다."
+          description: "요청과 백그라운드 작업이 CPU를 두고 경쟁할 수 있습니다."
+          threshold: "시스템 CPU 2분 평균 80% 이상 5분 지속"
+          first_action: "Grafana에서 프로세스 CPU와 요청량, 수집 작업 시각을 대조하세요."
+          observed_value: "CPU 2분 평균 {{ humanizePercentage $value }}"
+      - alert: CpuSaturationCritical
+        expr: zupzup:cpu:ratio2m >= 0.9
+        for: 3m
+        labels:
+          severity: critical
+        annotations:
+          summary: "앱 실행 환경의 CPU가 포화 상태입니다."
+          description: "요청 지연과 작업 적체가 발생할 수 있습니다."
+          threshold: "시스템 CPU 2분 평균 90% 이상 3분 지속"
+          first_action: "진행 중인 부하 시험을 중지하고 CPU 상위 프로세스와 API 지연을 확인하세요."
+          observed_value: "CPU 2분 평균 {{ humanizePercentage $value }}"
+      - record: zupzup:heap:ratio
+        expr: |
+          sum by(job,instance) (jvm_memory_used_bytes{job="sugang-helper-app",area="heap"})
+          / (sum by(job,instance) (jvm_memory_max_bytes{job="sugang-helper-app",area="heap"} > 0) > 0)
+          and on(job,instance) (up{job="sugang-helper-app"} == 1)
+          unless on(job,instance) (jvm_memory_used_bytes{job="sugang-helper-app",area="heap"} unless jvm_memory_max_bytes{job="sugang-helper-app",area="heap"})
+          unless on(job,instance) (jvm_memory_max_bytes{job="sugang-helper-app",area="heap"} unless jvm_memory_used_bytes{job="sugang-helper-app",area="heap"})
+      - alert: HeapPressureWarning
+        expr: zupzup:heap:ratio >= 0.8
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "JVM 힙 여유 공간이 부족합니다."
+          description: "장시간 높은 점유율은 GC 증가로 이어질 수 있습니다."
+          threshold: "힙 사용률 80% 이상 10분 지속"
+          first_action: "GC 직후 힙 점유율과 최근 배포 이후 메모리 증가 추이를 확인하세요."
+          observed_value: "힙 사용률 {{ humanizePercentage $value }}"
+      - alert: HeapPressureCritical
+        expr: zupzup:heap:ratio >= 0.9
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "JVM 힙이 포화 상태입니다."
+          description: "객체 할당 실패와 앱 중단 위험이 있습니다."
+          threshold: "힙 사용률 90% 이상 5분 지속"
+          first_action: "부하 시험을 중지하고 GC 회수량과 OOM 로그, 앱 재시작 기록을 확인하세요."
+          observed_value: "힙 사용률 {{ humanizePercentage $value }}"
+      - alert: JvmGcPressure
+        expr: |
+          sum by(job,instance) (rate(jvm_gc_pause_seconds_sum{job="sugang-helper-app"}[5m])) >= 0.05
+          and on(job,instance) (up{job="sugang-helper-app"} == 1)
+        for: 3m
+        labels:
+          severity: warning
+        annotations:
+          summary: "JVM GC 정지 시간이 증가했습니다."
+          description: "GC 중 앱 요청 처리가 지연될 수 있습니다."
+          threshold: "5분간 GC 정지 시간 비율 5% 이상 3분 지속"
+          first_action: "GC 원인별 정지 시간과 힙 사용량, 같은 시각의 API 지연을 확인하세요."
+          observed_value: "GC 정지 비율 {{ humanizePercentage $value }}"
+      - record: zupzup:api:requests5m
+        expr: |
+          sum by(job) (
+            increase(http_server_requests_seconds_bucket{job="sugang-helper-app",uri=~"/api/.*",le="+Inf"}[5m])
+            and on(job,instance) (up{job="sugang-helper-app"} == 1)
+          )
+      - record: zupzup:api:p95_seconds5m
+        expr: |
+          histogram_quantile(0.95, sum by(job,le) (
+            rate(http_server_requests_seconds_bucket{job="sugang-helper-app",uri=~"/api/.*"}[5m])
+            and on(job,instance) (up{job="sugang-helper-app"} == 1)
+          ))
+          and on(job) (zupzup:api:requests5m >= 100)
+      - alert: ApiLatencyWarning
+        expr: zupzup:api:p95_seconds5m >= 0.5
+        for: 3m
+        labels:
+          severity: warning
+        annotations:
+          summary: "API 응답 지연이 증가했습니다."
+          description: "일부 API 사용자에게 느린 응답이 발생할 수 있습니다."
+          threshold: "5분간 API 100건 이상 및 p95 500ms 이상 3분 지속"
+          first_action: "Grafana에서 URI별 지연과 요청량, DB 연결 대기와 CPU를 대조하세요."
+          observed_value: 'p95 {{ printf "%.3f" $value }}초 · 5분 약 {{ with query "zupzup:api:requests5m" }}{{ printf "%.0f" (value (first .)) }}건{{ else }}미확인{{ end }}'
+      - alert: ApiLatencyCritical
+        expr: zupzup:api:p95_seconds5m >= 1
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "API 응답 지연이 심각합니다."
+          description: "사용자 요청이 지연되거나 시간 초과로 이어질 수 있습니다."
+          threshold: "5분간 API 100건 이상 및 p95 1초 이상 2분 지속"
+          first_action: "부하 시험을 중지하고 지연 상위 API와 DB 대기, 프록시 로그를 확인하세요."
+          observed_value: 'p95 {{ printf "%.3f" $value }}초 · 5분 약 {{ with query "zupzup:api:requests5m" }}{{ printf "%.0f" (value (first .)) }}건{{ else }}미확인{{ end }}'
+      - alert: DbPoolBusy
+        expr: |
+          hikaricp_connections_active{job="sugang-helper-app"} / (hikaricp_connections_max{job="sugang-helper-app"} > 0) >= 0.8
+          and on(job,instance) (up{job="sugang-helper-app"} == 1)
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "DB 연결 풀의 여유가 부족합니다."
+          description: "추가 연결 요청이 대기할 수 있습니다."
+          threshold: "Hikari 활성 연결 비율 80% 이상 5분 지속"
+          first_action: "연결 사용 시간과 긴 트랜잭션, DB 락을 확인하세요."
+          observed_value: "활성 연결 비율 {{ humanizePercentage $value }}"
+      - alert: DbAcquireSlow
+        expr: |
+          histogram_quantile(0.95, sum by(job,instance,pool,le) (
+            rate(hikaricp_connections_acquire_seconds_bucket{job="sugang-helper-app"}[5m])
+          )) >= 0.1
+          and on(job,instance,pool) (increase(hikaricp_connections_acquire_seconds_bucket{job="sugang-helper-app",le="+Inf"}[5m]) >= 100)
+          and on(job,instance) (up{job="sugang-helper-app"} == 1)
+        for: 3m
+        labels:
+          severity: warning
+        annotations:
+          summary: "DB 연결 획득이 느립니다."
+          description: "연결 확보 시간이 API 응답 지연에 영향을 줄 수 있습니다."
+          threshold: "5분간 연결 획득 100건 이상 및 p95 100ms 이상 3분 지속"
+          first_action: "Hikari 대기 수와 쿼리 실행 시간, DB 연결 생성 지연을 확인하세요."
+          observed_value: '연결 획득 p95 {{ printf "%.3f" $value }}초 · 5분 약 {{ with query (printf `increase(hikaricp_connections_acquire_seconds_bucket{job="sugang-helper-app",instance=%q,pool=%q,le="+Inf"}[5m])` $labels.instance $labels.pool) }}{{ printf "%.0f" (value (first .)) }}건{{ else }}미확인{{ end }}'
+      - alert: DbConnectionWaiting
+        expr: |
+          hikaricp_connections_pending{job="sugang-helper-app"} > 0
+          and on(job,instance) (up{job="sugang-helper-app"} == 1)
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "DB 연결 대기가 지속됩니다."
+          description: "요청 처리 스레드가 DB 연결을 기다리고 있습니다."
+          threshold: "Hikari 대기 1건 이상 1분 지속"
+          first_action: "장기 트랜잭션과 DB 락, 풀 반환 지연을 확인하세요."
+          observed_value: '연결 대기 {{ printf "%.0f" $value }}건'
+      - alert: DbConnectionTimeout
+        expr: |
+          increase(hikaricp_connections_timeout_total{job="sugang-helper-app"}[5m]) > 0
+          and on(job,instance) (up{job="sugang-helper-app"} == 1)
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "DB 연결 획득 시간이 초과되었습니다."
+          description: "DB 연결을 얻지 못해 요청이나 백그라운드 작업이 실패할 수 있습니다."
+          threshold: "5분간 Hikari 타임아웃 증가 30초 지속"
+          first_action: "부하 시험을 중지하고 DB 접속 상태와 락, 타임아웃 로그를 확인하세요."
+          observed_value: '5분간 타임아웃 약 {{ printf "%.1f" $value }}건'
+      - record: zupzup:redis:commands5m
+        expr: sum by(job,instance) (increase(lettuce_command_completion_seconds_count{job="sugang-helper-app"}[5m]))
+      - alert: RedisCommandSlow
+        expr: |
+          sum by(job,instance) (increase(lettuce_command_completion_seconds_sum{job="sugang-helper-app"}[5m]))
+          / (zupzup:redis:commands5m >= 100) >= 0.05
+          and on(job,instance) (up{job="sugang-helper-app"} == 1)
+        for: 3m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Redis 명령 완료가 느립니다."
+          description: "앱에서 관측한 Redis 왕복 시간이 증가했습니다."
+          threshold: "5분간 100건 이상 및 평균 50ms 이상 3분 지속"
+          first_action: "Lettuce 명령별 완료 시간과 앱 GC, 네트워크 지연을 확인하세요."
+          observed_value: '평균 {{ printf "%.3f" $value }}초 · 5분 약 {{ with query (printf `zupzup:redis:commands5m{instance=%q}` $labels.instance) }}{{ printf "%.0f" (value (first .)) }}건{{ else }}미확인{{ end }}'
+      - alert: PublicHttpsSlow
+        expr: |
+          zupzup_https_probe_duration_seconds{job="host-jobs",endpoint=~"web|api"} >= 1
+          and (zupzup_https_probe_success{job="host-jobs"} == 1)
+          and on(job,instance) zupzup:host_probe:fresh
+        for: 3m
+        labels:
+          severity: warning
+        annotations:
+          summary: "공개 HTTPS {{ $labels.endpoint }} 응답이 느립니다."
+          description: "호스트에서 공개 URL 요청은 성공했지만 응답 지연이 지속됩니다."
+          threshold: "유효한 공개 URL 검사 성공 및 1초 이상 3분 지속"
+          first_action: "공개 경로 DNS와 TLS, Nginx upstream 응답 시간과 앱 지연을 대조하세요."
+          observed_value: '공개 URL 응답 {{ printf "%.3f" $value }}초'

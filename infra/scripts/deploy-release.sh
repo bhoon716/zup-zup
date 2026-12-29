@@ -150,7 +150,7 @@ require_files docker-compose.yml application-prod.yml apps/server/.env \
   loki/loki-config.yaml alloy/config.alloy alloy/docker-log-proxy.conf alloy/docker-log-guard.js \
   prometheus/prometheus.yml prometheus/alertmanager-targets.json \
   prometheus/{alert-delivery,host-job,backup}-rules-disabled.yml \
-  prometheus/rules/{alerts,availability-alerts,observability-reliability}.yml \
+  prometheus/rules/{alerts,availability-alerts,observability-reliability,resource-alerts}.yml \
   grafana/provisioning/datasources/datasource.yml "${scripts[@]/#/scripts/}"
 [ -d "${staging_dir}/systemd" ] || fail "systemd 디렉터리가 없습니다."
 migrations=("${staging_dir}"/src/main/resources/db/migration/V*__*.sql)

@@ -1,0 +1,188 @@
+rule_files:
+  - ../rules/availability-alerts.yml
+  - ../rules/resource-alerts.yml
+evaluation_interval: 15s
+tests:
+  - name: "CPU·힙·GC는 포화된 인스턴스만 경보하고 회복 후 해제한다"
+    interval: 15s
+    input_series:
+      - series: 'up{job="sugang-helper-app",instance="a"}'
+        values: '1x80'
+      - series: 'up{job="sugang-helper-app",instance="b"}'
+        values: '1x80'
+      - series: 'system_cpu_usage{job="sugang-helper-app",instance="a"}'
+        values: '0.95x44 0.2x35'
+      - series: 'system_cpu_usage{job="sugang-helper-app",instance="b"}'
+        values: '0.1x80'
+      - series: 'jvm_memory_used_bytes{job="sugang-helper-app",instance="a",area="heap",id="old"}'
+        values: '90x44 10x35'
+      - series: 'jvm_memory_max_bytes{job="sugang-helper-app",instance="a",area="heap",id="old"}'
+        values: '100x80'
+      - series: 'jvm_memory_used_bytes{job="sugang-helper-app",instance="b",area="heap",id="old"}'
+        values: '10x80'
+      - series: 'jvm_memory_max_bytes{job="sugang-helper-app",instance="b",area="heap",id="old"}'
+        values: '100x80'
+      - series: 'jvm_gc_pause_seconds_sum{job="sugang-helper-app",instance="a",gc="Copy"}'
+        values: '0+1x44 44x35'
+    promql_expr_test:
+      - expr: 'ALERTS{alertstate="firing",job="sugang-helper-app"}'
+        eval_time: 2m45s
+        exp_samples: []
+      - expr: 'ALERTS{alertstate="firing",job="sugang-helper-app"}'
+        eval_time: 10m
+        exp_samples:
+          - labels: 'ALERTS{alertname="CpuSaturationWarning",alertstate="firing",instance="a",job="sugang-helper-app",severity="warning"}'
+            value: 1
+          - labels: 'ALERTS{alertname="CpuSaturationCritical",alertstate="firing",instance="a",job="sugang-helper-app",severity="critical"}'
+            value: 1
+          - labels: 'ALERTS{alertname="HeapPressureWarning",alertstate="firing",instance="a",job="sugang-helper-app",severity="warning"}'
+            value: 1
+          - labels: 'ALERTS{alertname="HeapPressureCritical",alertstate="firing",instance="a",job="sugang-helper-app",severity="critical"}'
+            value: 1
+          - labels: 'ALERTS{alertname="JvmGcPressure",alertstate="firing",instance="a",job="sugang-helper-app",severity="warning"}'
+            value: 1
+      - expr: 'ALERTS{job="sugang-helper-app"}'
+        eval_time: 17m
+        exp_samples: []
+  - name: "API 표본을 인스턴스와 경로에 걸쳐 합산하고 무트래픽은 미확인으로 남긴다"
+    interval: 15s
+    input_series:
+      - series: 'up{job="sugang-helper-app",instance="a"}'
+        values: '1x60'
+      - series: 'up{job="sugang-helper-app",instance="b"}'
+        values: '1x60'
+      - series: 'http_server_requests_seconds_bucket{job="sugang-helper-app",instance="a",uri="/api/a",le="2"}'
+        values: '0+3x32 96x28'
+      - series: 'http_server_requests_seconds_bucket{job="sugang-helper-app",instance="a",uri="/api/a",le="+Inf"}'
+        values: '0+3x32 96x28'
+      - series: 'http_server_requests_seconds_bucket{job="sugang-helper-app",instance="b",uri="/api/b",le="2"}'
+        values: '0+3x32 96x28'
+      - series: 'http_server_requests_seconds_bucket{job="sugang-helper-app",instance="b",uri="/api/b",le="+Inf"}'
+        values: '0+3x32 96x28'
+      - series: 'http_server_requests_seconds_bucket{job="sugang-helper-app",instance="b",uri="/actuator/health",le="+Inf"}'
+        values: '0+100x60'
+    promql_expr_test:
+      - expr: 'zupzup:api:p95_seconds5m'
+        eval_time: 4m
+        exp_samples: []
+      - expr: 'ALERTS{alertstate="firing",alertname=~"ApiLatency.*"}'
+        eval_time: 6m
+        exp_samples: []
+      - expr: 'zupzup:api:p95_seconds5m'
+        eval_time: 14m
+        exp_samples: []
+    alert_rule_test:
+      - alertname: ApiLatencyCritical
+        eval_time: 8m
+        exp_alerts:
+          - exp_labels: {job: sugang-helper-app, severity: critical}
+            exp_annotations:
+              summary: "API 응답 지연이 심각합니다."
+              description: "사용자 요청이 지연되거나 시간 초과로 이어질 수 있습니다."
+              threshold: "5분간 API 100건 이상 및 p95 1초 이상 2분 지속"
+              first_action: "부하 시험을 중지하고 지연 상위 API와 DB 대기, 프록시 로그를 확인하세요."
+              observed_value: "p95 1.900초 · 5분 약 120건"
+      - alertname: ApiLatencyWarning
+        eval_time: 8m
+        exp_alerts:
+          - exp_labels: {job: sugang-helper-app, severity: warning}
+            exp_annotations:
+              summary: "API 응답 지연이 증가했습니다."
+              description: "일부 API 사용자에게 느린 응답이 발생할 수 있습니다."
+              threshold: "5분간 API 100건 이상 및 p95 500ms 이상 3분 지속"
+              first_action: "Grafana에서 URI별 지연과 요청량, DB 연결 대기와 CPU를 대조하세요."
+              observed_value: "p95 1.900초 · 5분 약 120건"
+      - alertname: ApiLatencyCritical
+        eval_time: 14m
+        exp_alerts: []
+  - name: "DB와 Redis의 지속 지연, 연결 획득 실패 및 복구"
+    interval: 15s
+    input_series:
+      - series: 'up{job="sugang-helper-app",instance="a"}'
+        values: '1x60'
+      - series: 'hikaricp_connections_active{job="sugang-helper-app",instance="a",pool="p"}'
+        values: '9x32 1x28'
+      - series: 'hikaricp_connections_max{job="sugang-helper-app",instance="a",pool="p"}'
+        values: '10x60'
+      - series: 'hikaricp_connections_pending{job="sugang-helper-app",instance="a",pool="p"}'
+        values: '1x32 0x28'
+      - series: 'hikaricp_connections_timeout_total{job="sugang-helper-app",instance="a",pool="p"}'
+        values: '0x20 1x39'
+      - series: 'hikaricp_connections_acquire_seconds_bucket{job="sugang-helper-app",instance="a",pool="p",le="0.2"}'
+        values: '0+10x32 320x28'
+      - series: 'hikaricp_connections_acquire_seconds_bucket{job="sugang-helper-app",instance="a",pool="p",le="+Inf"}'
+        values: '0+10x32 320x28'
+      - series: 'lettuce_command_completion_seconds_sum{job="sugang-helper-app",instance="a",command="GET"}'
+        values: '0+1x32 32x28'
+      - series: 'lettuce_command_completion_seconds_count{job="sugang-helper-app",instance="a",command="GET"}'
+        values: '0+10x60'
+    promql_expr_test:
+      - expr: 'ALERTS{alertstate="firing",job="sugang-helper-app"}'
+        eval_time: 45s
+        exp_samples: []
+      - expr: 'ALERTS{alertstate="firing",job="sugang-helper-app"}'
+        eval_time: 6m
+        exp_samples:
+          - labels: 'ALERTS{alertname="DbPoolBusy",alertstate="firing",instance="a",job="sugang-helper-app",severity="warning",pool="p"}'
+            value: 1
+          - labels: 'ALERTS{alertname="DbAcquireSlow",alertstate="firing",instance="a",job="sugang-helper-app",severity="warning",pool="p"}'
+            value: 1
+          - labels: 'ALERTS{alertname="DbConnectionWaiting",alertstate="firing",instance="a",job="sugang-helper-app",severity="warning",pool="p"}'
+            value: 1
+          - labels: 'ALERTS{alertname="DbConnectionTimeout",alertstate="firing",instance="a",job="sugang-helper-app",severity="critical",pool="p"}'
+            value: 1
+          - labels: 'ALERTS{alertname="RedisCommandSlow",alertstate="firing",instance="a",job="sugang-helper-app",severity="warning"}'
+            value: 1
+      - expr: 'ALERTS{job="sugang-helper-app"}'
+        eval_time: 14m
+        exp_samples: []
+  - name: "최신 성공 검사만 HTTPS 지연으로 판정한다"
+    interval: 15s
+    input_series:
+      - series: 'up{job="host-jobs",instance="a"}'
+        values: '1x40'
+      - series: 'zupzup_host_probe_last_run_timestamp_seconds{job="host-jobs",instance="a"}'
+        values: '0+15x16 240x24'
+      - series: 'zupzup_https_probe_duration_seconds{job="host-jobs",instance="a",endpoint="web"}'
+        values: '1.1x40'
+      - series: 'zupzup_https_probe_duration_seconds{job="host-jobs",instance="a",endpoint="api"}'
+        values: '2x40'
+      - series: 'zupzup_https_probe_success{job="host-jobs",instance="a",endpoint="web"}'
+        values: '1x40'
+      - series: 'zupzup_https_probe_success{job="host-jobs",instance="a",endpoint="api"}'
+        values: '0x40'
+    promql_expr_test:
+      - expr: 'ALERTS{alertname="PublicHttpsSlow"}'
+        eval_time: 4m
+        exp_samples:
+          - labels: 'ALERTS{alertname="PublicHttpsSlow",alertstate="firing",instance="a",job="host-jobs",severity="warning",endpoint="web"}'
+            value: 1
+      - expr: 'ALERTS{alertname="PublicHttpsSlow"}'
+        eval_time: 6m
+        exp_samples: []
+  - name: "수집 실패와 불완전한 힙 지표, 저트래픽은 0으로 보정하지 않는다"
+    interval: 15s
+    input_series:
+      - series: 'up{job="sugang-helper-app",instance="a"}'
+        values: '0x60'
+      - series: 'up{job="sugang-helper-app",instance="b"}'
+        values: '1x60'
+      - series: 'system_cpu_usage{job="sugang-helper-app",instance="a"}'
+        values: '1x60'
+      - series: 'jvm_memory_used_bytes{job="sugang-helper-app",instance="b",area="heap",id="old"}'
+        values: '95x60'
+      - series: 'jvm_memory_max_bytes{job="sugang-helper-app",instance="b",area="heap",id="old"}'
+        values: '100x60'
+      - series: 'jvm_memory_used_bytes{job="sugang-helper-app",instance="b",area="heap",id="young"}'
+        values: '20x60'
+      - series: 'http_server_requests_seconds_bucket{job="sugang-helper-app",instance="b",uri="/api/a",le="2"}'
+        values: '0+4x60'
+      - series: 'http_server_requests_seconds_bucket{job="sugang-helper-app",instance="b",uri="/api/a",le="+Inf"}'
+        values: '0+4x60'
+    promql_expr_test:
+      - expr: '{__name__=~"zupzup:cpu:ratio2m|zupzup:heap:ratio|zupzup:api:p95_seconds5m"}'
+        eval_time: 12m
+        exp_samples: []
+      - expr: 'ALERTS{job="sugang-helper-app"}'
+        eval_time: 12m
+        exp_samples: []
