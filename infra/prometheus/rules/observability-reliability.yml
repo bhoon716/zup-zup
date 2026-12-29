@@ -29,7 +29,7 @@ groups:
           observed_value: "{{ printf \"%.1f\" $value }}건 (최근 5분 증가량 추정)"
       - alert: AlloyLogIngestionDelayed
         expr: |
-          (((sum by(job,instance) (increase(loki_write_entry_propagation_latency_seconds_count{job="alloy"}[5m])) - sum by(job,instance) (increase(loki_write_entry_propagation_latency_seconds_bucket{job="alloy",le="60"}[5m]))) / sum by(job,instance) (increase(loki_write_entry_propagation_latency_seconds_count{job="alloy"}[5m])) > 0.1) and (sum by(job,instance) (increase(loki_write_entry_propagation_latency_seconds_count{job="alloy"}[5m])) > 0)) and on(job,instance) (up{job="alloy"} == 1)
+          (((sum by(job,instance) (increase(loki_write_entry_propagation_latency_seconds_count{job="alloy"}[5m])) - sum by(job,instance) (increase(loki_write_entry_propagation_latency_seconds_bucket{job="alloy",le="60.0"}[5m]))) / sum by(job,instance) (increase(loki_write_entry_propagation_latency_seconds_count{job="alloy"}[5m])) > 0.1) and (sum by(job,instance) (increase(loki_write_entry_propagation_latency_seconds_count{job="alloy"}[5m])) > 0)) and on(job,instance) (up{job="alloy"} == 1)
         for: 2m
         labels:
           severity: warning
@@ -43,14 +43,14 @@ groups:
         expr: |
           (up{job="alloy"} == 1 unless on(job,instance) (loki_write_dropped_entries_total{job="alloy"} >= 0))
           or (up{job="alloy"} == 1 unless on(job,instance) (loki_write_sent_entries_total{job="alloy"} >= 0))
-          or (up{job="alloy"} == 1 unless on(job,instance) (loki_write_entry_propagation_latency_seconds_bucket{job="alloy",le="60"} >= 0))
+          or (up{job="alloy"} == 1 unless on(job,instance) (loki_write_entry_propagation_latency_seconds_bucket{job="alloy",le="60.0"} >= 0))
           or (up{job="alloy"} == 1 unless on(job,instance) (loki_write_entry_propagation_latency_seconds_count{job="alloy"} >= 0))
         for: 2m
         labels:
           severity: warning
         annotations:
           summary: "Alloy 로그 기록 지표를 확인할 수 없습니다."
-          observed_value: "기록 드롭 지표 {{ $s := printf `loki_write_dropped_entries_total{job=\"alloy\",instance=%q}` $labels.instance }}{{ with query (printf \"(%s >= 0) < +Inf\" $s) }}관측{{ else }}미확인{{ end }} · 기록 전송 지표 {{ $s := printf `loki_write_sent_entries_total{job=\"alloy\",instance=%q}` $labels.instance }}{{ with query (printf \"(%s >= 0) < +Inf\" $s) }}관측{{ else }}미확인{{ end }} · 60초 지연 구간 {{ $s := printf `loki_write_entry_propagation_latency_seconds_bucket{job=\"alloy\",instance=%q,le=\"60\"}` $labels.instance }}{{ with query (printf \"(%s >= 0) < +Inf\" $s) }}관측{{ else }}미확인{{ end }} · 지연 표본 수 {{ $s := printf `loki_write_entry_propagation_latency_seconds_count{job=\"alloy\",instance=%q}` $labels.instance }}{{ with query (printf \"(%s >= 0) < +Inf\" $s) }}관측{{ else }}미확인{{ end }}"
+          observed_value: "기록 드롭 지표 {{ $s := printf `loki_write_dropped_entries_total{job=\"alloy\",instance=%q}` $labels.instance }}{{ with query (printf \"(%s >= 0) < +Inf\" $s) }}관측{{ else }}미확인{{ end }} · 기록 전송 지표 {{ $s := printf `loki_write_sent_entries_total{job=\"alloy\",instance=%q}` $labels.instance }}{{ with query (printf \"(%s >= 0) < +Inf\" $s) }}관측{{ else }}미확인{{ end }} · 60초 지연 구간 {{ $s := printf `loki_write_entry_propagation_latency_seconds_bucket{job=\"alloy\",instance=%q,le=\"60.0\"}` $labels.instance }}{{ with query (printf \"(%s >= 0) < +Inf\" $s) }}관측{{ else }}미확인{{ end }} · 지연 표본 수 {{ $s := printf `loki_write_entry_propagation_latency_seconds_count{job=\"alloy\",instance=%q}` $labels.instance }}{{ with query (printf \"(%s >= 0) < +Inf\" $s) }}관측{{ else }}미확인{{ end }}"
           threshold: "필수 기록 지표 누락·무효 2분"
           first_action: "Alloy 기록 메트릭과 Loki 연결을 확인하세요."
           description: "감지 조건이 충족되었습니다. 실제 사용자 영향과 복구 여부는 별도로 확인해야 합니다."
