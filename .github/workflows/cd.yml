@@ -167,7 +167,7 @@ jobs:
           scripts=(
             test-observability-smoke.sh compose-observability-diagnostics.sh
             backup-server-export.sh backup-admin-audit.sh run-host-job.py
-            check-storage-health.py backup-important-events.py test-alert-receiver.py
+            check-storage-health.py backup-important-events.py verify-monitoring-contract.py test-alert-receiver.py
             validate-alerting-config.sh validate-alerting-settings.py
           )
           install -m 0755 "${scripts[@]/#/infra/scripts/}" "${stage_dir}/scripts/"
