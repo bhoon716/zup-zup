@@ -3,10 +3,10 @@ import { inboxPageSchema, type InboxPage, type InboxCommand, type InboxSelection
 
 const inboxPath = "/api/v1/notifications/inbox";
 
-export async function getInbox(
+export const getInbox = async (
   { view, page, read, type, keyword, sort }: InboxSelection,
   signal: AbortSignal,
-): Promise<InboxPage> {
+): Promise<InboxPage> => {
   const { data } = await api.get<unknown>(inboxPath, {
     params: {
       view,
@@ -19,15 +19,15 @@ export async function getInbox(
     signal,
   });
   return inboxPageSchema.parse(data);
-}
+};
 
-export async function updateInbox(command: InboxCommand): Promise<void> {
+export const updateInbox = async (command: InboxCommand): Promise<void> => {
   switch (command.kind) {
     case "read":
-      await api.patch(`${inboxPath}/${command.id}/read`);
+      await api.patch<void>(`${inboxPath}/${command.id}/read`);
       break;
     case "readAll":
-      await api.patch(`${inboxPath}/read-all`, undefined, { params: { view: command.view } });
+      await api.patch<void>(`${inboxPath}/read-all`, undefined, { params: { view: command.view } });
       break;
   }
-}
+};

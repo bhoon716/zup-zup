@@ -11,7 +11,7 @@ import {
   useUpdateSchedule,
   useRestoreSchedule,
 } from "@/features/schedule/hooks/useSchedules";
-import { localizedErrorMessage } from "@/shared/lib/error-message";
+import { getApiErrorMessage } from "@/shared/api/error-message";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
 import type { ScheduleResponse, ScheduleRequest } from "@/shared/types/api";
@@ -269,7 +269,5 @@ function scheduleSaveError(error: unknown) {
   const response = error.response;
   if (!response || response.status < 400 || response.status >= 500) return fallback;
 
-  const { data } = response;
-  if (typeof data !== "object" || !data || !("message" in data)) return fallback;
-  return localizedErrorMessage(data.message, fallback);
+  return getApiErrorMessage(error, fallback);
 }

@@ -16,7 +16,7 @@ export interface FeedbackDetailResponse {
   title: string;
   content: string;
   status: FeedbackStatus;
-  metaInfo: string;
+  metaInfo: string | null;
   createdAt: string;
   imageUrls: string[];
   replies: FeedbackReplyResponse[];

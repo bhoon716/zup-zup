@@ -52,6 +52,13 @@ export function ScheduleEditorForm({
   const typeSelect = useRef<HTMLButtonElement>(null);
   const typeInput = useRef<HTMLInputElement>(null);
   const typeId = `${id}-type`;
+  const invalidPeriod = Boolean(
+    draft.startDate &&
+      draft.endDate &&
+      (draft.endDate < draft.startDate ||
+        (draft.endDate === draft.startDate && draft.endTime && draft.endTime < draft.startTime)),
+  );
+  const validationError = invalidPeriod ? "종료 일시는 시작 일시보다 빠를 수 없습니다." : error;
   const errorId = `${id}-error`;
 
   useEffect(() => {
@@ -63,10 +70,11 @@ export function ScheduleEditorForm({
     <form
       id={id}
       aria-label={schedule ? `${schedule.scheduleType} 수정` : "새 일정 추가"}
-      aria-describedby={error ? errorId : undefined}
+      aria-describedby={validationError ? errorId : undefined}
       className="rounded-xl border border-indigo-100 bg-slate-50 p-3 sm:p-4"
       onSubmit={(event) => {
         event.preventDefault();
+        if (invalidPeriod) return;
         onSave({ ...draft, startTime: draft.startTime || undefined, endTime: draft.endTime || undefined });
       }}
     >
@@ -157,9 +165,9 @@ export function ScheduleEditorForm({
           여러 일정을 지정하면 진행 중인 일정, 시작이 가까운 일정 순서로 표시합니다.
         </p>
       </fieldset>
-      {error && (
+      {validationError && (
         <p id={errorId} role="alert" className="mt-3 text-sm text-red-700">
-          {error}
+          {validationError}
         </p>
       )}
       <div className="mt-3 flex justify-end gap-2">
@@ -168,7 +176,9 @@ export function ScheduleEditorForm({
         </Button>
         <Button
           type="submit"
-          disabled={isMutating || !draft.scheduleType.trim() || !draft.startDate || !draft.endDate}
+          disabled={
+            isMutating || invalidPeriod || !draft.scheduleType.trim() || !draft.startDate || !draft.endDate
+          }
         >
           {isSaving ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
           저장

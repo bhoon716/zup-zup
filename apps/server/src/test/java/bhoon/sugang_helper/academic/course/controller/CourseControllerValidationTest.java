@@ -142,14 +142,15 @@ class CourseControllerValidationTest {
     }
 
     @Test
-    @DisplayName("검색 기본 학기는 기존 URL과 응답 형식을 유지한다")
-    void searchDefaultSemesterKeepsItsExistingRouteAndResponse() throws Exception {
+    @DisplayName("검색 기본 학기는 학년도와 학기 코드를 함께 반환한다")
+    void searchDefaultSemesterIncludesAcademicYear() throws Exception {
 
         given(crawlerTargetService.getSearchDefaultSemester()).willReturn(
-                SearchDefaultSemesterResponse.of("U211600010"));
+                SearchDefaultSemesterResponse.of("2027", "U211600010"));
 
         mockMvc.perform(get("/api/v1/courses/search-default-semester"))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.academicYear").value("2027"))
                 .andExpect(jsonPath("$.semester").value("U211600010"));
     }
 }

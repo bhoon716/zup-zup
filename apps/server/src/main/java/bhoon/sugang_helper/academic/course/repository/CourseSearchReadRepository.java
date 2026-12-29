@@ -165,7 +165,17 @@ public class CourseSearchReadRepository {
     }
 
     private BooleanExpression inCredits(List<String> credits) {
-        return credits != null && !credits.isEmpty() ? course.credits.in(credits) : null;
+        if (credits == null || credits.isEmpty()) {
+            return null;
+        }
+        if (!credits.contains(CourseSearchCriteria.FOUR_OR_MORE_CREDITS)) {
+            return course.credits.in(credits);
+        }
+        List<String> exact = credits.stream()
+                .filter(value -> !CourseSearchCriteria.FOUR_OR_MORE_CREDITS.equals(value))
+                .toList();
+        BooleanExpression atLeastFour = goeMinCredits(4.0);
+        return exact.isEmpty() ? atLeastFour : atLeastFour.or(course.credits.in(exact));
     }
 
     private BooleanExpression goeMinCredits(Double minCredits) {

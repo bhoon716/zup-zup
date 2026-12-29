@@ -9,6 +9,7 @@ import bhoon.sugang_helper.planning.timetable.service.TimetableService;
 import jakarta.validation.Valid;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -26,55 +27,61 @@ public class TimetableController {
     private final TimetableService timetableService;
 
     @PostMapping
-    public TimetableResponse createTimetable(@Valid @RequestBody TimetableRequest request) {
-        return timetableService.createTimetable(request);
+    public ResponseEntity<TimetableResponse> createTimetable(@Valid @RequestBody TimetableRequest request) {
+        return ResponseEntity.ok(timetableService.createTimetable(request));
     }
 
     @GetMapping
-    public List<TimetableResponse> getMyTimetables() {
-        return timetableService.getMyTimetables();
+    public ResponseEntity<List<TimetableResponse>> getMyTimetables() {
+        return ResponseEntity.ok(timetableService.getMyTimetables());
     }
 
     @GetMapping("/{timetableId}")
-    public TimetableDetailResponse getTimetableDetail(@PathVariable Long timetableId) {
-        return timetableService.getTimetableDetail(timetableId);
+    public ResponseEntity<TimetableDetailResponse> getTimetableDetail(@PathVariable Long timetableId) {
+        return ResponseEntity.ok(timetableService.getTimetableDetail(timetableId));
     }
 
     @PostMapping("/{timetableId}/courses")
-    public void addCourse(
+    public ResponseEntity<Void> addCourse(
             @PathVariable Long timetableId,
             @Valid @RequestBody TimetableCourseRequest request) {
         timetableService.addCourse(timetableId, request.getCourseKey());
+        return ResponseEntity.ok().build();
     }
 
     @DeleteMapping("/{timetableId}/courses/{courseKey}")
-    public void deleteCourse(
+    public ResponseEntity<Void> deleteCourse(
             @PathVariable Long timetableId,
             @PathVariable String courseKey) {
         timetableService.deleteCourse(timetableId, courseKey);
+        return ResponseEntity.ok().build();
     }
 
     @PostMapping("/{timetableId}/custom-schedules")
-    public void addCustomSchedule(
+    public ResponseEntity<Void> addCustomSchedule(
             @PathVariable Long timetableId,
             @Valid @RequestBody CustomScheduleRequest request) {
         timetableService.addCustomSchedule(timetableId, request);
+        return ResponseEntity.ok().build();
     }
 
     @DeleteMapping("/{timetableId}/custom-schedules/{scheduleId}")
-    public void deleteCustomSchedule(
+    public ResponseEntity<Void> deleteCustomSchedule(
             @PathVariable Long timetableId,
             @PathVariable Long scheduleId) {
         timetableService.deleteCustomSchedule(timetableId, scheduleId);
+        return ResponseEntity.ok().build();
     }
 
     @PatchMapping("/{timetableId}/primary")
-    public void setPrimary(@PathVariable Long timetableId) {
+    public ResponseEntity<Void> setPrimary(@PathVariable Long timetableId) {
         timetableService.setPrimary(timetableId);
+        return ResponseEntity.ok().build();
     }
 
     @DeleteMapping("/{timetableId}")
-    public void deleteTimetable(@PathVariable Long timetableId) {
+    public ResponseEntity<Void> deleteTimetable(@PathVariable Long timetableId) {
         timetableService.deleteTimetable(timetableId);
+        return ResponseEntity.ok().build();
     }
 }

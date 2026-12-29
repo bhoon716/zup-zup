@@ -1,10 +1,9 @@
 "use client";
 
-import { localizedErrorMessage } from "@/shared/lib/error-message";
+import { getApiErrorMessage } from "@/shared/api/error-message";
 import dynamic from "next/dynamic";
 import { useRef, useState } from "react";
 
-import axios from "axios";
 import { AlertCircle, Loader2, MessageSquare, Plus, Star } from "lucide-react";
 import { toast } from "sonner";
 
@@ -99,11 +98,7 @@ export function CourseReviewSection({
           },
 
           onError: (err: unknown) => {
-            let errorMsg = "수정에 실패했습니다.";
-            if (axios.isAxiosError(err)) {
-              errorMsg = localizedErrorMessage(err.response?.data?.message, errorMsg);
-            }
-            toast.error(errorMsg);
+            toast.error(getApiErrorMessage(err, "수정에 실패했습니다."));
           },
         },
       );
@@ -119,11 +114,7 @@ export function CourseReviewSection({
         },
 
         onError: (err: unknown) => {
-          let errorMsg = "작성에 실패했습니다. 이미 작성하셨을 수 있습니다.";
-          if (axios.isAxiosError(err)) {
-            errorMsg = localizedErrorMessage(err.response?.data?.message, errorMsg);
-          }
-          toast.error(errorMsg);
+          toast.error(getApiErrorMessage(err, "작성에 실패했습니다. 이미 작성하셨을 수 있습니다."));
         },
       },
     );

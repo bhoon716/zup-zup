@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import bhoon.sugang_helper.academic.course.dto.criteria.CourseSearchCriteria;
 import bhoon.sugang_helper.academic.course.dto.criteria.CourseSelectedSchedule;
+import bhoon.sugang_helper.academic.course.dto.request.CourseSearchCondition;
 import bhoon.sugang_helper.academic.course.entity.Course;
 import bhoon.sugang_helper.academic.course.entity.CourseSchedule;
 import bhoon.sugang_helper.academic.course.enums.CourseDayOfWeek;
@@ -41,6 +42,32 @@ class CourseSearchReadRepositoryTest {
 
     @Autowired
     private WishlistRepository wishlistRepository;
+
+    @Test
+    @DisplayName("4학점 이상 선택은 경계와 초과 학점을 포함하고 다른 선택 학점과 합집합으로 검색한다")
+    void searchCreditsWithOpenUpperRange() {
+        for (String credit : List.of("1", "2", "4", "4.5")) {
+            courseRepository.save(Course.builder()
+                    .courseKey("CK" + credit)
+                    .subjectCode("CK" + credit)
+                    .name(ALG)
+                    .classNumber("1")
+                    .capacity(50)
+                    .current(10)
+                    .academicYear(ACADEMIC_YEAR)
+                    .semester(SEMESTER_CODE)
+                    .credits(credit)
+                    .build());
+        }
+        var range = CourseSearchCondition.builder().credits(List.of("4+")).build().toCriteria(null);
+        var mixed = CourseSearchCondition.builder().credits(List.of("2", "4+")).build().toCriteria(null);
+
+        var high = courseSearchReadRepository.searchCourses(range, PageRequest.of(0, 10));
+        var combined = courseSearchReadRepository.searchCourses(mixed, PageRequest.of(0, 10));
+
+        assertThat(high.getContent()).extracting(Course::getCredits).containsExactlyInAnyOrder("4", "4.5");
+        assertThat(combined.getContent()).extracting(Course::getCredits).containsExactlyInAnyOrder("2", "4", "4.5");
+    }
 
     @Test
     @DisplayName("교수명에 여러 값을 입력하면 OR 조건으로 검색한다")

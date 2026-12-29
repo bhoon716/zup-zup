@@ -30,7 +30,7 @@ public class ScheduleResponse {
     @JsonFormat(pattern = TIME_FORMAT)
     private final LocalTime endTime;
 
-    @JsonProperty("dDay")
+    @Getter(onMethod_ = @JsonProperty("dDay"))
     private final String dDay;
 
     private final boolean ddayEnabled;

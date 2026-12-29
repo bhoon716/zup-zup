@@ -1,1 +1,2 @@
 export const MAX_FEEDBACK_ATTACHMENTS = 3;
+export const MAX_FEEDBACK_UPLOAD_BYTES = 10 * 1024 * 1024;

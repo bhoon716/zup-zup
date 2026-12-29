@@ -1,5 +1,4 @@
-export type CourseSortOption = "name" | "popular" | "rating" | "current" | "available";
-export type CourseSortOrder = "asc" | "desc";
+import type { CourseSortOption, CourseSortOrder } from "@/shared/types/api";
 
 const DEFAULT_SORT_ORDER: Record<CourseSortOption, CourseSortOrder> = {
   name: "asc",

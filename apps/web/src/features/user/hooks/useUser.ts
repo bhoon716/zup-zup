@@ -1,6 +1,6 @@
-import { localizedErrorMessage } from "@/shared/lib/error-message";
+import { getApiErrorMessage } from "@/shared/api/error-message";
 import { useEffect } from "react";
-import { type AxiosError, isCancel } from "axios";
+import { isCancel } from "axios";
 import { isUnauthenticated } from "@/shared/api/auth-error";
 import { reportClientError } from "@/shared/telemetry/client-error";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -49,8 +49,8 @@ export const useLogout = () => {
       router.replace("/login");
     },
 
-    onError: (error: AxiosError<{ message: string }>) => {
-      const message = localizedErrorMessage(error.response?.data?.message, "로그아웃에 실패했습니다");
+    onError: (error) => {
+      const message = getApiErrorMessage(error, "로그아웃에 실패했습니다");
       toast.error(message);
     },
   });
@@ -70,8 +70,8 @@ export const useWithdraw = () => {
       router.replace("/login");
     },
 
-    onError: (error: AxiosError<{ message: string }>) => {
-      const message = localizedErrorMessage(error.response?.data?.message, "회원 탈퇴에 실패했습니다");
+    onError: (error) => {
+      const message = getApiErrorMessage(error, "회원 탈퇴에 실패했습니다");
       toast.error(message);
     },
   });
@@ -98,8 +98,8 @@ export const useCompleteOnboarding = (accountId?: number) => {
       toast.success("설정이 완료되었습니다");
     },
 
-    onError: (error: AxiosError<{ message: string }>) => {
-      const message = localizedErrorMessage(error.response?.data?.message, "설정 저장에 실패했습니다");
+    onError: (error) => {
+      const message = getApiErrorMessage(error, "설정 저장에 실패했습니다");
       toast.error(message);
     },
   });

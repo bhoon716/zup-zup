@@ -3,11 +3,11 @@ export interface User {
   email: string;
   name: string;
   role: string;
-  notificationEmail?: string;
+  notificationEmail?: string | null;
   emailEnabled: boolean;
   webPushEnabled: boolean;
   discordEnabled: boolean;
-  discordId?: string;
+  discordId?: string | null;
   onboardingCompleted: boolean;
 }
 
@@ -39,9 +39,8 @@ export interface NotificationHistory {
   courseKey: string;
   title: string;
   message: string;
-  channel?: "EMAIL" | "WEB" | "DISCORD";
-  sentAt?: string;
-  createdAt?: string;
+  channel: "EMAIL" | "WEB" | "DISCORD";
+  sentAt: string;
 }
 
 export interface UserDeviceRequest {
@@ -53,7 +52,7 @@ export interface UserDeviceRequest {
 
 export interface UserDeviceResponse {
   id: number;
-  alias?: string;
+  alias?: string | null;
   maskedToken: string;
   registeredAt: string;
 }

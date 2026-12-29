@@ -20,7 +20,7 @@ public interface CourseReviewRepository extends JpaRepository<CourseReview, Long
             select r
             from CourseReview r
             where r.courseKey in :courseKeys
-            order by case when r.userId = :userId then 0 else 1 end asc, r.createdAt desc
+            order by case when r.userId = :userId then 0 else 1 end asc
             """)
     Page<CourseReview> findByCourseKeysWithMyReviewFirst(@Param("courseKeys") List<String> courseKeys,
                                                          @Param("userId") Long userId,

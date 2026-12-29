@@ -8,9 +8,9 @@ import bhoon.sugang_helper.common.api.error.CustomException;
 import bhoon.sugang_helper.common.api.error.ErrorCode;
 import bhoon.sugang_helper.common.api.web.PageableGuard;
 import jakarta.validation.Valid;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PagedModel;
@@ -29,6 +29,9 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class CourseReviewController {
 
+    private static final Set<String> SORT_FIELDS = Set.of(
+            "createdAt", "updatedAt", "rating", "likeCount", "dislikeCount", "id", "courseKey");
+
     private final CourseReviewService reviewService;
 
     @PostMapping("/{courseKey}/reviews")
@@ -44,24 +47,26 @@ public class CourseReviewController {
             @PathVariable String courseKey,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "createdAt,desc") String[] sort) {
-        if (page < 0) {
-            throw new CustomException(ErrorCode.INVALID_INPUT, "페이지 번호는 0 이상이어야 합니다.");
-        }
+        Pageable pageRequest = reviewPage(page, sort);
+        Page<ReviewResponse> response = reviewService.getReviews(courseKey, pageRequest);
+        return ResponseEntity.ok(new PagedModel<>(response));
+    }
+
+    private Pageable reviewPage(int page, String[] sort) {
         if (sort == null || sort.length == 0 || sort[0].isBlank()) {
             throw new CustomException(ErrorCode.INVALID_INPUT, "정렬 기준은 비어 있을 수 없습니다.");
         }
         String sortProperty = sort[0];
+        if (!SORT_FIELDS.contains(sortProperty) || sort.length > 2) {
+            throw new CustomException(ErrorCode.INVALID_INPUT, "지원하지 않는 리뷰 정렬 기준입니다.");
+        }
         Sort.Direction direction;
         try {
             direction = sort.length > 1 ? Sort.Direction.fromString(sort[1]) : Sort.Direction.DESC;
         } catch (IllegalArgumentException e) {
             throw new CustomException(ErrorCode.INVALID_INPUT, "정렬 방향은 asc 또는 desc만 지원합니다.");
         }
-        Pageable pageRequest = PageableGuard.requireBounded(
-                PageRequest.of(page, PageableGuard.PAGE_SIZE, Sort.by(direction, sortProperty)));
-
-        Page<ReviewResponse> responsePage = reviewService.getReviews(courseKey, pageRequest);
-        return ResponseEntity.ok(new PagedModel<>(responsePage));
+        return PageableGuard.fixedSize(page, PageableGuard.PAGE_SIZE, Sort.by(direction, sortProperty));
     }
 
     @PutMapping("/reviews/{reviewId}")

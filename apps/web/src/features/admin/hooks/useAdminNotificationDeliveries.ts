@@ -1,6 +1,5 @@
-import { localizedErrorMessage } from "@/shared/lib/error-message";
+import { getApiErrorMessage } from "@/shared/api/error-message";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type AxiosError } from "axios";
 import { toast } from "sonner";
 
 import * as adminApi from "@/features/admin/api/admin.api";
@@ -43,10 +42,8 @@ export function useReplayAdminNotificationDelivery() {
       toast.success("알림 발송 재처리를 요청했습니다.");
     },
 
-    onError: (error: AxiosError<{ message: string }>) => {
-      toast.error(
-        localizedErrorMessage(error.response?.data?.message, "알림 발송 재처리 요청에 실패했습니다."),
-      );
+    onError: (error) => {
+      toast.error(getApiErrorMessage(error, "알림 발송 재처리 요청에 실패했습니다."));
     },
   });
 }

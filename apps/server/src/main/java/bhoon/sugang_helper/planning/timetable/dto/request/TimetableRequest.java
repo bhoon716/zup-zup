@@ -14,11 +14,11 @@ public class TimetableRequest {
     @Size(max = 50, message = "시간표 이름은 50자 이내여야 합니다.")
     private String name;
 
-    @JsonAlias("primary")
-    private boolean isPrimary;
+    @JsonAlias("isPrimary")
+    private boolean primary;
 
     public TimetableRequest(String name, boolean isPrimary) {
         this.name = name;
-        this.isPrimary = isPrimary;
+        this.primary = isPrimary;
     }
 }

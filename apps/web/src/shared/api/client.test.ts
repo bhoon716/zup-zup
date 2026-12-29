@@ -2,14 +2,11 @@ import {
   AxiosError,
   AxiosHeaders,
   isCancel,
-  type AxiosRequestConfig,
   type AxiosResponse,
   type InternalAxiosRequestConfig,
 } from "axios";
 import { Blob as NodeBlob } from "node:buffer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-
-type SilentRequest = AxiosRequestConfig & { silentAuthFailure: boolean };
 
 const response = (config: InternalAxiosRequestConfig, data: unknown, status = 200): AxiosResponse => {
   const result = { data, status, statusText: "test", headers: new AxiosHeaders(), config };
@@ -165,9 +162,9 @@ describe("session api client", () => {
       return response(config, null, config.url === "/api/v1/users/me" ? 401 : 200);
     };
     await api.post("/resource");
-    await expect(
-      api.get("/api/v1/users/me", { silentAuthFailure: true } as SilentRequest),
-    ).rejects.toMatchObject({ response: { status: 401 } });
+    await expect(api.get("/api/v1/users/me", { silentAuthFailure: true })).rejects.toMatchObject({
+      response: { status: 401 },
+    });
     expect(handler).not.toHaveBeenCalled();
     await api.post("/resource");
     expect(csrfRequests).toBe(2);

@@ -31,6 +31,6 @@ public class CourseEmojiReviewController {
             @PathVariable String courseKey,
             @RequestParam String emoji) {
         emojiReviewService.toggleEmoji(courseKey, emoji);
-        return ResponseEntity.ok(null);
+        return ResponseEntity.ok().build();
     }
 }

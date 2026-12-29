@@ -20,10 +20,16 @@ const user = {
   role: "USER",
   onboardingCompleted: true,
 };
-const timetable = {
+const timetableSummary = {
   id: 1,
   name: "개인 시간표",
   primary: true,
+  courseCount: 0,
+};
+const timetable = {
+  id: timetableSummary.id,
+  name: timetableSummary.name,
+  primary: timetableSummary.primary,
   courses: [],
   customSchedules: [],
   totalCredits: "0",
@@ -68,7 +74,7 @@ test("검색에서는 시간표 메뉴를 열 때만 조회하고 다시 열면 
     if (path === "/api/v1/subscriptions" || path === "/api/v1/wishlist") return route.fulfill({ json: [] });
     if (path === "/api/v1/timetables") {
       timetableReads += 1;
-      return route.fulfill({ json: [timetable] });
+      return route.fulfill({ json: [timetableSummary] });
     }
     return route.fulfill({ status: 500, json: { code: "UNEXPECTED_TEST_API" } });
   });
@@ -151,7 +157,7 @@ test("시간표 첫 화면은 찜 탭을 열기 전까지 찜 목록을 조회�
   await page.route("**/api/**", (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path === "/api/v1/users/me") return route.fulfill({ json: user });
-    if (path === "/api/v1/timetables") return route.fulfill({ json: [timetable] });
+    if (path === "/api/v1/timetables") return route.fulfill({ json: [timetableSummary] });
     if (path === "/api/v1/timetables/1") return route.fulfill({ json: timetable });
     if (path === "/api/v1/wishlist") {
       wishlistReads += 1;

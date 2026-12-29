@@ -1,9 +1,8 @@
 import { adminDashboardKey, courseKeys } from "@/shared/api/query-keys";
-import { localizedErrorMessage } from "@/shared/lib/error-message";
+import { getApiErrorMessage } from "@/shared/api/error-message";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import * as adminApi from "@/features/admin/api/admin.api";
 import { toast } from "sonner";
-import { type AxiosError } from "axios";
 import type { AdminCrawlTargetRequest } from "@/shared/types/api";
 
 export const useCrawlCourses = () => {
@@ -17,11 +16,8 @@ export const useCrawlCourses = () => {
       toast.success(response || "크롤링이 성공적으로 시작되었습니다.");
     },
 
-    onError: (error: AxiosError<{ message: string }>) => {
-      const errorMessage = localizedErrorMessage(
-        error.response?.data?.message,
-        "크롤링 요청 중 오류가 발생했습니다.",
-      );
+    onError: (error) => {
+      const errorMessage = getApiErrorMessage(error, "크롤링 요청 중 오류가 발생했습니다.");
       toast.error(errorMessage);
     },
   });
@@ -35,11 +31,8 @@ export const useSendTestNotification = () => {
       toast.success("테스트 알림이 성공적으로 전송되었습니다.");
     },
 
-    onError: (error: AxiosError<{ message: string }>) => {
-      const errorMessage = localizedErrorMessage(
-        error.response?.data?.message,
-        "알림 전송 중 오류가 발생했습니다.",
-      );
+    onError: (error) => {
+      const errorMessage = getApiErrorMessage(error, "알림 전송 중 오류가 발생했습니다.");
       toast.error(errorMessage);
     },
   });
@@ -57,11 +50,8 @@ export const useUpdateAdminCrawlTarget = () => {
       toast.success("기본 크롤링 타겟을 저장했습니다.");
     },
 
-    onError: (error: AxiosError<{ message: string }>) => {
-      const errorMessage = localizedErrorMessage(
-        error.response?.data?.message,
-        "기본 크롤링 타겟 저장 중 오류가 발생했습니다.",
-      );
+    onError: (error) => {
+      const errorMessage = getApiErrorMessage(error, "기본 크롤링 타겟 저장 중 오류가 발생했습니다.");
       toast.error(errorMessage);
     },
   });
@@ -78,11 +68,8 @@ export const useCrawlCoursesByTarget = () => {
       toast.success(response || "특정 타겟 크롤링이 시작되었습니다.");
     },
 
-    onError: (error: AxiosError<{ message: string }>) => {
-      const errorMessage = localizedErrorMessage(
-        error.response?.data?.message,
-        "특정 타겟 크롤링 요청 중 오류가 발생했습니다.",
-      );
+    onError: (error) => {
+      const errorMessage = getApiErrorMessage(error, "특정 타겟 크롤링 요청 중 오류가 발생했습니다.");
       toast.error(errorMessage);
     },
   });

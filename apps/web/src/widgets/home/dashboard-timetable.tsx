@@ -3,10 +3,14 @@
 import { ExternalLink, Calendar } from "lucide-react";
 import { Button } from "@/shared/ui/button";
 import Link from "next/link";
-import type { TimetableDetailResponse } from "@/shared/types/api";
+import type { DashboardTimetableResponse } from "@/shared/types/api";
 import { TimetableGrid } from "@/features/timetable/components/timetable-grid";
 
-export function DashboardTimetable({ timetable }: { timetable: TimetableDetailResponse | null | undefined }) {
+export function DashboardTimetable({
+  timetable,
+}: {
+  timetable: DashboardTimetableResponse | null | undefined;
+}) {
   return (
     <div className="bg-white dark:bg-gray-900 rounded-[2.5rem] p-4 sm:p-5 shadow-floating border border-gray-50 dark:border-gray-800 h-full flex flex-col">
       <div className="flex justify-between items-center mb-3">

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState, type CSSProperties } from "react";
-import type { Course, TimetableResponse } from "@/shared/types/api";
+import type { Course, TimetableContent } from "@/shared/types/api";
 import { parseCourseKey } from "@/shared/lib/course";
 import { cn } from "@/shared/lib/utils";
 import {
@@ -15,7 +15,7 @@ import { CustomScheduleDetailDialog } from "./custom-schedule-detail-dialog";
 import { TimetableBlock, type OpenTimetableBlock, type TimetableBlockLayout } from "./timetable-block";
 
 interface TimetableGridProps {
-  timetable: TimetableResponse;
+  timetable: TimetableContent;
   className?: string;
   isPreview?: boolean;
   allowHorizontalScroll?: boolean;

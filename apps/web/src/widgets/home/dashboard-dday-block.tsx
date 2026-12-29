@@ -1,13 +1,13 @@
 import { CalendarDays, ClipboardList } from "lucide-react";
 import { cn } from "@/shared/lib/utils";
-import type { ScheduleResponse } from "@/shared/types/api";
+import type { DashboardScheduleResponse } from "@/shared/types/api";
 import { dashboardListStyles as styles } from "./dashboard-list-styles";
 
 export function DashboardDDayBlock({
   upcomingSchedules,
   hasLoadError = false,
 }: {
-  upcomingSchedules: ScheduleResponse[];
+  upcomingSchedules: DashboardScheduleResponse[];
   hasLoadError?: boolean;
 }) {
   return (

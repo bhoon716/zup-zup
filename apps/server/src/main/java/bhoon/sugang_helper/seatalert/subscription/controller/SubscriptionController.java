@@ -24,7 +24,7 @@ public class SubscriptionController {
 
     @PostMapping
     public ResponseEntity<SubscriptionResponse> subscribe(
-            @RequestBody @Valid SubscriptionRequest request) {
+            @Valid @RequestBody SubscriptionRequest request) {
         SubscriptionResponse response = subscriptionService.subscribe(request);
         return ResponseEntity.ok(response);
     }
@@ -32,13 +32,13 @@ public class SubscriptionController {
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> unsubscribe(@PathVariable Long id) {
         subscriptionService.unsubscribe(id);
-        return ResponseEntity.ok(null);
+        return ResponseEntity.ok().build();
     }
 
     @DeleteMapping
     public ResponseEntity<Void> unsubscribeAll() {
         subscriptionService.unsubscribeAll();
-        return ResponseEntity.ok(null);
+        return ResponseEntity.ok().build();
     }
 
     @GetMapping

@@ -1,3 +1,4 @@
+import { coursePath, coursesPath, courseSearchPath } from "@/shared/api/course-path";
 import api from "@/shared/api/client";
 import type {
   Course,
@@ -8,20 +9,20 @@ import type {
 
 export const searchCourses = async (
   condition: CourseSearchCondition,
-  page: number = 0,
+  page = 0,
 ): Promise<SliceResponse<Course>> => {
-  const { data } = await api.post<SliceResponse<Course>>("/api/v1/courses/search", condition, {
+  const { data } = await api.post<SliceResponse<Course>>(courseSearchPath, condition, {
     params: { page },
   });
   return data;
 };
 
 export const getCourseDetail = async (courseKey: string): Promise<Course> => {
-  const { data } = await api.get<Course>(`/api/v1/courses/${encodeURIComponent(courseKey)}`);
+  const { data } = await api.get<Course>(coursePath(courseKey));
   return data;
 };
 
 export const getSearchDefaultSemester = async (): Promise<SearchDefaultSemesterResponse> => {
-  const { data } = await api.get<SearchDefaultSemesterResponse>("/api/v1/courses/search-default-semester");
+  const { data } = await api.get<SearchDefaultSemesterResponse>(`${coursesPath}/search-default-semester`);
   return data;
 };

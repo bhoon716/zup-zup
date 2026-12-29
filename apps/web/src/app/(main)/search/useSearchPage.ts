@@ -2,13 +2,9 @@
 
 import { useCallback, useMemo, useState } from "react";
 import { useCourses, useSearchDefaultSemester } from "@/features/course/hooks/useCourses";
-import {
-  getDefaultCourseSortOrder,
-  type CourseSortOption,
-  type CourseSortOrder,
-} from "@/features/course/lib/course-sort";
+import { getDefaultCourseSortOrder } from "@/features/course/lib/course-sort";
 import { resolveVisibleSearchCondition } from "@/features/course/lib/course-utils";
-import type { CourseSearchCondition } from "@/shared/types/api";
+import type { CourseSearchCondition, CourseSortOption, CourseSortOrder } from "@/shared/types/api";
 import { useVerifiedUser } from "@/features/auth/hooks/useVerifiedUser";
 
 import { getActiveFilters } from "@/features/course/lib/active-filters";
@@ -26,7 +22,6 @@ export function useSearchPage() {
   const skipPersonalFetch = !verifiedUser;
 
   const [userCondition, setUserCondition] = useState<CourseSearchCondition>({
-    academicYear: FALLBACK_DEFAULT_CONDITION.academicYear,
     disclosure: FALLBACK_DEFAULT_CONDITION.disclosure,
     sortBy: FALLBACK_DEFAULT_CONDITION.sortBy,
     sortOrder: FALLBACK_DEFAULT_CONDITION.sortOrder,
@@ -40,6 +35,10 @@ export function useSearchPage() {
     () => ({
       ...FALLBACK_DEFAULT_CONDITION,
       ...userCondition,
+      academicYear:
+        userCondition.academicYear ??
+        defaultSemester?.academicYear ??
+        FALLBACK_DEFAULT_CONDITION.academicYear,
       semester: userCondition.semester ?? defaultSemester?.semester ?? FALLBACK_DEFAULT_CONDITION.semester,
     }),
     [defaultSemester, userCondition],
@@ -48,6 +47,7 @@ export function useSearchPage() {
   const resolvedDefaultCondition = useMemo<CourseSearchCondition>(
     () => ({
       ...FALLBACK_DEFAULT_CONDITION,
+      academicYear: defaultSemester?.academicYear ?? FALLBACK_DEFAULT_CONDITION.academicYear,
       semester: defaultSemester?.semester ?? FALLBACK_DEFAULT_CONDITION.semester,
     }),
     [defaultSemester],
@@ -102,8 +102,8 @@ export function useSearchPage() {
   const resetAllFilters = useCallback(() => {
     setUserCondition(resolvedDefaultCondition);
     setDraftCondition(resolvedDefaultCondition);
-    setSortOption((resolvedDefaultCondition.sortBy as CourseSortOption | undefined) || "name");
-    setSortOrder((resolvedDefaultCondition.sortOrder as CourseSortOrder | undefined) || "asc");
+    setSortOption(resolvedDefaultCondition.sortBy ?? "name");
+    setSortOrder(resolvedDefaultCondition.sortOrder ?? "asc");
   }, [resolvedDefaultCondition]);
 
   const personal = { initialUser: verifiedUser ?? null, skipPersonalFetch };
@@ -129,7 +129,7 @@ export function useSearchPage() {
     searchBarProps,
     tableProps,
     isSemesterLoading,
-    draftCondition,
+    draftCondition: visibleDraftCondition,
     sortOption,
     sortOrder,
     setSortOrder,

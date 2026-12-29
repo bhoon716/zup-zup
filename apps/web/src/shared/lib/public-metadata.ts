@@ -1,3 +1,4 @@
+import { coursePath } from "@/shared/api/course-path";
 import type { Metadata } from "next";
 import { cache } from "react";
 import type { AnnouncementDetailResponse, Course } from "@/shared/types/api";
@@ -64,7 +65,7 @@ export const getPublicAnnouncementResult = cache(
 );
 
 export const getPublicCourseResult = cache((courseKey: string) =>
-  fetchPublicDataResult<Course>(`/api/v1/courses/${encodeURIComponent(courseKey)}`, {
+  fetchPublicDataResult<Course>(coursePath(courseKey), {
     next: { revalidate: 60 },
   }),
 );

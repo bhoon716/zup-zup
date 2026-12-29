@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { timetableKeys } from "@/shared/api/query-keys";
-import { timetableApi } from "../api/timetable.api";
+import * as timetableApi from "../api/timetable.api";
 
 export function useTimetableActions(isFirst: boolean, selectTimetable: (id: number | null) => void) {
   const queryClient = useQueryClient();
@@ -10,7 +10,7 @@ export function useTimetableActions(isFirst: boolean, selectTimetable: (id: numb
   };
 
   const createMutation = useMutation({
-    mutationFn: (name: string) => timetableApi.createTimetable({ name, primary: isFirst }),
+    mutationFn: (name: string) => timetableApi.createTimetable({ name, isPrimary: isFirst }),
 
     onSuccess: (response) => {
       refreshList();

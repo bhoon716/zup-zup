@@ -34,14 +34,15 @@ public class AdminScheduleController {
 
     @PostMapping
     public ResponseEntity<ScheduleResponse> createSchedule(
-            @RequestBody @Valid ScheduleRequest request) {
+            @Valid @RequestBody ScheduleRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(scheduleService.createSchedule(request));
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<ScheduleResponse> updateSchedule(@PathVariable Long id,
-                                                            @RequestBody @Valid ScheduleRequest request) {
+    public ResponseEntity<ScheduleResponse> updateSchedule(
+            @PathVariable Long id,
+            @Valid @RequestBody ScheduleRequest request) {
         return ResponseEntity.ok(scheduleService.updateSchedule(id, request));
     }
 

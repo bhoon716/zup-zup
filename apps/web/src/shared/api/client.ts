@@ -1,4 +1,5 @@
-import axios, { AxiosError, CanceledError, type InternalAxiosRequestConfig } from "axios";
+import { courseSearchPath } from "@/shared/api/course-path";
+import axios, { AxiosError, CanceledError } from "axios";
 import { isCsrfFailure, isUnauthenticated } from "@/shared/api/auth-error";
 
 const API_REQUEST_TIMEOUT_MS = 10_000;
@@ -12,9 +13,11 @@ const api = axios.create({
   withCredentials: true,
 });
 
-interface SessionRequestConfig extends InternalAxiosRequestConfig {
-  silentAuthFailure?: boolean;
-  sessionGeneration?: number;
+declare module "axios" {
+  interface AxiosRequestConfig {
+    silentAuthFailure?: boolean;
+    sessionGeneration?: number;
+  }
 }
 
 let sessionGeneration = 0;
@@ -40,7 +43,7 @@ const loadCsrfToken = () => {
 
   const generation = sessionGeneration;
   const pending = api
-    .get<{ token: string }>("/api/auth/csrf", { sessionGeneration: generation } as SessionRequestConfig)
+    .get<{ token: string }>("/api/auth/csrf", { sessionGeneration: generation })
     .then((response) => {
       if (generation !== sessionGeneration) throw new CanceledError(SESSION_CHANGED_MESSAGE);
       const token = response.data?.token;
@@ -63,17 +66,13 @@ const loadCsrfToken = () => {
   return pending;
 };
 
-api.interceptors.request.use(async (config) => {
-  const request = config as SessionRequestConfig;
+api.interceptors.request.use(async (request) => {
   const generation = request.sessionGeneration ?? sessionGeneration;
   request.sessionGeneration = generation;
   if (generation !== sessionGeneration) throw new CanceledError(SESSION_CHANGED_MESSAGE, request);
   const method = (request.method || "GET").toUpperCase();
   const pathname = new URL(request.url || "", "http://request.local").pathname;
-  if (
-    ["GET", "HEAD", "OPTIONS"].includes(method) ||
-    (method === "POST" && pathname === "/api/v1/courses/search")
-  )
+  if (["GET", "HEAD", "OPTIONS"].includes(method) || (method === "POST" && pathname === courseSearchPath))
     return request;
 
   const token = await loadCsrfToken();
@@ -85,7 +84,7 @@ api.interceptors.request.use(async (config) => {
 api.interceptors.response.use(
   (response) => response,
   async (error: AxiosError<unknown>) => {
-    const request = error.config as SessionRequestConfig | undefined;
+    const request = error.config;
     if (!request || request.sessionGeneration !== sessionGeneration) return Promise.reject(error);
     const errorResponse = error.response;
     if (

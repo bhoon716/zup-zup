@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Plus, Trash2, MoreVertical, Crown } from "lucide-react";
-import type { TimetableListResponse } from "@/shared/types/api";
+import type { TimetableResponse } from "@/shared/types/api";
 import { Button } from "@/shared/ui/button";
 import {
   DropdownMenu,
@@ -22,7 +22,7 @@ import { Input } from "@/shared/ui/input";
 import { cn } from "@/shared/lib/utils";
 
 interface TimetableSelectProps {
-  timetables: TimetableListResponse[];
+  timetables: TimetableResponse[];
   currentId: number;
   onSelect: (id: number) => void;
   onCreate: (name: string) => void;
@@ -138,6 +138,7 @@ export function TimetableSelect({
           <div className="py-4">
             <Input
               placeholder="시간표 이름을 입력하세요 (예: 2024-1학기 기본)"
+              maxLength={50}
               value={newTimetableName}
               onChange={(e) => setNewTimetableName(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && handleCreate()}

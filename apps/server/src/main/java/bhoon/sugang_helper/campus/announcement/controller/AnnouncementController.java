@@ -4,9 +4,9 @@ import bhoon.sugang_helper.campus.announcement.dto.response.AnnouncementDetailRe
 import bhoon.sugang_helper.campus.announcement.dto.response.AnnouncementListResponse;
 import bhoon.sugang_helper.campus.announcement.enums.AnnouncementSearchType;
 import bhoon.sugang_helper.campus.announcement.service.AnnouncementService;
+import bhoon.sugang_helper.common.api.web.PageableGuard;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PagedModel;
 import org.springframework.http.ResponseEntity;
@@ -30,7 +30,7 @@ public class AnnouncementController {
             @RequestParam(required = false) String keyword,
             @RequestParam(defaultValue = "TITLE_CONTENT") AnnouncementSearchType searchType,
             Pageable pageable) {
-        Pageable fixedPageable = PageRequest.of(pageable.getPageNumber(), ANNOUNCEMENTS_PER_PAGE, pageable.getSort());
+        Pageable fixedPageable = PageableGuard.fixedSize(pageable, ANNOUNCEMENTS_PER_PAGE);
         Page<AnnouncementListResponse> response = announcementService.getPublicAnnouncements(keyword, searchType, fixedPageable);
         return ResponseEntity.ok(new PagedModel<>(response));
     }

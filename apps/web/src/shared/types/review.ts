@@ -1,3 +1,13 @@
+type ReviewSortField =
+  | "createdAt"
+  | "updatedAt"
+  | "rating"
+  | "likeCount"
+  | "dislikeCount"
+  | "id"
+  | "courseKey";
+export type ReviewSort = `${ReviewSortField},${"asc" | "desc"}`;
+
 export interface ReviewResponse {
   id: number;
   courseKey: string;

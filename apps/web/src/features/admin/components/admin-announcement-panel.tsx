@@ -265,6 +265,7 @@ export function AdminAnnouncementPanel() {
           <div className="rounded-2xl border border-slate-200 bg-slate-50/60 p-4">
             <div className="grid gap-3">
               <Input
+                maxLength={200}
                 value={title}
                 onChange={(event) => setTitle(event.target.value)}
                 placeholder="공지 제목"

@@ -38,6 +38,7 @@ public record CourseSearchCriteria(
         Long userId
 ) {
 
+    public static final String FOUR_OR_MORE_CREDITS = "4+";
     public static final String POPULAR_SORT = "popular";
     public static final String COURSE_DIRECTION_LIMIT_MESSAGE =
             "수업 운영 방식 검색어가 허용 개수 또는 길이를 초과했습니다.";
