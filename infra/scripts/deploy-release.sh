@@ -13,7 +13,7 @@ stage="input"
 readonly scripts=(
   test-observability-smoke.sh compose-observability-diagnostics.sh
   backup-server-export.sh backup-admin-audit.sh run-host-job.py
-  check-storage-health.py backup-important-events.py
+  check-storage-health.py backup-important-events.py verify-monitoring-contract.py
 )
 readonly alert_scripts=(test-alert-receiver.py validate-alerting-config.sh validate-alerting-settings.py)
 app_quiesced=false
@@ -192,6 +192,15 @@ if [[ ! "${flyway_image}" =~ ^[^[:space:]@]+@sha256:[0-9a-f]{64}$ ]]; then
   fail "FLYWAY_IMAGE는 이미지 다이제스트로 고정해야 합니다."
 fi
 
+monitor_backup=--no-backup
+backup_rules_file="$(read_env_value PROMETHEUS_BACKUP_RULES_FILE)"
+if [ -n "${backup_rules_file}" ] && [[ "${backup_rules_file}" != */backup-rules-disabled.yml ]]; then
+  monitor_backup=--backup
+fi
+stage="monitoring-installation-preflight"
+python3 "${staging_dir}/scripts/verify-monitoring-contract.py" preflight --release "${staging_dir}" "${monitor_backup}" \
+  || fail "설치된 호스트 검사기와 타이머를 검증하지 못했습니다. 마이그레이션을 시작하지 않았습니다."
+
 stage="staging-compose-validate"
 compose_at "${staging_dir}" --profile migration --profile observability config >/dev/null \
   || fail "스테이징 Compose 설정을 검증하지 못했습니다."
@@ -310,6 +319,12 @@ compose --profile observability up -d --force-recreate --no-deps --wait --wait-t
   || fail "Loki, Prometheus 또는 Docker 로그 프록시를 시작하지 못했습니다."
 compose --profile observability up -d --force-recreate --no-deps --wait --wait-timeout 180 alloy grafana \
   || fail "Alloy 또는 Grafana를 시작하지 못했습니다."
+
+stage="monitoring-metrics-preflight"
+prometheus_container="$(read_env_value PROMETHEUS_CONTAINER_NAME)"
+[ -n "${prometheus_container}" ] || fail "Prometheus 컨테이너 이름 누락"
+python3 "${RELEASE_ROOT}/scripts/verify-monitoring-contract.py" metrics --container "${prometheus_container}" "${monitor_backup}" \
+  || fail "필수 관측 지표를 확인하지 못했습니다. 마이그레이션을 시작하지 않았습니다."
 
 stage="edge-network"
 if ! docker inspect sugang-helper-npm >/dev/null 2>&1; then
