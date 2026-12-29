@@ -8,6 +8,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PagedModel;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -25,13 +26,13 @@ public class AnnouncementController {
     private final AnnouncementService announcementService;
 
     @GetMapping
-    public ResponseEntity<Page<AnnouncementListResponse>> getAnnouncements(
+    public ResponseEntity<PagedModel<AnnouncementListResponse>> getAnnouncements(
             @RequestParam(required = false) String keyword,
             @RequestParam(defaultValue = "TITLE_CONTENT") AnnouncementSearchType searchType,
             Pageable pageable) {
         Pageable fixedPageable = PageRequest.of(pageable.getPageNumber(), ANNOUNCEMENTS_PER_PAGE, pageable.getSort());
         Page<AnnouncementListResponse> response = announcementService.getPublicAnnouncements(keyword, searchType, fixedPageable);
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(new PagedModel<>(response));
     }
 
     @GetMapping("/{id}")
