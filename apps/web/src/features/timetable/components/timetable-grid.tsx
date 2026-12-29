@@ -303,6 +303,7 @@ export function TimetableGrid({
       </div>
 
       <CourseDetailDialog
+        surface="timetable"
         course={initialCourse}
         open={detailOpen && selectedBlock?.type === "course"}
         onOpenChange={setDetailOpen}

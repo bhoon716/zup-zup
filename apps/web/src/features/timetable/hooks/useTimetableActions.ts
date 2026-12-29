@@ -1,3 +1,4 @@
+import { trackTimetableCreate } from "@/shared/analytics/course-events";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { timetableKeys } from "@/shared/api/query-keys";
@@ -13,6 +14,7 @@ export function useTimetableActions(isFirst: boolean, selectTimetable: (id: numb
     mutationFn: (name: string) => timetableApi.createTimetable({ name, isPrimary: isFirst }),
 
     onSuccess: (response) => {
+      trackTimetableCreate();
       refreshList();
       selectTimetable(response.id);
       toast.success("시간표가 생성되었습니다.");

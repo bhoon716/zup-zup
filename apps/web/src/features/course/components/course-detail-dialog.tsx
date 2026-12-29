@@ -1,5 +1,6 @@
 "use client";
 
+import { type DetailSurface, useCourseDetailOpen } from "@/shared/analytics/course-events";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/shared/ui/dialog";
 import type { Course } from "@/shared/types/api";
 import { useCourseDetail } from "@/features/course/hooks/useCourses";
@@ -9,6 +10,7 @@ import type { RefObject } from "react";
 import { CourseDetailContent } from "./course-detail-content";
 
 interface CourseDetailDialogProps {
+  surface: DetailSurface;
   course: Course | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -17,6 +19,7 @@ interface CourseDetailDialogProps {
 }
 
 export function CourseDetailDialog({
+  surface,
   course,
   open,
   onOpenChange,
@@ -25,6 +28,7 @@ export function CourseDetailDialog({
 }: CourseDetailDialogProps) {
   const courseKey = course?.courseKey ?? "";
   const { data: detailedCourse, isLoading } = useCourseDetail(open ? courseKey : "");
+  useCourseDetailOpen(open && !!course, surface);
   if (!course) return null;
   const displayCourse = detailedCourse ?? course;
 

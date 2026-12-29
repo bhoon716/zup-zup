@@ -2,7 +2,7 @@ import { StrictMode } from "react";
 import { render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ThirdPartyAnalytics } from "./third-party-analytics";
-import * as onboardingEvents from "./onboarding-events";
+import * as gaEvents from "./ga-events";
 
 const navigation = vi.hoisted(() => ({ pathname: "/feedbacks" }));
 
@@ -20,7 +20,7 @@ vi.mock("next/script", () => ({
 describe("ThirdPartyAnalytics", () => {
   beforeEach(() => {
     navigation.pathname = "/feedbacks";
-    vi.spyOn(onboardingEvents, "initializeOnboardingAnalytics");
+    vi.spyOn(gaEvents, "initializeAnalytics");
     window.history.replaceState({}, "", "/feedbacks?token=secret&message=private");
     delete window.gtag;
     Reflect.deleteProperty(window, "clarity");
@@ -44,7 +44,7 @@ describe("ThirdPartyAnalytics", () => {
       "https://www.clarity.ms/tag/clarity123",
     );
     expect(document.querySelector("script:not([src])")).toBeNull();
-    expect(onboardingEvents.initializeOnboardingAnalytics).toHaveBeenCalledWith("G-ABC123");
+    expect(gaEvents.initializeAnalytics).toHaveBeenCalledWith("G-ABC123");
     expect(screen.getByTestId("ga-loader")).toHaveAttribute(
       "src",
       "https://www.googletagmanager.com/gtag/js?id=G-ABC123",
@@ -75,7 +75,7 @@ describe("ThirdPartyAnalytics", () => {
 
       expect(screen.queryByTestId("clarity-script")).not.toBeInTheDocument();
       expect(screen.queryByTestId("ga-loader")).not.toBeInTheDocument();
-      expect(onboardingEvents.initializeOnboardingAnalytics).not.toHaveBeenCalled();
+      expect(gaEvents.initializeAnalytics).not.toHaveBeenCalled();
     },
   );
 
@@ -123,6 +123,9 @@ describe("ThirdPartyAnalytics", () => {
         allow_google_signals: false,
         allow_ad_personalization_signals: false,
         send_page_view: false,
+        page_title: "줍줍",
+        page_referrer: "",
+        page_location: `http://localhost:3000/feedbacks`,
       },
     ]);
 
@@ -133,7 +136,7 @@ describe("ThirdPartyAnalytics", () => {
     rerender(<ThirdPartyAnalytics environment="production" gaMeasurementId="G-ABC123" />);
     expect(commands().map(([command]) => command)).toEqual(["js", "config", "event", "event"]);
     expect(commands()[3][2]).toMatchObject({ page_path: "/courses" });
-    expect(onboardingEvents.initializeOnboardingAnalytics).toHaveBeenCalledTimes(1);
+    expect(gaEvents.initializeAnalytics).toHaveBeenCalledTimes(1);
   });
 
   it("외부 스크립트 실행 전 Clarity 이벤트를 보관하고 StrictMode 재실행에서도 초기화는 한 번만 한다", () => {
@@ -154,7 +157,7 @@ describe("ThirdPartyAnalytics", () => {
     expect(clarity?.q?.map((entry) => Array.from(entry))).toEqual([["event", "client_error"]]);
     expect(Object.prototype.toString.call(clarity?.q?.[0])).toBe("[object Arguments]");
     expect(window.dataLayer.map((entry) => entry[0])).toEqual(["js", "config", "event"]);
-    expect(onboardingEvents.initializeOnboardingAnalytics).toHaveBeenCalledTimes(1);
+    expect(gaEvents.initializeAnalytics).toHaveBeenCalledTimes(1);
   });
 
   it("허용 형식 밖의 구분 문자가 포함된 분석 ID로 스크립트를 만들지 않는다", () => {

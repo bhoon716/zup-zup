@@ -1,5 +1,6 @@
 "use client";
 
+import { type SearchSurface } from "@/shared/analytics/course-events";
 import { useMemo, useRef, useState } from "react";
 import { Button } from "@/shared/ui/button";
 import {
@@ -36,6 +37,7 @@ import type { Course, Subscription, TimetableResponse, User, WishlistResponse } 
 
 import { useCourseLoadMore } from "../hooks/useCourseLoadMore";
 interface CourseTableProps {
+  surface?: SearchSurface;
   courses: Course[];
   unmaskPublicCourseInfo?: boolean;
   onLoadMore?: () => void;
@@ -49,6 +51,7 @@ interface CourseTableProps {
 }
 
 export function CourseTable({
+  surface = "search",
   courses,
   unmaskPublicCourseInfo = false,
   onLoadMore,
@@ -67,9 +70,9 @@ export function CourseTable({
     isFetching: wishlistFetching,
     refetch: refetchWishlist,
   } = useWishlist(!skipPersonalFetch, initialUser, initialWishlist);
-  const { mutate: setWishlist, pendingWishlist } = useSetWishlist();
-  const { mutate: subscribe, isPending: isSubscribing } = useSubscribe();
-  const { mutate: unsubscribe, isPending: isUnsubscribing } = useUnsubscribe();
+  const { mutate: setWishlist, pendingWishlist } = useSetWishlist(surface);
+  const { mutate: subscribe, isPending: isSubscribing } = useSubscribe(surface);
+  const { mutate: unsubscribe, isPending: isUnsubscribing } = useUnsubscribe(surface);
   const { data: user } = useUser({ enabled: initialUser === undefined && !skipPersonalFetch });
 
   const setLoginModalOpen = useAuthStore((state) => state.setLoginModalOpen);
@@ -341,6 +344,7 @@ export function CourseTable({
       </div>
 
       <CourseDetailDialog
+        surface={surface}
         course={selectedCourse}
         unmaskPublicCourseInfo={unmaskPublicCourseInfo}
         returnFocusRef={detailTrigger}

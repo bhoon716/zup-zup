@@ -1,3 +1,4 @@
+import { initializeAnalytics } from "@/shared/analytics/ga-events";
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -95,6 +96,28 @@ describe("SearchPage", () => {
     const target = { academicYear: "2027", semester: "U211600010" };
     expect(mockUseCourses.mock.lastCall?.[0]).toMatchObject(target);
     expect(mockSearchBar.mock.lastCall?.[0].initialCondition).toMatchObject(target);
+  });
+
+  it("직접 제출한 조건만 집계하고 입력값과 초안 변경을 제외한다", () => {
+    window.dataLayer = [];
+    initializeAnalytics("G-LOCALTEST");
+    render(<SearchPage />);
+    const condition = {
+      keyword: "secret",
+      professor: "private",
+      selectedSchedules: [{ dayOfWeek: "월", startTime: "09:00", endTime: "10:00" }],
+    };
+    act(() => mockSearchBar.mock.lastCall?.[0].onConditionChange(condition));
+    act(() => mockSearchBar.mock.lastCall?.[0].onSearch({}, "reset"));
+    expect(window.dataLayer).toEqual([]);
+    act(() => mockSearchBar.mock.lastCall?.[0].onSearch(condition));
+    expect(window.dataLayer).toHaveLength(1);
+    expect(window.dataLayer[0]).toEqual([
+      "event",
+      "course_search_submit",
+      expect.objectContaining({ filter_count: 3, has_free_time_filter: true }),
+    ]);
+    expect(JSON.stringify(window.dataLayer)).not.toMatch(/secret|private/);
   });
 
   it.each([

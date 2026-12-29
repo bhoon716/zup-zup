@@ -3,7 +3,8 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import Script from "next/script";
-import { initializeOnboardingAnalytics } from "./onboarding-events";
+import { initializeAnalytics, buildSanitizedPageView } from "./ga-events";
+import { captureSeatAlert } from "./course-events";
 
 const CLARITY_PROJECT_ID_PATTERN = /^[a-z0-9]+$/i;
 const GA_MEASUREMENT_ID_PATTERN = /^G-[a-z0-9]+$/i;
@@ -30,20 +31,13 @@ function validId(value: string | undefined, pattern: RegExp) {
   return normalized && pattern.test(normalized) ? normalized : undefined;
 }
 
-export function buildSanitizedPageView(pathname: string, origin: string, measurementId: string) {
-  return {
-    page_location: `${origin}${pathname}`,
-    page_path: pathname,
-    send_to: measurementId,
-  };
-}
-
 function GooglePageViews({ measurementId }: { measurementId: string }) {
   const pathname = usePathname();
   const configuredId = useRef<string>(undefined);
   const lastPageView = useRef<string>(undefined);
 
   useEffect(() => {
+    if (Reflect.get(window, `ga-disable-${measurementId}`) === true) return;
     window.dataLayer = window.dataLayer || [];
     window.gtag ??= function () {
       // eslint-disable-next-line prefer-rest-params
@@ -55,12 +49,16 @@ function GooglePageViews({ measurementId }: { measurementId: string }) {
         allow_ad_personalization_signals: false,
         allow_google_signals: false,
         send_page_view: false,
+        page_title: "줍줍",
+        page_referrer: "",
+        page_location: buildSanitizedPageView(pathname, window.location.origin, measurementId).page_location,
       });
-      initializeOnboardingAnalytics(measurementId);
+      initializeAnalytics(measurementId);
       configuredId.current = measurementId;
       lastPageView.current = undefined;
     }
 
+    captureSeatAlert();
     if (lastPageView.current === pathname) return;
     lastPageView.current = pathname;
     window.gtag(

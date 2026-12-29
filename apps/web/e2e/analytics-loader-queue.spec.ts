@@ -94,6 +94,9 @@ test("분석 스크립트 요청이 지연되어도 태그 설정과 초기 이�
           allow_google_signals: false,
           allow_ad_personalization_signals: false,
           send_page_view: false,
+          page_title: "줍줍",
+          page_referrer: "",
+          page_location: `${origin}/login`,
         },
       ],
       [

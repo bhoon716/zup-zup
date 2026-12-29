@@ -13,7 +13,7 @@ import { FilterSection } from "./filters/filter-section";
 import type { TimetableResponse, User } from "@/shared/types/api";
 
 interface CourseSearchBarProps {
-  onSearch: (condition: CourseSearchCondition) => void;
+  onSearch: (condition: CourseSearchCondition, source?: "submit" | "reset") => void;
   onConditionChange?: (condition: CourseSearchCondition) => void;
   isLoading?: boolean;
   initialCondition?: CourseSearchCondition;
@@ -84,7 +84,7 @@ export const CourseSearchBar = memo(function CourseSearchBar({
     const resetCond = { ...resolvedDefaultCondition };
     setCondition(resetCond);
     setKeyword("");
-    onSearch(resetCond);
+    onSearch(resetCond, "reset");
     toast.success("검색 조건을 초기화했습니다.");
   };
 

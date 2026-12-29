@@ -3,7 +3,7 @@ import { createElement, StrictMode, useEffect } from "react";
 import { renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const load = () => import("./onboarding-events");
+const load = async () => ({ ...(await import("./onboarding-events")), ...(await import("./ga-events")) });
 const payload = {
   send_to: "G-LOCALTEST",
   page_path: "/onboarding",
@@ -31,18 +31,18 @@ describe("온보딩 GA4 이벤트", () => {
     events.trackOnboardingStarted(1);
     events.trackOnboardingStarted(1);
     expect(window.dataLayer).toEqual([]);
-    events.initializeOnboardingAnalytics("G-LOCALTEST");
-    events.initializeOnboardingAnalytics("G-LOCALTEST");
+    events.initializeAnalytics("G-LOCALTEST");
+    events.initializeAnalytics("G-LOCALTEST");
     expect(window.dataLayer).toEqual([["event", "onboarding_started", payload]]);
   });
 
   it("재렌더·뒤로가기·새 문서 복귀에서 같은 탭/계정의 시작과 완료를 중복하지 않는다", async () => {
     let events = await load();
-    events.initializeOnboardingAnalytics("G-LOCALTEST");
+    events.initializeAnalytics("G-LOCALTEST");
     events.trackOnboardingStarted(1);
     vi.resetModules();
     events = await load();
-    events.initializeOnboardingAnalytics("G-LOCALTEST");
+    events.initializeAnalytics("G-LOCALTEST");
     events.trackOnboardingStarted(1);
     events.trackOnboardingCompleted(1);
     events.trackOnboardingCompleted(1);
@@ -56,7 +56,7 @@ describe("온보딩 GA4 이벤트", () => {
 
   it("같은 탭의 다른 계정을 별도 처리하되 계정 식별값은 payload에 넣지 않는다", async () => {
     const events = await load();
-    events.initializeOnboardingAnalytics("G-LOCALTEST");
+    events.initializeAnalytics("G-LOCALTEST");
     events.trackOnboardingStarted(1);
     events.trackOnboardingCompleted(1);
     events.trackOnboardingStarted(2);
@@ -69,7 +69,7 @@ describe("온보딩 GA4 이벤트", () => {
 
   it("React StrictMode의 효과 재실행에서도 시작은 한 번만 보낸다", async () => {
     const events = await load();
-    events.initializeOnboardingAnalytics("G-LOCALTEST");
+    events.initializeAnalytics("G-LOCALTEST");
     const { rerender } = renderHook(
       () => {
         useEffect(() => {
@@ -86,7 +86,7 @@ describe("온보딩 GA4 이벤트", () => {
     const events = await load();
     const gtag = vi.fn();
     window.gtag = gtag;
-    events.initializeOnboardingAnalytics("G-LOCALTEST");
+    events.initializeAnalytics("G-LOCALTEST");
     events.trackOnboardingStarted(1);
     const error = httpError(503);
     events.trackOnboardingFailed(1, error);
@@ -112,7 +112,7 @@ describe("온보딩 GA4 이벤트", () => {
     [new Error("private"), "unknown"],
   ])("저장 요청의 최종 오류는 허용된 사유만 보낸다: %s", async (error, reason) => {
     const events = await load();
-    events.initializeOnboardingAnalytics("G-LOCALTEST");
+    events.initializeAnalytics("G-LOCALTEST");
     events.trackOnboardingFailed(1, error);
     expect(window.dataLayer).toEqual([
       ["event", "onboarding_failed", { ...payload, failure_reason: reason }],
@@ -121,7 +121,7 @@ describe("온보딩 GA4 이벤트", () => {
 
   it("취소·미인증 조작·페이지 이탈을 저장 실패로 보내지 않는다", async () => {
     const events = await load();
-    events.initializeOnboardingAnalytics("G-LOCALTEST");
+    events.initializeAnalytics("G-LOCALTEST");
     events.trackOnboardingFailed(1, new CanceledError());
     events.trackOnboardingFailed(undefined, httpError(503));
     events.trackOnboardingCompleted(undefined);
@@ -134,7 +134,7 @@ describe("온보딩 GA4 이벤트", () => {
     const events = await load();
     Reflect.set(window, "ga-disable-G-LOCALTEST", true);
     events.trackOnboardingStarted(1);
-    events.initializeOnboardingAnalytics("G-LOCALTEST");
+    events.initializeAnalytics("G-LOCALTEST");
     events.trackOnboardingCompleted(1);
     expect(window.dataLayer).toEqual([]);
   });
@@ -150,7 +150,7 @@ describe("온보딩 GA4 이벤트", () => {
     window.gtag = vi.fn(() => {
       throw new Error();
     });
-    events.initializeOnboardingAnalytics("G-LOCALTEST");
+    events.initializeAnalytics("G-LOCALTEST");
     expect(() => {
       events.trackOnboardingStarted(1);
       events.trackOnboardingStarted(1);

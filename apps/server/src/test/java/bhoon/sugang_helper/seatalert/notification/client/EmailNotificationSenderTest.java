@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.tuple;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyMap;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
@@ -66,7 +67,22 @@ class EmailNotificationSenderTest {
 
 
         verify(mailSender, times(1)).send(any(MimeMessage.class));
-        verify(templateService, times(1)).loadTemplate(eq(TEMPLATE_NAME), anyMap());
+        verify(templateService).loadTemplate(eq(TEMPLATE_NAME), argThat(values ->
+                values.get("seatAlertLink").isEmpty()));
+    }
+
+    @Test
+    @DisplayName("빈자리 이메일에만 알림함 링크를 넣고 본문은 이스케이프한다")
+    void includesSeatAlertLink() {
+        given(mailSender.createMimeMessage()).willReturn(mock(MimeMessage.class));
+        given(templateService.loadTemplate(eq(TEMPLATE_NAME), anyMap())).willReturn("<html>HTML Content</html>");
+
+        emailNotificationSender.sendDelivery(NotificationTarget.of("recipient@example.com"),
+                "제목", "<내용>", "key", "/notifications?seat_alert=email");
+
+        verify(templateService).loadTemplate(eq(TEMPLATE_NAME), argThat(values ->
+                values.get("seatAlertLink").contains("href=\"https://www.zup-zup.com/notifications?seat_alert=email\"")
+                        && values.get("message").equals("&lt;내용&gt;")));
     }
 
     @Test

@@ -1,5 +1,6 @@
 "use client";
 
+import { useCourseDetailOpen } from "@/shared/analytics/course-events";
 import { useParams } from "next/navigation";
 import { CourseDetailContent } from "@/features/course/components/course-detail-content";
 import { useCourseDetail } from "@/features/course/hooks/useCourses";
@@ -24,6 +25,7 @@ export default function CourseDetailPage({
     error: courseError,
   } = useCourseDetail(courseKey, initialPublicCourse);
 
+  useCourseDetailOpen(!isCourseLoading && !courseError && !!course, "link", courseKey);
   if (isCourseLoading) {
     return (
       <div className="min-h-screen bg-gray-50 dark:bg-gray-900">

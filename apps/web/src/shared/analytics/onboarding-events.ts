@@ -1,3 +1,4 @@
+import { sendEvent } from "./ga-events";
 import { isAxiosError, isCancel } from "axios";
 
 type OnboardingEvent =
@@ -6,9 +7,6 @@ type OnboardingEvent =
 type Phase = "started" | "completed";
 
 const phases = new Map<number, Phase>();
-const pending: OnboardingEvent[] = [];
-let destination: string | undefined;
-
 function readPhase(accountId: number): Phase | undefined {
   try {
     const value = window.sessionStorage.getItem(`onboarding-analytics:${accountId}`);
@@ -25,32 +23,11 @@ function writePhase(accountId: number, phase: Phase) {
 }
 
 function send(event: OnboardingEvent) {
-  if (typeof window === "undefined") return;
-  if (!destination) {
-    if (pending.length < 20) pending.push(event);
-    return;
-  }
-  if (Reflect.get(window, `ga-disable-${destination}`) === true) return;
-
-  const payload = {
-    send_to: destination,
-    page_path: "/onboarding",
-    page_location: `${window.location.origin}/onboarding`,
-    ...(event.name === "onboarding_failed" ? { failure_reason: event.reason } : {}),
-  };
-  try {
-    if (window.gtag) {
-      window.gtag("event", event.name, payload);
-    } else {
-      window.dataLayer = window.dataLayer || [];
-      window.dataLayer.push(["event", event.name, payload]);
-    }
-  } catch {}
-}
-
-export function initializeOnboardingAnalytics(measurementId: string) {
-  destination = measurementId;
-  pending.splice(0).forEach(send);
+  sendEvent(
+    event.name,
+    event.name === "onboarding_failed" ? { failure_reason: event.reason } : {},
+    "/onboarding",
+  );
 }
 
 export function trackOnboardingStarted(accountId: number) {

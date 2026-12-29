@@ -55,13 +55,22 @@ public class EmailNotificationSender implements NotificationSender {
 
     @Override
     public void send(NotificationTarget target, String title, String message, String idempotencyKey) {
+        sendDelivery(target, title, message, idempotencyKey, "/");
+    }
+
+    @Override
+    public void sendDelivery(NotificationTarget target, String title, String message, String idempotencyKey,
+                             String path) {
         String recipient = target.getRecipient();
         String recipientFingerprint = SensitiveDataRedactor.fingerprint(recipient);
         try {
             MimeMessage mimeMessage = javaMailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(mimeMessage, true, StandardCharsets.UTF_8.name());
 
-            String htmlContent = templateService.loadTemplate("notification", Map.of("message", HtmlUtils.htmlEscape(message)));
+            String link = "/notifications?seat_alert=email".equals(path)
+                    ? "<p><a href=\"https://www.zup-zup.com" + path + "\">줍줍 알림함 열기</a></p>" : "";
+            String htmlContent = templateService.loadTemplate("notification",
+                    Map.of("message", HtmlUtils.htmlEscape(message), "seatAlertLink", link));
 
             helper.setFrom(new InternetAddress(from, fromName, StandardCharsets.UTF_8.name()));
             helper.setTo(recipient);

@@ -1,3 +1,4 @@
+import { initializeAnalytics } from "@/shared/analytics/ga-events";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import * as wishlistApi from "@/features/wishlist/api/wishlist.api";
@@ -29,6 +30,8 @@ vi.mock("sonner", () => ({
 describe("useWishlist hooks", () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    window.dataLayer = [];
+    initializeAnalytics("G-LOCALTEST");
     authSession.sessionVersion = 1;
   });
 
@@ -85,9 +88,11 @@ describe("useWishlist hooks", () => {
     expect(queryClient.getQueryData(["wishlist", 1])).toEqual([existing]);
 
     const added = { id: 2, courseKey: "NEW" } as WishlistResponse;
+    expect(window.dataLayer).toEqual([]);
     succeeded.resolve(added);
     await waitFor(() => expect(first.result.current.pendingWishlist.size).toBe(0));
     expect(toast.success).toHaveBeenCalledWith("좋아요 목록이 업데이트되었습니다.");
+    expect(window.dataLayer.map((entry) => entry[1])).toEqual(["wishlist_add_success"]);
     expect(invalidate).toHaveBeenCalledTimes(2);
     expect(queryClient.getQueryData(["wishlist", 1])).toEqual([added, existing]);
   });
@@ -115,6 +120,10 @@ describe("useWishlist hooks", () => {
       expect(result.current.change.pendingWishlist.size).toBe(0);
       expect(result.current.list.data).toEqual([]);
     });
+    expect(window.dataLayer.map((entry) => entry[1])).toEqual([
+      "wishlist_add_success",
+      "wishlist_remove_success",
+    ]);
   });
 
   it("저장 직후 재조회가 대기 중이어도 같은 강의를 바로 해제할 수 있다", async () => {
