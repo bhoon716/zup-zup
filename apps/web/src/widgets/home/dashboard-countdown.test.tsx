@@ -4,7 +4,15 @@ import { DashboardCountdown } from "./dashboard-countdown";
 import { useScheduleDdays } from "@/features/schedule/hooks/useSchedules";
 
 vi.mock("@/features/schedule/hooks/useSchedules", () => ({ useScheduleDdays: vi.fn() }));
-const selected = { id: 1, scheduleType: "수강 신청", dDay: "D-2", startDate: "2026-10-28", endDate: "2026-10-29", ddayEnabled: true, deletedAt: null };
+const selected = {
+  id: 1,
+  scheduleType: "수강 신청",
+  dDay: "D-2",
+  startDate: "2026-10-28",
+  endDate: "2026-10-29",
+  ddayEnabled: true,
+  deletedAt: null,
+};
 
 describe("DashboardCountdown", () => {
   beforeEach(() => {
@@ -25,7 +33,9 @@ describe("DashboardCountdown", () => {
   });
 
   it("서버가 정렬한 첫 대표 일정만 표시한다", () => {
-    vi.mocked(useScheduleDdays).mockReturnValue({ data: [selected, { ...selected, id: 2, scheduleType: "두 번째 일정" }] } as never);
+    vi.mocked(useScheduleDdays).mockReturnValue({
+      data: [selected, { ...selected, id: 2, scheduleType: "두 번째 일정" }],
+    } as never);
     render(<DashboardCountdown />);
     expect(screen.getByText("앞으로 수강 신청까지")).toBeInTheDocument();
     expect(screen.getByText("D-2")).toBeInTheDocument();

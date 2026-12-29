@@ -9,7 +9,7 @@ import { cn } from "@/shared/lib/utils";
 export const dynamic = "force-dynamic";
 
 export default function NotificationsPage() {
-  const userId = useAuthStore((state) => state.isAuthenticated ? state.user?.id : undefined);
+  const userId = useAuthStore((state) => (state.isAuthenticated ? state.user?.id : undefined));
   const hasCheckedSession = useAuthStore((state) => state.hasCheckedSession);
 
   return (
@@ -71,7 +71,11 @@ function AccountNotifications({ userId }: { userId: number }) {
 
   return (
     <div className="w-full min-w-0 rounded-xl border bg-card">
-      <div role="tablist" aria-label="알림 보기" className="flex flex-wrap gap-4 border-b px-4 sm:gap-6 sm:px-5">
+      <div
+        role="tablist"
+        aria-label="알림 보기"
+        className="flex flex-wrap gap-4 border-b px-4 sm:gap-6 sm:px-5"
+      >
         {notificationViews.map(({ id, label }, index) => (
           <Button
             key={id}

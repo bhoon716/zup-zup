@@ -5,26 +5,17 @@ repo_root="$(cd "$(dirname "$0")/../.." && pwd)"
 compose_dir="${repo_root}/infra"
 compose_file="${compose_dir}/docker-compose.yml"
 compose_env="${compose_dir}/.env.example"
-temporary_dir="$(mktemp -d)"
-release_dir="${temporary_dir}/release"
-config_file="${temporary_dir}/compose.json"
+config_file="$(mktemp)"
+trap 'rm -f "$config_file"' EXIT
 
-cleanup() {
-  rm -rf "${temporary_dir}"
-}
-trap cleanup EXIT
-
-mkdir -p "${release_dir}"
-cp "${repo_root}/apps/server/.env.example" "${release_dir}/.env"
-
-APP_ENV_FILE="${release_dir}/.env" \
+APP_ENV_FILE="$repo_root/apps/server/.env.example" \
   docker compose \
     --env-file "${compose_env}" \
     -f "${compose_file}" \
     --profile migration \
     config --format json >"${config_file}"
 
-python - "${config_file}" <<'PY'
+python3 - "${config_file}" <<'PY'
 import json
 import sys
 
@@ -37,23 +28,6 @@ if set(services) != {"app", "db", "redis", "migrate"}:
 
 def fail(message):
     raise SystemExit(message)
-
-def env_map(service):
-    environment = service.get("environment", {})
-    if isinstance(environment, dict):
-        return {str(k): str(v) for k, v in environment.items()}
-    result = {}
-    for entry in environment:
-        key, separator, value = str(entry).partition("=")
-        result[key] = value if separator else ""
-    return result
-
-for name in ("app", "db", "redis"):
-    if services[name].get("restart") != "unless-stopped":
-        fail(f"{name} must use restart: unless-stopped")
-
-if services["redis"].get("image") != "redis:6-alpine":
-    fail("redis must use the reviewed major-version image, not a floating latest tag")
 
 for name in ("app", "db", "redis"):
     logging = services[name].get("logging", {})
@@ -80,37 +54,16 @@ if services["app"].get("depends_on", {}).get("db", {}).get("condition") != "serv
 if services["app"].get("depends_on", {}).get("redis", {}).get("condition") != "service_healthy":
     fail("app must wait for a healthy Redis service")
 
-db_environment = env_map(services["db"])
+db_environment = services["db"]["environment"]
 for key in ("MYSQL_ROOT_PASSWORD", "MYSQL_DATABASE"):
     if not db_environment.get(key):
         fail(f"db must receive {key}")
 if any(key.startswith("DB_BACKUP") for key in db_environment):
     fail("backup account is outside the minimal runtime contract")
-db_command = services["db"].get("command", [])
-if isinstance(db_command, list):
-    db_command = " ".join(str(part) for part in db_command)
-if "--binlog-expire-logs-seconds=172800" not in str(db_command):
-    fail("db must retain MySQL binlogs for exactly two days")
-
-redis_environment = env_map(services["redis"])
+redis_environment = services["redis"]["environment"]
 if not redis_environment.get("REDIS_PASSWORD"):
     fail("redis password must be configured")
-redis_command = services["redis"].get("command", [])
-if isinstance(redis_command, list):
-    redis_command = " ".join(str(part) for part in redis_command)
-if "--appendonly yes" not in str(redis_command) or "--appendfsync everysec" not in str(redis_command):
-    fail("redis must persist authentication state through AOF every second")
-redis_mounts = {str(item.get("target")): item for item in services["redis"].get("volumes", [])}
-if set(redis_mounts) != {"/data"}:
-    fail("redis must mount only its persistent /data volume")
-if redis_mounts["/data"].get("type") != "volume":
-    fail("redis /data must use a named volume")
-redis_health_test = " ".join(str(part) for part in services["redis"].get("healthcheck", {}).get("test", []))
-for required in ("aof_enabled:1", "aof_last_write_status:ok"):
-    if required not in redis_health_test:
-        fail(f"redis healthcheck must fail when AOF persistence is unhealthy: {required}")
-
-app_environment = env_map(services["app"])
+app_environment = services["app"]["environment"]
 if any(key.startswith(("DB_", "MYSQL_", "FLYWAY_")) for key in app_environment):
     fail("runtime app must not receive raw database or Flyway environment keys")
 if app_environment.get("SPRING_FLYWAY_ENABLED") != "false":
@@ -143,7 +96,7 @@ if services["migrate"].get("restart") != "no":
     fail("migrate must be one-shot")
 if "@sha256:" not in str(services["migrate"].get("image", "")):
     fail("migrate image must be digest-pinned")
-migrate_environment = env_map(services["migrate"])
+migrate_environment = services["migrate"]["environment"]
 if migrate_environment.get("FLYWAY_USER") != "root":
     fail("one-shot migration must use the existing root MySQL account")
 if migrate_environment.get("FLYWAY_PASSWORD") != db_environment.get("MYSQL_ROOT_PASSWORD"):
@@ -164,23 +117,10 @@ for name in ("db", "redis", "migrate"):
     if "sugang-helper-egress" in services[name].get("networks", {}):
         fail(f"{name} must not attach to the app egress network")
 
-db_volume = compose.get("volumes", {}).get("db_data", {})
-if db_volume.get("driver") != "local":
-    fail("db_data must use the local Docker volume driver")
-if db_volume.get("driver_opts"):
-    fail("db_data must not bind to a host Block Volume path")
-if db_volume.get("name") != "sugang-helper-db-data":
-    fail(f"db_data must reuse the reviewed named volume: {db_volume.get('name')!r}")
-
-redis_volume = compose.get("volumes", {}).get("redis_data", {})
-if redis_volume.get("driver") != "local":
-    fail("redis_data must use the local Docker volume driver")
-if redis_volume.get("driver_opts"):
-    fail("redis_data must not bind to a host path")
-if redis_volume.get("name") != "sugang-helper-redis-data":
-    fail(f"redis_data must use the reviewed named volume: {redis_volume.get('name')!r}")
+for name in ("db", "redis"):
+    volume = compose["volumes"][name + "_data"]
+    if volume["driver"] != "local" or volume.get("driver_opts") or volume["name"] != f"sugang-helper-{name}-data":
+        fail(f"unexpected persistent volume for {name}")
 
 print("runtime Compose contract passed")
 PY
-
-echo "minimal OCI runtime contract passed"

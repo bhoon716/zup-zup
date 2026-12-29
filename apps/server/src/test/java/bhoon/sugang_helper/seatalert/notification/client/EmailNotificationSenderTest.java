@@ -12,6 +12,8 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 import bhoon.sugang_helper.common.util.EmailTemplateService;
+import bhoon.sugang_helper.common.api.error.ErrorCode;
+import bhoon.sugang_helper.seatalert.notification.exception.NotificationProviderException;
 import bhoon.sugang_helper.seatalert.api.NotificationChannel;
 import bhoon.sugang_helper.seatalert.notification.dto.provider.NotificationTarget;
 import ch.qos.logback.classic.Level;
@@ -27,10 +29,13 @@ import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.slf4j.LoggerFactory;
+import org.springframework.mail.MailAuthenticationException;
 import org.springframework.mail.javamail.JavaMailSender;
 
 @ExtendWith(MockitoExtension.class)
 class EmailNotificationSenderTest {
+
+    private static final String TEMPLATE_NAME = "notification";
 
     private EmailNotificationSender emailNotificationSender;
 
@@ -54,14 +59,14 @@ class EmailNotificationSenderTest {
         String title = "제목";
         String content = "내용";
         given(mailSender.createMimeMessage()).willReturn(mock(MimeMessage.class));
-        given(templateService.loadTemplate(eq("notification"), anyMap())).willReturn("<html>HTML Content</html>");
+        given(templateService.loadTemplate(eq(TEMPLATE_NAME), anyMap())).willReturn("<html>HTML Content</html>");
 
 
         emailNotificationSender.send(NotificationTarget.of(to), title, content);
 
 
         verify(mailSender, times(1)).send(any(MimeMessage.class));
-        verify(templateService, times(1)).loadTemplate(eq("notification"), anyMap());
+        verify(templateService, times(1)).loadTemplate(eq(TEMPLATE_NAME), anyMap());
     }
 
     @Test
@@ -73,12 +78,32 @@ class EmailNotificationSenderTest {
     }
 
     @Test
+    @DisplayName("SMTP 인증 실패는 자격 증명 없이 제공자 오류로 전달하고 재시도는 유지한다")
+    void authenticationFailurePreservesRetryabilityAndHidesCredentials() {
+
+        given(mailSender.createMimeMessage()).willReturn(mock(MimeMessage.class));
+        given(templateService.loadTemplate(eq(TEMPLATE_NAME), anyMap())).willReturn("<html>HTML Content</html>");
+        Mockito.doThrow(new MailAuthenticationException("private-credential"))
+                .when(mailSender).send(any(MimeMessage.class));
+
+
+        assertThatThrownBy(() -> emailNotificationSender.send(NotificationTarget.of("recipient@example.com"), "제목", "내용"))
+                .isInstanceOfSatisfying(NotificationProviderException.class, failure -> {
+                    assertThat(failure.getErrorCode()).isEqualTo(ErrorCode.EMAIL_SEND_ERROR);
+                    assertThat(failure.isRetryable()).isTrue();
+                    assertThat(failure.getReason()).isEqualTo("SMTP_AUTHENTICATION_FAILED");
+                    assertThat(failure.getCause()).isNull();
+                    assertThat(failure.getMessage()).doesNotContain("private-credential");
+                });
+    }
+
+    @Test
     @DisplayName("이메일 발송 실패 로그와 예외에 수신자 원문을 남기지 않는다")
     void send_failureDoesNotLogOrExposeRecipient() {
 
         String recipient = "recipient@example.com";
         given(mailSender.createMimeMessage()).willReturn(mock(MimeMessage.class));
-        given(templateService.loadTemplate(eq("notification"), anyMap())).willReturn("<html>HTML Content</html>");
+        given(templateService.loadTemplate(eq(TEMPLATE_NAME), anyMap())).willReturn("<html>HTML Content</html>");
         Mockito.doThrow(new RuntimeException("provider rejected " + recipient))
                 .when(mailSender).send(any(MimeMessage.class));
         Logger logger = (Logger) LoggerFactory.getLogger(EmailNotificationSender.class);

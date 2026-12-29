@@ -14,12 +14,13 @@ type MockedApiClient = {
   post: ReturnType<typeof vi.fn>;
 };
 
-const readBlobText = (blob: Blob) => new Promise<string>((resolve, reject) => {
-  const reader = new FileReader();
-  reader.onload = () => resolve(String(reader.result));
-  reader.onerror = () => reject(reader.error);
-  reader.readAsText(blob);
-});
+const readBlobText = (blob: Blob) =>
+  new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsText(blob);
+  });
 
 const loadModules = async () => {
   const apiModule = await import("@/shared/api/client");
@@ -47,7 +48,7 @@ describe("feedback.api", () => {
     expect(api.post).toHaveBeenCalledWith(
       "/api/v1/admin/feedbacks/10/attachments/20/download",
       { confirmed: true },
-      { responseType: "blob" }
+      { responseType: "blob" },
     );
   });
 
@@ -55,22 +56,23 @@ describe("feedback.api", () => {
     const { api, feedbackApi } = await loadModules();
     api.post.mockResolvedValue({ data: 10 });
 
-    await feedbackApi.createFeedback({
-      type: "BUG",
-      title: "제목",
-      content: "내용",
-      metaInfo: JSON.stringify({ os: "MacIntel", language: "ko-KR" }),
-    }, []);
+    await feedbackApi.createFeedback(
+      {
+        type: "BUG",
+        title: "제목",
+        content: "내용",
+        metaInfo: JSON.stringify({ os: "MacIntel", language: "ko-KR" }),
+      },
+      [],
+    );
 
     const formData = api.post.mock.calls[0][1] as FormData;
     const feedbackPart = formData.get("feedback") as Blob;
     const request = JSON.parse(await readBlobText(feedbackPart));
 
     expect(JSON.parse(request.metaInfo)).toEqual({ os: "MacIntel", language: "ko-KR" });
-    expect(api.post).toHaveBeenCalledWith(
-      "/api/v1/feedbacks",
-      expect.any(FormData),
-      { headers: { "Content-Type": "multipart/form-data" } }
-    );
+    expect(api.post).toHaveBeenCalledWith("/api/v1/feedbacks", expect.any(FormData), {
+      headers: { "Content-Type": "multipart/form-data" },
+    });
   });
 });

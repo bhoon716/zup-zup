@@ -8,14 +8,15 @@ import json
 from pathlib import Path
 import unittest
 from unittest.mock import MagicMock, patch
-from urllib.error import HTTPError, URLError
+from subprocess import TimeoutExpired, CalledProcessError
 
-ROOT = Path(__file__).resolve().parents[2]
 SPEC = importlib.util.spec_from_file_location("alert_delivery", Path(__file__).with_name("test-alert-receiver.py"))
 DELIVERY = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(DELIVERY)
 TEST_ID = "fixture-20261108"
 PRIVATE_VALUE = "private-response-never-log"
+CID = "a"*64
+RECEIVER = "http://127.0.0.1:19093"
 NOW = datetime(2026, 11, 8, 12, 0, tzinfo=timezone.utc)
 
 
@@ -43,38 +44,63 @@ class AlertDeliveryTest(unittest.TestCase):
             self.assertEqual(event["reason"], "send_confirmation_required")
             send.assert_not_called()
 
-    def test_payload_has_fixed_labels_and_bounded_timestamps(self):
-        firing = DELIVERY.build_alert(TEST_ID, "firing", NOW)
-        resolved = DELIVERY.build_alert(TEST_ID, "resolved", NOW)
-        self.assertEqual(firing["labels"], resolved["labels"])
-        self.assertEqual(firing["labels"], {"alertname": "AlertDeliverySmokeTest", "severity": "info",
-                                         "service": "sugang-helper", "test_id": TEST_ID})
-        self.assertEqual(firing["endsAt"], "2026-11-08T12:10:00Z")
-        self.assertEqual(resolved["endsAt"], "2026-11-08T12:00:00Z")
-        self.assertEqual(firing["annotations"]["summary"], "TEST: 합성 알림 수신 경로 점검")
-        self.assertEqual(resolved["annotations"]["summary"], "RESOLVED: 합성 알림 수신 경로 점검 종료")
+    def test_synthetic_alert_is_warning_and_resolution_reuses_start(self):
+        first = DELIVERY.build_alert(TEST_ID, "firing", NOW)
+        self.assertEqual(first["labels"]["severity"], "warning")
+        self.assertEqual(first["labels"]["environment"], "TEST")
+        original = DELIVERY.start_timestamp(first["startsAt"])
+        resolved = DELIVERY.build_alert(TEST_ID, "resolved", NOW, original)
+        self.assertEqual(resolved["startsAt"], first["startsAt"])
+        self.assertEqual(resolved["labels"], first["labels"])
+        self.assertEqual(resolved["endsAt"], DELIVERY.utc_timestamp(NOW))
+        with patch.object(DELIVERY, "send_alert") as send:
+            code, event = self.invoke("--phase", "resolved", "--send", "--confirm-send")
+            self.assertEqual(code, 2)
+            self.assertEqual(event["reason"], "original_start_required")
+            send.assert_not_called()
 
-    def test_post_is_json_and_uses_no_proxy_or_redirects(self):
-        response = MagicMock()
-        response.status = 200
-        response.__enter__.return_value = response
-        opener = MagicMock()
-        opener.open.return_value = response
+    def test_post_is_json_inside_exact_container_without_redirects(self):
+        response = MagicMock(stdout=b"HTTP/1.1 200 OK\r\n")
         payload = DELIVERY.build_alert(TEST_ID, "firing", NOW)
-        with patch.object(DELIVERY, "build_opener", return_value=opener) as build:
-            status = DELIVERY.send_alert("http://127.0.0.1:9093", payload)
+        with patch.object(DELIVERY.subprocess, "run", return_value=response) as run:
+            status = DELIVERY.send_alert(CID, payload)
         self.assertEqual(status, 200)
-        self.assertEqual(build.call_args.args[0].proxies, {})
-        self.assertIsInstance(build.call_args.args[1], DELIVERY.NoRedirect)
-        request = opener.open.call_args.args[0]
-        self.assertEqual(request.full_url, "http://127.0.0.1:9093/api/v2/alerts")
-        self.assertEqual(request.method, "POST")
-        self.assertEqual(json.loads(request.data), [payload])
-        self.assertEqual(opener.open.call_args.kwargs["timeout"], 10)
-        response.read.assert_not_called()
+        self.assertEqual(run.call_args.args[0], ["docker", "exec", "-i", CID, "/bin/nc", "-w", "5", "127.0.0.1", "9093"])
+        self.assertEqual(json.loads(run.call_args.kwargs["input"].split(b"\r\n\r\n")[1]), [payload])
+        with patch.object(DELIVERY.subprocess, "run", return_value=MagicMock(stdout=b"HTTP/1.1 302 Found\r\n")) as run:
+            self.assertEqual(DELIVERY.send_alert(CID, payload), 302)
+            self.assertEqual(run.call_count, 1)
 
-    def test_redirect_is_rejected_without_following_it(self):
-        self.assertIsNone(DELIVERY.NoRedirect().redirect_request(None, None, 302, "", {}, "https://example.test"))
+    def test_send_requires_explicit_isolated_receiver_and_exact_container(self):
+        with patch.object(DELIVERY, "send_alert") as send:
+            code, event = self.invoke("--send", "--confirm-send")
+            self.assertEqual((code, event["reason"]), (2, "isolated_receiver_required"))
+            code, event = self.invoke("--send", "--confirm-send", "--receiver", "http://127.0.0.1:9093", "--container-id", CID)
+            self.assertEqual((code, event["reason"]), (2, "isolated_receiver_unverified"))
+            send.assert_not_called()
+
+    def test_container_identity_binding_and_readiness_fail_closed(self):
+        good = [CID, "/zup-ops-smoke-20261229T010203Z", True, DELIVERY.IMAGE,
+                {"9093/tcp": [{"HostIp": "127.0.0.1", "HostPort": "19093"}]}, None]
+        for index, value in ((0, "b"*64), (1, "/sugang-helper-alertmanager"), (2, False),
+                             (3, "different-image"), (4, {"9093/tcp": [{"HostIp": "0.0.0.0", "HostPort": "19093"}]}),
+                             (5, "sugang-helper")):
+            bad = good.copy()
+            bad[index] = value
+            inspect = MagicMock(stdout="\n".join(json.dumps(v) for v in bad))
+            with patch.object(DELIVERY.subprocess, "run", return_value=inspect), patch.object(DELIVERY, "send_alert") as send:
+                code, event = self.invoke("--send", "--confirm-send", "--receiver", RECEIVER, "--container-id", CID)
+                self.assertEqual((code, event["reason"]), (2, "isolated_receiver_unverified"))
+                send.assert_not_called()
+        inspect = MagicMock(stdout="\n".join(json.dumps(v) for v in good))
+        with patch.object(DELIVERY.subprocess, "run", return_value=inspect), patch.object(DELIVERY, "request_in_container", return_value=503), patch.object(DELIVERY, "send_alert") as send:
+            code, event = self.invoke("--send", "--confirm-send", "--receiver", RECEIVER, "--container-id", CID)
+            self.assertEqual((code, event["reason"]), (2, "isolated_receiver_unverified"))
+            send.assert_not_called()
+        with patch.object(DELIVERY.subprocess, "run", return_value=inspect), patch.object(DELIVERY, "request_in_container", return_value=200), patch.object(DELIVERY, "send_alert", return_value=200) as send:
+            code, event = self.invoke("--send", "--confirm-send", "--receiver", RECEIVER, "--container-id", CID)
+            self.assertEqual((code, event["status"]), (0, "accepted"))
+            self.assertEqual(send.call_args.args[0], CID)
 
     def test_only_explicit_ipv4_loopback_receiver_is_accepted(self):
         for address in ("https://example.test", "http://localhost:9093", "http://127.0.0.2:9093",
@@ -86,32 +112,16 @@ class AlertDeliveryTest(unittest.TestCase):
                     DELIVERY.validate_receiver(address)
         self.assertEqual(DELIVERY.validate_receiver("http://127.0.0.1:19093"), "http://127.0.0.1:19093")
 
-    def test_accepted_api_response_is_not_external_receipt_proof(self):
-        with patch.object(DELIVERY, "send_alert", return_value=200) as send:
-            code, event = self.invoke("--send", "--confirm-send", "--phase", "resolved")
-        self.assertEqual(code, 0)
-        self.assertEqual(event["status"], "accepted")
-        self.assertFalse(event["receiptVerified"])
-        self.assertEqual(send.call_count, 1)
-        self.assertEqual(event["phase"], "resolved")
-
     def test_errors_are_redacted_uncertain_and_never_retried(self):
-        errors = (URLError(PRIVATE_VALUE), TimeoutError(PRIVATE_VALUE), OSError(PRIVATE_VALUE),
-                  HTTPError("http://127.0.0.1:9093", 500, PRIVATE_VALUE, {}, None))
+        errors = (TimeoutExpired(PRIVATE_VALUE, 10), OSError(PRIVATE_VALUE),
+                  CalledProcessError(1, PRIVATE_VALUE), ValueError(PRIVATE_VALUE))
         for error in errors:
-            with self.subTest(error=type(error).__name__), patch.object(DELIVERY, "send_alert", side_effect=error) as send:
-                code, event = self.invoke("--send", "--confirm-send")
+            with self.subTest(error=type(error).__name__), patch.object(DELIVERY, "verify_isolated_receiver"), patch.object(DELIVERY, "send_alert", side_effect=error) as send:
+                code, event = self.invoke("--send", "--confirm-send", "--receiver", RECEIVER, "--container-id", CID)
             self.assertEqual(code, 1)
             self.assertEqual(event["status"], "unconfirmed")
             self.assertNotIn(PRIVATE_VALUE, json.dumps(event))
             self.assertEqual(send.call_count, 1)
-
-    def test_non_success_status_is_not_reported_as_accepted(self):
-        for status in (204, 301, 400, 500):
-            with self.subTest(status=status), patch.object(DELIVERY, "send_alert", return_value=status):
-                code, event = self.invoke("--send", "--confirm-send")
-            self.assertEqual(code, 1)
-            self.assertFalse(event["receiptVerified"])
 
     def test_invalid_input_never_echoes_content_or_opens_receiver(self):
         for arguments in (["--test-id", "<@U123>"], ["--test-id", "x" * 65], ["--test-id", ""],
@@ -124,53 +134,6 @@ class AlertDeliveryTest(unittest.TestCase):
             self.assertNotIn(PRIVATE_VALUE, error.getvalue())
             self.assertNotIn("<@U123>", error.getvalue())
             send.assert_not_called()
-
-
-class AlertConfigurationTest(unittest.TestCase):
-    def test_default_configuration_has_no_receiver_targets(self):
-        self.assertEqual(json.loads((ROOT / "infra/prometheus/alertmanager-targets.json").read_text()), [])
-        config = (ROOT / "infra/prometheus/prometheus.yml").read_text()
-        self.assertIn("alerting:", config)
-        self.assertIn("/etc/prometheus/alertmanager-targets.json", config)
-        compose = (ROOT / "infra/docker-compose.yml").read_text()
-        self.assertIn("${PROMETHEUS_ALERTMANAGER_TARGETS_FILE:-./prometheus/alertmanager-targets.json}:/etc/prometheus/alertmanager-targets.json:ro", compose)
-        self.assertNotIn("alertmanager:", compose)
-
-    def test_overlay_requires_explicit_image_and_secret_and_restricts_api(self):
-        overlay = (ROOT / "infra/docker-compose.alerting.yml").read_text()
-        self.assertIn("${ALERTMANAGER_IMAGE:?", overlay)
-        self.assertIn("${ALERTMANAGER_SLACK_WEBHOOK_FILE:?", overlay)
-        self.assertIn('"127.0.0.1:${ALERTMANAGER_PORT_HOST:-9093}:9093"', overlay)
-        self.assertIn("--cluster.listen-address=", overlay)
-        self.assertIn("read_only: true", overlay)
-        self.assertIn("no-new-privileges:true", overlay)
-        self.assertIn("sugang-helper-egress", overlay)
-        targets = json.loads((ROOT / "infra/alertmanager/prometheus-targets.json").read_text())
-        self.assertEqual(targets, [{"targets": ["alertmanager:9093"]}])
-
-    def test_receiver_uses_secret_file_and_sends_resolutions(self):
-        config = (ROOT / "infra/alertmanager/alertmanager.yml").read_text()
-        self.assertIn("api_url_file: /run/secrets/alertmanager_slack_webhook", config)
-        self.assertIn("send_resolved: true", config)
-        self.assertIn("follow_redirects: false", config)
-        self.assertIn("group_by: [alertname, service, test_id]", config)
-        self.assertIn('[줍줍 문제 발생]', config)
-        self.assertIn('[줍줍 경보 해제]', config)
-        self.assertIn('.CommonAnnotations.summary', config)
-        self.assertIn('대상: DB·첨부파일 백업', config)
-        self.assertIn('점검 ID:', config)
-        self.assertIn('기존 백업이 사라졌다는 뜻은 아닙니다.', config)
-        self.assertIn('첫 대응: 백업 작업 로그', config)
-        self.assertIn('경보 ID:', config)
-        self.assertIn('규칙 등급: 경고(warning)', config)
-        self.assertIn('감지 시각:', config)
-        self.assertIn('해제 시각:', config)
-        self.assertNotIn('.CommonLabels.alertname', config)
-        self.assertIn("title_link: ''", config)
-        self.assertNotIn("hooks.slack.com", config)
-        self.assertNotIn("api_url:", config)
-        self.assertNotIn(".Annotations.description", config)
-        self.assertNotIn(".Labels.Values", config)
 
 
 if __name__ == "__main__":

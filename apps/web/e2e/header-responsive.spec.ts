@@ -14,7 +14,9 @@ test("비로그인 설정 방문에서 공개 헤더는 즉시 표시되고 설�
   page.on("request", (request) => {
     if (new URL(request.url()).pathname === inboxPath) inboxRequests.push(request.url());
   });
-  const pendingProfile = new Promise<void>((resolve) => { finishProfile = resolve; });
+  const pendingProfile = new Promise<void>((resolve) => {
+    finishProfile = resolve;
+  });
   await page.route("**/api/v1/users/me", async (route) => {
     await pendingProfile;
     await route.fulfill({ status: 401, json: { code: "A001" } });
@@ -54,7 +56,9 @@ test("관리자 헤더는 화면 너비에 맞춰 메뉴를 전환하고 버튼�
     role: "ADMIN",
     onboardingCompleted: true,
   };
-  await page.route("**/*", (route) => new URL(route.request().url()).origin === baseURL ? route.continue() : route.abort());
+  await page.route("**/*", (route) =>
+    new URL(route.request().url()).origin === baseURL ? route.continue() : route.abort(),
+  );
   await page.route("**/api/**", (route) => {
     const { pathname } = new URL(route.request().url());
     if (pathname === "/api/v1/users/me") return route.fulfill({ json: admin });
@@ -105,9 +109,11 @@ test("관리자 헤더는 화면 너비에 맞춰 메뉴를 전환하고 버튼�
         .sort((first, second) => first.left - second.left);
       return {
         pageWidth: document.documentElement.scrollWidth,
-        controlsFit: controls.every((control, index) =>
-          control.left >= 0 && control.right <= document.documentElement.clientWidth
-          && (index === 0 || controls[index - 1].right <= control.left),
+        controlsFit: controls.every(
+          (control, index) =>
+            control.left >= 0 &&
+            control.right <= document.documentElement.clientWidth &&
+            (index === 0 || controls[index - 1].right <= control.left),
         ),
       };
     });
@@ -116,7 +122,10 @@ test("관리자 헤더는 화면 너비에 맞춰 메뉴를 전환하고 버튼�
 
   await expect(desktopNav.getByRole("link", { name: "설정", exact: true })).toHaveCount(0);
   await desktopNav.getByRole("button", { name: "관리자" }).click();
-  await expect(page.getByRole("menuitem", { name: "설정 및 제어" })).toHaveAttribute("href", "/admin/settings");
+  await expect(page.getByRole("menuitem", { name: "설정 및 제어" })).toHaveAttribute(
+    "href",
+    "/admin/settings",
+  );
   await expect(page.getByRole("menuitem", { name: "대시보드" })).toBeVisible();
   await page.keyboard.press("Escape");
 
@@ -126,7 +135,10 @@ test("관리자 헤더는 화면 너비에 맞춰 메뉴를 전환하고 버튼�
   await expect(compactMenu.getByRole("button", { name: "웹앱 설치하기", exact: true })).toBeVisible();
   await expect(compactMenu.getByText(admin.name, { exact: false })).toHaveCount(0);
   await expect(compactMenu.getByRole("link", { name: "설정", exact: true })).toHaveCount(0);
-  await expect(compactMenu.getByRole("link", { name: "설정 및 제어" })).toHaveAttribute("href", "/admin/settings");
+  await expect(compactMenu.getByRole("link", { name: "설정 및 제어" })).toHaveAttribute(
+    "href",
+    "/admin/settings",
+  );
   await expect(compactMenu.getByRole("heading", { level: 3 })).toHaveText(["메뉴", "바로가기", "관리 메뉴"]);
   await expect(compactMenu.getByRole("link", { name: "대시보드" })).toHaveAttribute("href", "/admin");
   const logout = compactMenu.getByRole("button", { name: "로그아웃" });
@@ -144,7 +156,9 @@ test("관리자 헤더는 화면 너비에 맞춰 메뉴를 전환하고 버튼�
   await expect(main.getByText("탈퇴한 계정은 다시 사용할 수 없습니다.", { exact: true })).toHaveCount(0);
   await main.getByRole("button", { name: "회원 탈퇴" }).click();
   const withdrawDialog = page.getByRole("alertdialog", { name: "회원 탈퇴를 진행할까요?" });
-  await expect(withdrawDialog).toHaveAccessibleDescription("탈퇴한 계정은 다시 사용할 수 없고 모든 기기에서 로그아웃됩니다.");
+  await expect(withdrawDialog).toHaveAccessibleDescription(
+    "탈퇴한 계정은 다시 사용할 수 없고 모든 기기에서 로그아웃됩니다.",
+  );
   await withdrawDialog.getByRole("button", { name: "취소" }).click();
 
   await main.getByRole("link", { name: "알림 설정", exact: true }).press("Enter");
@@ -161,7 +175,10 @@ test("관리자 헤더는 화면 너비에 맞춰 메뉴를 전환하고 버튼�
   await expect(page).toHaveURL(/\/profile$/);
 });
 
-test("알림함 버튼은 열었을 때 최신 다섯 알림을 조회하고 전체 알림함으로 이동한다", async ({ page, baseURL }) => {
+test("알림함 버튼은 열었을 때 최신 다섯 알림을 조회하고 전체 알림함으로 이동한다", async ({
+  page,
+  baseURL,
+}) => {
   const viewer = {
     id: 1,
     name: "사용자",
@@ -181,7 +198,9 @@ test("알림함 버튼은 열었을 때 최신 다섯 알림을 조회하고 전
   }));
   const inboxRequests: string[] = [];
 
-  await page.route("**/*", (route) => new URL(route.request().url()).origin === baseURL ? route.continue() : route.abort());
+  await page.route("**/*", (route) =>
+    new URL(route.request().url()).origin === baseURL ? route.continue() : route.abort(),
+  );
   await page.route("**/api/**", (route) => {
     const { pathname, searchParams } = new URL(route.request().url());
     if (pathname === "/api/v1/users/me") return route.fulfill({ json: viewer });
@@ -194,9 +213,10 @@ test("알림함 버튼은 열었을 때 최신 다섯 알림을 조회하고 전
         expect(searchParams.get("page")).toBe("0");
         expect(searchParams.get("sort")).toBe("NEWEST");
       }
-      const content = searchParams.get("read") === "UNREAD"
-        ? notifications.filter(({ readAt }) => readAt === null)
-        : notifications;
+      const content =
+        searchParams.get("read") === "UNREAD"
+          ? notifications.filter(({ readAt }) => readAt === null)
+          : notifications;
       return route.fulfill({ json: { content, number: 0, totalPages: 1, totalElements: content.length } });
     }
     return route.fulfill({ json: [] });
@@ -211,10 +231,11 @@ test("알림함 버튼은 열었을 때 최신 다섯 알림을 조회하고 전
 
   await inboxTrigger.press("Enter");
   const preview = page.getByRole("menu", { name: inboxName });
-  await expect(preview.getByRole("listitem")).toHaveText([
-    /공지 6/, /공지 5/, /공지 4/, /공지 3/, /공지 2/,
-  ]);
-  await expect(preview.getByRole("menuitem", { name: "모두 보기" })).toHaveAttribute("href", "/notifications");
+  await expect(preview.getByRole("listitem")).toHaveText([/공지 6/, /공지 5/, /공지 4/, /공지 3/, /공지 2/]);
+  await expect(preview.getByRole("menuitem", { name: "모두 보기" })).toHaveAttribute(
+    "href",
+    "/notifications",
+  );
   expect(inboxRequests.filter((filter) => filter === "ALL")).toHaveLength(1);
 
   await page.keyboard.press("Escape");

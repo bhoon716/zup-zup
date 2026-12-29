@@ -8,6 +8,10 @@ groups:
           severity: critical
         annotations:
           summary: "앱 메트릭 수집이 중단되었습니다."
+          observed_value: "{{ if eq $value 0.0 }}수집 실패 (up=0){{ else }}수집 대상 또는 지표 누락 (미확인){{ end }}"
+          threshold: "수집 실패·누락 2분"
+          first_action: "앱 상태·Prometheus 수집 오류를 확인하세요."
+          description: "앱 상태를 지표로 확인할 수 없습니다. 서비스 전체 장애 여부는 아직 확인되지 않았습니다."
       - alert: LokiMetricsUnavailable
         expr: "up{job=\"loki\"} == 0 or absent(up{job=\"loki\"})"
         for: 2m
@@ -15,6 +19,10 @@ groups:
           severity: warning
         annotations:
           summary: "loki 메트릭 수집이 중단되었습니다."
+          observed_value: "{{ if eq $value 0.0 }}수집 실패 (up=0){{ else }}수집 대상 또는 지표 누락 (미확인){{ end }}"
+          threshold: "수집 실패·누락 2분"
+          first_action: "Loki 컨테이너 및 수집 대상을 확인하세요."
+          description: "로그 저장·조회 상태를 확인할 수 없습니다."
       - alert: AlloyMetricsUnavailable
         expr: "up{job=\"alloy\"} == 0 or absent(up{job=\"alloy\"})"
         for: 2m
@@ -22,6 +30,10 @@ groups:
           severity: warning
         annotations:
           summary: "alloy 메트릭 수집이 중단되었습니다."
+          observed_value: "{{ if eq $value 0.0 }}수집 실패 (up=0){{ else }}수집 대상 또는 지표 누락 (미확인){{ end }}"
+          threshold: "수집 실패·누락 2분"
+          first_action: "Alloy 컨테이너와 수집 대상을 확인하세요."
+          description: "로그 수집 상태를 확인할 수 없습니다."
       - alert: PrometheusMetricsUnavailable
         expr: "up{job=\"prometheus\"} == 0 or absent(up{job=\"prometheus\"})"
         for: 2m
@@ -29,6 +41,10 @@ groups:
           severity: warning
         annotations:
           summary: "prometheus 메트릭 수집이 중단되었습니다."
+          observed_value: "{{ if eq $value 0.0 }}수집 실패 (up=0){{ else }}수집 대상 또는 지표 누락 (미확인){{ end }}"
+          threshold: "수집 실패·누락 2분"
+          first_action: "Prometheus 상태와 수집 대상을 직접 확인하세요."
+          description: "경보 평가와 지표 수집 상태가 미확인입니다."
       - alert: PrometheusRuleEvaluationFailed
         expr: "increase(prometheus_rule_evaluation_failures_total{job=\"prometheus\"}[5m]) > 0"
         for: 0m
@@ -36,6 +52,10 @@ groups:
           severity: warning
         annotations:
           summary: "Prometheus 규칙 평가가 실패했습니다."
+          observed_value: "{{ printf \"%.1f\" $value }}건 (최근 5분 증가량 추정)"
+          threshold: "5분간 규칙 평가 실패 >0건"
+          first_action: "Prometheus 규칙 평가 오류를 확인하세요."
+          description: "감지 조건이 충족되었습니다. 실제 사용자 영향과 복구 여부는 별도로 확인해야 합니다."
       - alert: PrometheusConfigReloadFailed
         expr: "prometheus_config_last_reload_successful{job=\"prometheus\"} == 0"
         for: 2m
@@ -43,38 +63,188 @@ groups:
           severity: warning
         annotations:
           summary: "Prometheus 설정 재적용이 실패했습니다."
+          observed_value: "마지막 재적용 실패 (0)"
+          threshold: "재적용 성공=0, 2분"
+          first_action: "Prometheus 설정 검증 및 재적용 로그를 확인하세요."
+          description: "감지 조건이 충족되었습니다. 실제 사용자 영향과 복구 여부는 별도로 확인해야 합니다."
+      - record: zupzup:outbox_monitor:fresh
+        expr: |
+          (notification_outbox_monitor_last_success_timestamp_seconds{job="sugang-helper-app"} > 0 and notification_outbox_monitor_last_success_timestamp_seconds{job="sugang-helper-app"} <= time() and time() - notification_outbox_monitor_last_success_timestamp_seconds{job="sugang-helper-app"} <= 180)
+          and on(job,instance) (notification_outbox_monitor_healthy{job="sugang-helper-app"} == 1)
+          and on(job,instance) (up{job="sugang-helper-app"} == 1)
       - alert: OutboxMonitorStale
-        expr: "(time() - notification_outbox_monitor_last_success_timestamp_seconds{job=\"sugang-helper-app\"} > 180 or notification_outbox_monitor_healthy{job=\"sugang-helper-app\"} == 0 or absent(notification_outbox_monitor_last_success_timestamp_seconds{job=\"sugang-helper-app\"})) and on(job) (up{job=\"sugang-helper-app\"} == 1)"
+        expr: |
+          up{job="sugang-helper-app"} == 1 unless on(job,instance) zupzup:outbox_monitor:fresh
         for: 2m
         labels:
           severity: warning
         annotations:
           summary: "알림 대기열 점검이 실패했거나 3분 이상 갱신되지 않았습니다."
+          observed_value: "대기열 마지막 검사 성공 후 {{ $s := printf `notification_outbox_monitor_last_success_timestamp_seconds{job=\"sugang-helper-app\",instance=%q}` $labels.instance }}{{ $n := query (printf \"(time() - %s) and (%s > 0) and (%s <= time())\" $s $s $s) }}{{ if eq (len $n) 1 }}{{ printf \"%.1f\" (value (first $n)) }}초{{ else }}미확인{{ end }} · 대기열 검사 {{ $s := printf `notification_outbox_monitor_healthy{job=\"sugang-helper-app\",instance=%q}` $labels.instance }}{{ $n := query (printf \"((%s == 0) or (%s == 1))\" $s $s) }}{{ if eq (len $n) 1 }}{{ if eq (value (first $n)) 1.0 }}정상(1){{ else }}실패(0){{ end }}{{ else }}미확인{{ end }}"
+          threshold: "점검 실패·누락·무효 또는 180초 초과, 2분"
+          first_action: "알림 대기열 DB 검사와 마지막 검사 시각을 확인하세요."
+          description: "알림 대기 상태를 확인할 수 없습니다. 실제 지연 여부는 미확인입니다."
+      - record: zupzup:crawler_freshness:known
+        expr: |
+          (crawler_data_freshness_check_last_success_timestamp_seconds{job="sugang-helper-app"} > 0 and crawler_data_freshness_check_last_success_timestamp_seconds{job="sugang-helper-app"} <= time() and time() - crawler_data_freshness_check_last_success_timestamp_seconds{job="sugang-helper-app"} <= 180)
+          and on(job,instance) (crawler_data_freshness_check_healthy{job="sugang-helper-app"} == 1)
+          and on(job,instance) (up{job="sugang-helper-app"} == 1)
+          and on(job,instance) (crawler_data_last_success_timestamp_seconds{job="sugang-helper-app"} > 0 and crawler_data_last_success_timestamp_seconds{job="sugang-helper-app"} <= time())
       - alert: CrawlerFreshnessCheckStale
-        expr: "(time() - crawler_data_freshness_check_last_success_timestamp_seconds{job=\"sugang-helper-app\"} > 180 or crawler_data_freshness_check_healthy{job=\"sugang-helper-app\"} == 0 or absent(crawler_data_freshness_check_last_success_timestamp_seconds{job=\"sugang-helper-app\"})) and on(job) (up{job=\"sugang-helper-app\"} == 1)"
+        expr: |
+          up{job="sugang-helper-app"} == 1 unless on(job,instance) zupzup:crawler_freshness:known
         for: 2m
         labels:
           severity: warning
         annotations:
-          summary: "강의 최신성 점검이 실패했거나 3분 이상 갱신되지 않았습니다."
+          summary: "강의 최신성을 확인할 수 없습니다. 점검 실패·미수집 또는 성공 기록 누락입니다."
+          observed_value: "최신성 마지막 검사 성공 후 {{ $s := printf `crawler_data_freshness_check_last_success_timestamp_seconds{job=\"sugang-helper-app\",instance=%q}` $labels.instance }}{{ $n := query (printf \"(time() - %s) and (%s > 0) and (%s <= time())\" $s $s $s) }}{{ if eq (len $n) 1 }}{{ printf \"%.1f\" (value (first $n)) }}초{{ else }}미확인{{ end }} · 최신성 검사 {{ $s := printf `crawler_data_freshness_check_healthy{job=\"sugang-helper-app\",instance=%q}` $labels.instance }}{{ $n := query (printf \"((%s == 0) or (%s == 1))\" $s $s) }}{{ if eq (len $n) 1 }}{{ if eq (value (first $n)) 1.0 }}정상(1){{ else }}실패(0){{ end }}{{ else }}미확인{{ end }} · 마지막 강의 수집 성공 후 {{ $s := printf `crawler_data_last_success_timestamp_seconds{job=\"sugang-helper-app\",instance=%q}` $labels.instance }}{{ $n := query (printf \"(time() - %s) and (%s > 0) and (%s <= time())\" $s $s $s) }}{{ if eq (len $n) 1 }}{{ printf \"%.1f\" (value (first $n)) }}초{{ else }}미확인{{ end }}"
+          threshold: "검사 실패·누락·180초 초과 또는 수집 성공 시각 누락·무효, 2분"
+          first_action: "강의 수집·검사 기록과 마지막 성공 시각을 확인하세요."
+          description: "강의 수집 최신성이 미확인입니다."
+      - record: zupzup:outbox_ready:valid
+        expr: |
+          ((notification_outbox_queue_depth{job="sugang-helper-app",channel=~"EMAIL|WEB|DISCORD"} == 0 and notification_outbox_oldest_ready_timestamp_seconds{job="sugang-helper-app",channel=~"EMAIL|WEB|DISCORD"} == 0)
+          or (notification_outbox_queue_depth{job="sugang-helper-app",channel=~"EMAIL|WEB|DISCORD"} > 0 and notification_outbox_queue_depth{job="sugang-helper-app",channel=~"EMAIL|WEB|DISCORD"} < +Inf and notification_outbox_oldest_ready_timestamp_seconds{job="sugang-helper-app",channel=~"EMAIL|WEB|DISCORD"} > 0 and notification_outbox_oldest_ready_timestamp_seconds{job="sugang-helper-app",channel=~"EMAIL|WEB|DISCORD"} <= time()))
+      - record: zupzup:outbox_materialization:valid
+        expr: |
+          ((notification_outbox_materialization_pending{job="sugang-helper-app"} == 0 and notification_outbox_materialization_oldest_pending_timestamp_seconds{job="sugang-helper-app"} == 0)
+          or (notification_outbox_materialization_pending{job="sugang-helper-app"} > 0 and notification_outbox_materialization_pending{job="sugang-helper-app"} < +Inf and notification_outbox_materialization_oldest_pending_timestamp_seconds{job="sugang-helper-app"} > 0 and notification_outbox_materialization_oldest_pending_timestamp_seconds{job="sugang-helper-app"} <= time()))
+      - record: zupzup:outbox_dlq:valid
+        expr: |
+          (notification_outbox_dlq_unresolved{job="sugang-helper-app",channel=~"EMAIL|WEB|DISCORD"} >= 0 and notification_outbox_dlq_unresolved{job="sugang-helper-app",channel=~"EMAIL|WEB|DISCORD"} < +Inf)
+      - record: zupzup:outbox_dlq_counter:valid
+        expr: |
+          (notification_outbox_dlq_total{job="sugang-helper-app",channel=~"EMAIL|WEB|DISCORD"} >= 0 and notification_outbox_dlq_total{job="sugang-helper-app",channel=~"EMAIL|WEB|DISCORD"} < +Inf)
+      - record: zupzup:provider:valid
+        expr: |
+          (notification_provider_failure_sustained{job="sugang-helper-app",provider=~"EMAIL|WEB|DISCORD"} == 0 or notification_provider_failure_sustained{job="sugang-helper-app",provider=~"EMAIL|WEB|DISCORD"} == 1)
+          and (notification_provider_authorization_failures_total{job="sugang-helper-app",provider=~"EMAIL|WEB|DISCORD"} >= 0 and notification_provider_authorization_failures_total{job="sugang-helper-app",provider=~"EMAIL|WEB|DISCORD"} < +Inf)
+      - record: zupzup:outbox_metrics:valid
+        expr: |
+          (count by(job,instance) (count by(job,instance,channel) (zupzup:outbox_ready:valid) == 1) == 3)
+          and on(job,instance) zupzup:outbox_materialization:valid
+          and on(job,instance) (count by(job,instance) (count by(job,instance,channel) (zupzup:outbox_dlq:valid) == 1) == 3)
+      - record: zupzup:notification_metrics:valid
+        expr: |
+          (count by(job,instance) (count by(job,instance,channel) (zupzup:outbox_dlq_counter:valid) == 1) == 3)
+          and on(job,instance) (count by(job,instance) (count by(job,instance,provider) (zupzup:provider:valid) == 1) == 3)
+      - alert: NotificationTelemetryUnavailable
+        expr: |
+          (up{job="sugang-helper-app"} == 1 and on(job,instance) (zupzup:outbox_monitor:fresh unless on(job,instance) zupzup:outbox_metrics:valid))
+          or on(job,instance) (up{job="sugang-helper-app"} == 1 unless on(job,instance) zupzup:notification_metrics:valid)
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "알림 지연·실패 지표를 확인할 수 없습니다. 필수 지표가 없거나 유효하지 않습니다."
+          observed_value: "대기열 검사 {{ with query (printf `zupzup:outbox_monitor:fresh{job=\"sugang-helper-app\",instance=%q}` $labels.instance) }}유효{{ else }}미확인{{ end }} · 대기열 지표 {{ with query (printf `zupzup:outbox_metrics:valid{job=\"sugang-helper-app\",instance=%q}` $labels.instance) }}유효{{ else }}미확인{{ end }} · 제공자·DLQ 지표 {{ with query (printf `zupzup:notification_metrics:valid{job=\"sugang-helper-app\",instance=%q}` $labels.instance) }}유효{{ else }}미확인{{ end }}"
+          threshold: "필수 지표 누락·비정상 2분"
+          first_action: "앱 메트릭과 대기열 검사 상태를 확인하세요."
+          description: "알림 지연·실패 상태의 일부 또는 전체를 확인할 수 없습니다."
       - alert: NotificationReadyBacklogOld
-        expr: "(time() - notification_outbox_oldest_ready_timestamp_seconds{job=\"sugang-helper-app\"} > 300) and (notification_outbox_queue_depth{job=\"sugang-helper-app\"} > 0)"
-        for: 5m
+        expr: |
+          (time() - notification_outbox_oldest_ready_timestamp_seconds{job="sugang-helper-app"} > 60) and (notification_outbox_oldest_ready_timestamp_seconds{job="sugang-helper-app"} > 0)
+          and (zupzup:outbox_ready:valid > 0)
+          and on(job,instance) zupzup:outbox_monitor:fresh
+        for: 1m
         labels:
           severity: warning
         annotations:
-          summary: "전송 가능한 알림이 5분 이상 밀려 있습니다."
+          summary: "전송 가능한 알림이 60초 넘게 밀려 있습니다."
+          observed_value: "{{ printf \"%.1f\" $value }}초"
+          threshold: "준비 대기 >60초, 1분"
+          first_action: "가장 오래 대기한 알림, 작업 상태와 제공자 오류를 확인하세요."
+          description: "사용자에게 빈자리 알림이 늦게 전달될 수 있습니다."
+      - alert: NotificationReadyBacklogCritical
+        expr: |
+          (time() - notification_outbox_oldest_ready_timestamp_seconds{job="sugang-helper-app"} > 300) and (notification_outbox_oldest_ready_timestamp_seconds{job="sugang-helper-app"} > 0)
+          and (zupzup:outbox_ready:valid > 0)
+          and on(job,instance) zupzup:outbox_monitor:fresh
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "전송 가능한 알림이 300초 넘게 밀려 있습니다."
+          observed_value: "{{ printf \"%.1f\" $value }}초"
+          threshold: "준비 대기 >300초, 1분"
+          first_action: "가장 오래 대기한 알림, 작업 상태와 제공자 오류를 확인하세요."
+          description: "사용자에게 빈자리 알림이 늦게 전달될 수 있습니다."
       - alert: NotificationMaterializationBacklog
-        expr: "notification_outbox_materialization_pending{job=\"sugang-helper-app\"} > 0"
-        for: 10m
+        expr: |
+          (time() - notification_outbox_materialization_oldest_pending_timestamp_seconds{job="sugang-helper-app"} > 60) and (notification_outbox_materialization_oldest_pending_timestamp_seconds{job="sugang-helper-app"} > 0)
+          and (zupzup:outbox_materialization:valid > 0)
+          and on(job,instance) zupzup:outbox_monitor:fresh
+        for: 1m
         labels:
           severity: warning
         annotations:
-          summary: "알림 대상 생성 대기가 10분 이상 지속됩니다."
+          summary: "알림 대상 생성 대기가 60초를 넘었습니다."
+          observed_value: "{{ printf \"%.1f\" $value }}초"
+          threshold: "생성 대기 >60초, 1분"
+          first_action: "대상 생성 작업 및 DB 검사 기록을 확인하세요."
+          description: "알림 대상 생성이 늦어져 빈자리 알림 발송이 지연될 수 있습니다."
+      - alert: NotificationDeadLettered
+        expr: |
+          (increase(notification_outbox_dlq_total{job="sugang-helper-app"}[5m]) > 0 and zupzup:outbox_dlq_counter:valid and on(job,instance) (up{job="sugang-helper-app"} == 1))
+          or ((zupzup:outbox_dlq:valid > 0) and on(job,instance) zupzup:outbox_monitor:fresh)
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "채널에 최종 실패한 알림이 있습니다."
+          observed_value: "{{ $counter := query (printf `increase(notification_outbox_dlq_total{job=\"sugang-helper-app\",instance=%q,channel=%q}[5m]) and zupzup:outbox_dlq_counter:valid and on(job,instance) (up{job=\"sugang-helper-app\"} == 1)` $labels.instance $labels.channel) }}최근 5분 증가량 추정 {{ if eq (len $counter) 1 }}{{ printf \"%.1f\" (value (first $counter)) }}건{{ else }}미확인{{ end }} · 현재 미해결 {{ $gauge := query (printf `zupzup:outbox_dlq:valid{job=\"sugang-helper-app\",instance=%q,channel=%q} and on(job,instance) zupzup:outbox_monitor:fresh` $labels.instance $labels.channel) }}{{ if eq (len $gauge) 1 }}{{ printf \"%.0f\" (value (first $gauge)) }}건{{ else }}미확인{{ end }}"
+          threshold: "최근 5분 증가 또는 미해결 >0건, 1분"
+          first_action: "채널별 DLQ 기록과 원인을 확인하세요."
+          description: "일부 알림 발송이 최종 실패했으며 재처리 여부는 운영자가 판단해야 합니다."
+      - alert: NotificationProviderSustainedFailure
+        expr: |
+          (notification_provider_failure_sustained{job="sugang-helper-app"} == 1) and on(job,instance) (up{job="sugang-helper-app"} == 1)
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "알림 제공자의 연속 오류가 지속되고 있습니다."
+          observed_value: "제공자 회로 차단 조건 충족 (1)"
+          threshold: "회로 차단 조건 1분"
+          first_action: "제공자 상태와 연속 오류 로그를 확인하세요."
+          description: "해당 제공자의 알림 전달이 지연될 수 있습니다."
+      - alert: NotificationProviderAuthorizationFailures
+        expr: |
+          (increase(notification_provider_authorization_failures_total{job="sugang-helper-app"}[5m]) >= 3)
+          and on(job,instance) (up{job="sugang-helper-app"} == 1)
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "알림 제공자 인증·권한·설정 오류가 반복됩니다. 제공자 설정과 수신자 권한을 확인하세요."
+          observed_value: "{{ printf \"%.1f\" $value }}건 (최근 5분 증가량 추정)"
+          threshold: "5분간 인증·권한·설정 오류 ≥3건, 1분"
+          first_action: "제공자 설정과 수신자 권한을 확인하세요."
+          description: "제공자 설정 또는 수신자 권한 오류일 수 있으며 전체 장애 여부는 미확인입니다."
       - alert: CrawlerDataStale
-        expr: "((time() - crawler_data_last_success_timestamp_seconds{job=\"sugang-helper-app\"} > crawler_data_freshness_threshold_seconds{job=\"sugang-helper-app\"}) or crawler_data_last_success_timestamp_seconds{job=\"sugang-helper-app\"} <= 0 or absent(crawler_data_last_success_timestamp_seconds{job=\"sugang-helper-app\"}) or absent(crawler_data_freshness_threshold_seconds{job=\"sugang-helper-app\"}) or crawler_data_freshness_threshold_seconds{job=\"sugang-helper-app\"} <= 0) and on(job) (up{job=\"sugang-helper-app\"} == 1)"
-        for: 5m
+        expr: |
+          (time() - crawler_data_last_success_timestamp_seconds{job="sugang-helper-app"} > 900)
+          and on(job,instance) zupzup:crawler_freshness:known
+        for: 1m
         labels:
           severity: warning
         annotations:
-          summary: "강의 수집 데이터가 허용 시간을 넘었습니다."
+          summary: "강의 데이터가 15분 넘게 갱신되지 않았습니다."
+          observed_value: "{{ printf \"%.1f\" $value }}초"
+          threshold: "수집 성공 후 >900초(15분), 1분"
+          first_action: "마지막 수집 성공, 학교 API 응답 및 실패 로그를 확인하세요."
+          description: "최신 강의·여석 정보와 빈자리 알림 반영이 지연될 수 있습니다."
+      - alert: CrawlerDataStaleCritical
+        expr: |
+          (time() - crawler_data_last_success_timestamp_seconds{job="sugang-helper-app"} > 1800)
+          and on(job,instance) zupzup:crawler_freshness:known
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "강의 데이터가 30분 넘게 갱신되지 않았습니다."
+          observed_value: "{{ printf \"%.1f\" $value }}초"
+          threshold: "수집 성공 후 >1800초(30분), 1분"
+          first_action: "마지막 수집 성공, 학교 API 응답 및 실패 로그를 확인하세요."
+          description: "최신 강의·여석 정보와 빈자리 알림 반영이 지연될 수 있습니다."

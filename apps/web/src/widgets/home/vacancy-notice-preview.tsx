@@ -64,7 +64,9 @@ export function VacancyNoticePreview() {
                       <span className={styles.received}>{received}</span>
                     </div>
                     <p className={styles.notificationTitle}>빈자리가 생겼어요!</p>
-                    <p className={styles.course}>{course} · 빈자리 {seats}석</p>
+                    <p className={styles.course}>
+                      {course} · 빈자리 {seats}석
+                    </p>
                   </li>
                 ))}
               </ul>
@@ -111,7 +113,8 @@ function LockScreenClock() {
         {date?.toLocaleDateString("ko-KR", { month: "long", day: "numeric", weekday: "long" }) ?? "\u00a0"}
       </span>
       <span className={styles.time}>
-        {date?.toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }) ?? "\u00a0"}
+        {date?.toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }) ??
+          "\u00a0"}
       </span>
     </div>
   );

@@ -26,7 +26,9 @@ const formatDateTime = (value: string) => {
 
 export default function AnnouncementDetailPage({
   initialAnnouncement,
-}: { initialAnnouncement?: PublicPageData<AnnouncementDetailResponse> | null }) {
+}: {
+  initialAnnouncement?: PublicPageData<AnnouncementDetailResponse> | null;
+}) {
   const params = useParams<{ id: string }>();
   const id = Number(params?.id ?? 0);
   const { data: announcement, error, isLoading, isFetching } = useAnnouncement(id, initialAnnouncement);
@@ -71,9 +73,13 @@ export default function AnnouncementDetailPage({
             {announcement.title}
           </h1>
           <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-            <span>등록 <time dateTime={announcement.createdAt}>{formatDateTime(announcement.createdAt)}</time></span>
+            <span>
+              등록 <time dateTime={announcement.createdAt}>{formatDateTime(announcement.createdAt)}</time>
+            </span>
             {announcement.updatedAt !== announcement.createdAt && (
-              <span>수정 <time dateTime={announcement.updatedAt}>{formatDateTime(announcement.updatedAt)}</time></span>
+              <span>
+                수정 <time dateTime={announcement.updatedAt}>{formatDateTime(announcement.updatedAt)}</time>
+              </span>
             )}
           </div>
         </header>

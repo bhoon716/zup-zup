@@ -14,29 +14,12 @@ import java.util.Collections;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
 
 class CourseSearchConditionValidationTest {
 
     private static final String ERROR_CODE_FIELD = "errorCode";
     private static final String NINE_AM = "09:00";
     private static final String TEN_AM = "10:00";
-
-    @Test
-    @DisplayName("Bean Validation은 과도한 목록과 잘못된 정렬 조건을 거부한다")
-    void beanValidationRejectsOversizedListsAndInvalidSort() {
-        CourseSearchCondition condition = CourseSearchCondition.builder()
-                .classifications(List.of("x".repeat(51)))
-                .sortBy("unsupported")
-                .build();
-        LocalValidatorFactoryBean validator = new LocalValidatorFactoryBean();
-        validator.afterPropertiesSet();
-
-        assertThat(validator.validate(condition))
-                .extracting(violation -> violation.getPropertyPath().toString())
-                .anyMatch(path -> path.startsWith("classifications"))
-                .contains("sortBy");
-    }
 
     @Test
     @DisplayName("잘못된 검색 분류는 조회 조건을 만들기 전에 거부한다")

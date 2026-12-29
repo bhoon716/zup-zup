@@ -1,12 +1,13 @@
 name: Critical flow E2E
 
 on:
+  workflow_call:
   workflow_dispatch:
   schedule:
     - cron: "23 3 * * 1"
 
 concurrency:
-  group: critical-flow-e2e
+  group: critical-flow-e2e-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -19,33 +20,44 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: "22"
           cache: npm
           cache-dependency-path: apps/web/package-lock.json
 
-      - name: 의존성 및 Chromium 설치
+      - name: 의존성 설치
         working-directory: apps/web
-        run: |
-          npm ci --legacy-peer-deps
-          npx playwright install --with-deps chromium
+        run: npm ci --legacy-peer-deps --no-audit
+
+      - name: Web 단위 테스트
+        if: github.event_name == 'pull_request'
+        working-directory: apps/web
+        env:
+          NEXT_PUBLIC_API_URL: http://localhost:8080
+        run: npm run test -- --run
+
+      - name: Chromium 설치
+        working-directory: apps/web
+        run: npx playwright install --with-deps --only-shell chromium
 
       - name: Web build 및 browser smoke
         working-directory: apps/web
         env:
-          NEXT_PUBLIC_API_URL: http://127.0.0.1:8080
+          API_URL: http://127.0.0.1:8080
           NEXT_PUBLIC_VAPID_KEY: AQID
           NEXT_PUBLIC_GA_MEASUREMENT_ID: G-LOCALTEST
+          NEXT_PUBLIC_CLARITY_PROJECT_ID: localtest
         run: |
           npm run build
           npm run e2e
 
       - name: Playwright 결과 보관
-        if: always()
-        uses: actions/upload-artifact@v4
+        if: failure()
+        uses: actions/upload-artifact@v7
         with:
           name: playwright-report
+          retention-days: 7
           path: |
             apps/web/playwright-report
             apps/web/test-results

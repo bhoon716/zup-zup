@@ -7,10 +7,22 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import shutil
 import sys
 import tempfile
 
-source = Path(sys.argv[1]).read_text()
+deploy = Path(sys.argv[1])
+repo = deploy.parents[2]
+workflow = (repo / '.github/workflows/cd.yml').read_text()
+package = workflow.split('id: stage\n', 1)[1].split('run: |\n', 1)[1].split('\n      - name:', 1)[0]
+app_env = '''GOOGLE_CLIENT_ID=fixture
+GOOGLE_CLIENT_SECRET=fixture
+GOOGLE_REDIRECT_URI=https://www.zup-zup.com/api/login/oauth2/code/google
+DISCORD_CLIENT_ID=fixture
+DISCORD_CLIENT_SECRET=fixture
+DISCORD_REDIRECT_URI=https://www.zup-zup.com/api/v1/users/discord/callback
+'''
+source = deploy.read_text()
 fixed_root = 'readonly RELEASE_ROOT="/home/ubuntu/jbnu-sugang-helper"'
 assert source.count(fixed_root) == 1, "production release root must stay fixed"
 
@@ -23,7 +35,6 @@ event = 'other'
 code, output = 0, ''
 if args and args[0] == 'info':
     event = 'docker-info'
-    if scenario == 'mysql-info-fails': code = 1
 elif args[:2] == ['container', 'inspect']:
     event = 'mysql-inspect'
     if '--format' not in args:
@@ -37,7 +48,7 @@ elif args[:2] == ['volume', 'inspect']:
     if scenario != 'mysql-volume-orphan': code = 1
 elif args[:2] == ['image', 'inspect']:
     event = 'mysql-image'
-    if scenario in ('mysql-image-missing', 'mysql-image-pull-fails'): code = 1
+    if scenario == 'mysql-image-pull-fails': code = 1
 elif args and args[0] == 'pull':
     event = 'mysql-pull'
     if scenario == 'mysql-image-pull-fails': code = 1
@@ -46,27 +57,30 @@ elif args and args[0] == 'ps':
     if scenario == 'mysql-redefined': output = 'a' * 64
 elif args and args[0] == 'exec':
     event = 'mysql-version'
-    if scenario == 'mysql-version-fails': code = 1
-    elif scenario == 'mysql-version-invalid': output = 'unknown'
+    if scenario == 'mysql-version-invalid': output = 'unknown'
     elif scenario == 'mysql-major-mismatch': output = '8.0.46'
     elif scenario == 'mysql-patch-downgrade': output = '8.4.14'
     elif scenario == 'mysql-patch-upgrade': output = '8.4.12'
     else: output = '8.4.13'
 elif args and args[0] == 'run':
     event = 'mysql-target'
-    if scenario == 'mysql-target-fails': code = 1
-    elif scenario == 'mysql-target-invalid': output = 'unknown'
+    if scenario == 'mysql-target-invalid': output = 'unknown'
     else: output = '/usr/sbin/mysqld  Ver 8.4.13 for Linux'
 elif args[:2] == ['network', 'inspect']:
     output = 'sugang-helper-npm'
 elif args and args[0] == 'inspect' and '--type' in args:
     event = 'inspect-app'
     if scenario == 'inspect-fails': code = 19
-    elif scenario == 'still-running': output = 'true'
     elif scenario == 'invalid-state': output = 'unknown'
     elif scenario == 'second-running' and args[-1].endswith('2'): output = 'true'
     else: output = 'false'
 elif args and args[0] == 'compose':
+    root = Path(args[args.index('-f') + 1]).parent
+    assert os.environ['APP_BUILD_CONTEXT'] == str(root)
+    assert os.environ['APP_ENV_FILE'] == str(root / 'apps/server/.env')
+    assert os.environ['APP_PROD_CONFIG_PATH'] == str(root / 'application-prod.yml')
+    assert os.environ['IMAGE_TAG'] == '1' * 40
+    assert os.environ['APP_IMAGE_NAME'] == 'ghcr.io/fixture/app'
     if 'config' in args and '--format' in args:
         event = 'mysql-config'
         output = json.dumps({'services': {'db': {
@@ -78,9 +92,7 @@ elif args and args[0] == 'compose':
         if scenario == 'stop-fails': code = 73
     elif 'ps' in args:
         event = 'ps-app'
-        if scenario == 'ps-fails': code = 17
-        elif scenario == 'invalid-id': output = 'not-a-container-id'
-        elif scenario != 'no-existing-app':
+        if scenario != 'no-existing-app':
             output = 'a' * 63 + '1'
             if scenario == 'second-running': output += '\\n' + 'b' * 63 + '2'
     elif 'run' in args and 'migrate' in args:
@@ -95,34 +107,35 @@ if output: print(output)
 raise SystemExit(code)
 '''
 
+preflight_errors = {
+    'wrong-sha': '허용 경로',
+    'wrong-parent': '허용 경로',
+    'linked-parent': '허용 경로',
+    'missing-sql': '마이그레이션 SQL',
+    'missing-rule': 'observability-reliability.yml',
+    'invalid-digest': 'FLYWAY_IMAGE',
+    'alerting-invalid': 'ALERTING_ENABLED는 true 또는 false여야 합니다.',
+}
 scenarios = {
+    **dict.fromkeys(preflight_errors, (False, 0, 0)),
     'stop-fails': (False, 0, 0),
-    'ps-fails': (False, 0, 0),
-    'invalid-id': (False, 0, 0),
     'inspect-fails': (False, 0, 0),
-    'still-running': (False, 0, 0),
     'invalid-state': (False, 0, 0),
     'second-running': (False, 0, 0),
-    'stopped': (True, 1, 1),
     'no-existing-app': (True, 1, 1),
     'migration-fails': (False, 1, 0),
     'startup-fails': (False, 1, 1),
     'alerting-enabled': (True, 1, 1),
-    'alerting-invalid': (False, 0, 0),
     'mysql-fresh': (True, 1, 1),
-    'mysql-image-missing': (True, 1, 1),
     'mysql-image-pull-fails': (False, 0, 0),
-    'mysql-info-fails': (False, 0, 0),
     'mysql-stopped': (False, 0, 0),
     'mysql-volume-orphan': (False, 0, 0),
     'mysql-redefined': (False, 0, 0),
     'mysql-volume-mismatch': (False, 0, 0),
-    'mysql-version-fails': (False, 0, 0),
     'mysql-version-invalid': (False, 0, 0),
     'mysql-major-mismatch': (False, 0, 0),
     'mysql-patch-downgrade': (False, 0, 0),
     'mysql-patch-upgrade': (True, 1, 1),
-    'mysql-target-fails': (False, 0, 0),
     'mysql-target-invalid': (False, 0, 0),
 }
 
@@ -130,40 +143,31 @@ for scenario, (success, migrations, starts) in scenarios.items():
     with tempfile.TemporaryDirectory(prefix='deploy-quiescence-') as tmp:
         root = Path(tmp) / 'release'
         sha = '1' * 40
-        staging = root / '.staging' / sha
-        staging.mkdir(parents=True)
-        required_files = [
-            'docker-compose.yml', 'application-prod.yml', 'loki/loki-config.yaml',
-            'alloy/config.alloy', 'alloy/docker-log-proxy.conf', 'alloy/docker-log-guard.js',
-            'prometheus/prometheus.yml',
-            'grafana/provisioning/datasources/datasource.yml',
-            'scripts/compose-observability-diagnostics.sh',
-            'scripts/backup-server-export.sh', 'scripts/backup-admin-audit.sh',
-            'scripts/run-host-job.py', 'scripts/check-storage-health.py', 'scripts/backup-important-events.py',
-            'systemd/host-jobs.env.example',
-            'docker-compose.alerting.yml', 'alertmanager/alertmanager.yml',
-            'scripts/validate-alerting-settings.py',
-        ]
-        for name in required_files:
-            path = staging / name
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text('fixture\n')
-        (staging / 'src/main/resources/db/migration').mkdir(parents=True)
-        app_env = staging / 'apps/server/.env'
-        app_env.parent.mkdir(parents=True)
-        app_env.write_text('''GOOGLE_CLIENT_ID=fixture
-GOOGLE_CLIENT_SECRET=fixture
-GOOGLE_REDIRECT_URI=https://www.zup-zup.com/api/login/oauth2/code/google
-DISCORD_CLIENT_ID=fixture
-DISCORD_CLIENT_SECRET=fixture
-DISCORD_REDIRECT_URI=https://www.zup-zup.com/api/v1/users/discord/callback
-''')
+        parent = root / ('Xstaging' if scenario == 'wrong-parent' else '.staging')
+        if scenario == 'linked-parent':
+            root.mkdir()
+            (root / 'outside').mkdir()
+            parent.symlink_to(root / 'outside')
+        staging = parent / sha
+        staging.parent.mkdir(parents=True, exist_ok=True)
+        env = dict(os.environ, RUNNER_TEMP=tmp, GITHUB_OUTPUT=tmp + '/output', IMAGE_TAG=sha, SERVER_DOTENV=app_env)
+        subprocess.run(['bash', '-eu', '-c', package], cwd=repo, env=env, check=True)
+        staged_path = Path(tmp, 'output').read_text().strip().split('=', 1)[1]
+        Path(staged_path).rename(staging)
+        assert (staging / 'apps/server/.env').stat().st_mode & 0o777 == 0o600
+        if scenario == 'missing-sql':
+            sql_dir = staging / 'src/main/resources/db/migration'
+            shutil.rmtree(sql_dir)
+            sql_dir.mkdir()
+        if scenario == 'missing-rule':
+            (staging / 'prometheus/rules/observability-reliability.yml').unlink()
         smoke = staging / 'scripts/test-observability-smoke.sh'
         smoke.write_text('#!/bin/sh\nexit 0\n')
         smoke.chmod(0o755)
         validator = staging / 'scripts/validate-alerting-config.sh'
         validator.write_text('#!/bin/sh\nexit 0\n')
-        (root / '.env').write_text('APP_IMAGE_NAME=ghcr.io/fixture/app\nFLYWAY_IMAGE=fixture@sha256:' + '0' * 64 + '\n')
+        digest = 'abc' if scenario == 'invalid-digest' else '0' * 64
+        (root / '.env').write_text(f'APP_IMAGE_NAME=ghcr.io/fixture/app\nFLYWAY_IMAGE=fixture@sha256:{digest}\n')
         if scenario.startswith('alerting-'):
             enabled = 'true' if scenario == 'alerting-enabled' else 'invalid'
             with (root / '.env').open('a') as stream:
@@ -175,12 +179,14 @@ DISCORD_REDIRECT_URI=https://www.zup-zup.com/api/v1/users/discord/callback
             path = fake_bin / name
             path.write_text(text)
             path.chmod(0o755)
-        fixture_script = Path(tmp) / 'deploy.sh'
+        fixture_script = staging / 'deploy.sh'
+        assert fixture_script.read_text() == source
         fixture_script.write_text(source.replace(fixed_root, f'readonly RELEASE_ROOT="{root}"'))
         trace = Path(tmp) / 'commands.jsonl'
         env = dict(os.environ, PATH=str(fake_bin) + os.pathsep + os.environ['PATH'],
                    SCENARIO=scenario, COMMAND_TRACE=str(trace))
-        result = subprocess.run(['bash', str(fixture_script), sha, str(staging)],
+        requested_sha = '2' * 40 if scenario == 'wrong-sha' else sha
+        result = subprocess.run(['bash', str(fixture_script), requested_sha, str(staging)],
                                 env=env, text=True, capture_output=True, timeout=20)
         calls = [json.loads(line) for line in trace.read_text().splitlines()] if trace.exists() else []
         events = [call['event'] for call in calls]
@@ -189,14 +195,20 @@ DISCORD_REDIRECT_URI=https://www.zup-zup.com/api/v1/users/discord/callback
         assert events.count('app-start') == starts, (scenario, events)
         if migrations and scenario != 'no-existing-app':
             assert events.index('inspect-app') < events.index('migrate'), (scenario, events)
-        if scenario == 'alerting-invalid':
-            assert 'ALERTING_ENABLED는 true 또는 false여야 합니다.' in result.stderr, result.stderr
+        assert staging.exists() == (scenario in ('wrong-sha', 'wrong-parent', 'linked-parent')), scenario
+        if scenario in preflight_errors:
+            assert preflight_errors[scenario] in result.stderr, (scenario, result.stderr)
+            assert not calls and not (root / 'docker-compose.yml').exists(), scenario
         elif not migrations:
             assert '마이그레이션을 시작하지 않았습니다.' in result.stderr, (scenario, result.stderr)
         if scenario.startswith('mysql-') and not success:
             assert not any('up' in call['args'] for call in calls), (scenario, calls)
             assert 'mysql-version-preflight' in result.stderr, (scenario, result.stderr)
+        if migrations and not success:
+            assert events[-1] == 'stop' and events.count('stop') == 2, (scenario, events)
         if success:
+            assert (root / 'apps/server/.env').stat().st_mode & 0o777 == 0o600
+            assert (root / 'scripts/run-host-job.py').stat().st_mode & 0o777 == 0o755
             db_starts = [call['args'] for call in calls if 'up' in call['args'] and 'db' in call['args']]
             assert len(db_starts) == 1 and '--pull' in db_starts[0] and 'never' in db_starts[0], (scenario, db_starts)
         if scenario == 'alerting-enabled':

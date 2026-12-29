@@ -1,0 +1,431 @@
+rule_files:
+  - ../rules/observability-reliability.yml
+  - ../rules/alert-delivery.yml
+  - ../rules/availability-alerts.yml
+evaluation_interval: 1m
+tests:
+  - name: "retention exclusion and initial historical counters are not new drops"
+    interval: 1m
+    input_series:
+      - series: "up{job=\"alloy\"}"
+        values: "1x20"
+      - series: "up{job=\"loki\"}"
+        values: "1x20"
+      - series: "loki_process_dropped_lines_total{job=\"alloy\",reason=\"outside_loki_retention\"}"
+        values: "0+1x20"
+      - series: "loki_write_dropped_entries_total{job=\"alloy\"}"
+        values: "26x5 0x14"
+      - series: "loki_discarded_samples_total{job=\"loki\",reason=\"greater_than_max_sample_age\"}"
+        values: "0+1x20"
+      - series: "loki_discarded_samples_total{job=\"loki\",reason=\"too_far_behind\"}"
+        values: "82623x20"
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: AlloyAbnormalLogDrops
+        exp_alerts: []
+      - eval_time: 9m
+        alertname: AlloyAbnormalLogDrops
+        exp_alerts: []
+      - eval_time: 9m
+        alertname: LokiAbnormalLogDiscard
+        exp_alerts: []
+  - name: "new losses while collectors up then recovery"
+    interval: 1m
+    input_series:
+      - series: "up{job=\"alloy\"}"
+        values: "1x20"
+      - series: "up{job=\"loki\"}"
+        values: "1x20"
+      - series: "loki_write_dropped_entries_total{job=\"alloy\"}"
+        values: "0x2 1x17"
+      - series: "loki_source_docker_target_parsing_errors_total{job=\"alloy\"}"
+        values: "0x2 100x17"
+      - series: "loki_discarded_samples_total{job=\"loki\",reason=\"too_far_behind\"}"
+        values: "0x2 1x17"
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: AlloyAbnormalLogDrops
+        exp_alerts:
+          - exp_labels:
+              job: "alloy"
+              severity: "warning"
+            exp_annotations:
+              summary: "Alloy 로그 기록 실패 또는 비정상 제외가 감지됐습니다."
+              description: "최근 로그 유실 또는 파싱 실패를 관측했습니다. 보존 기간 초과 로그의 정상 제외는 포함하지 않습니다."
+              threshold: "5분간 비정상 카운터 증가, 1분 지속"
+              first_action: "Alloy의 수집 및 Loki 기록 오류, 큐 부하를 확인하세요."
+              observed_value: "최근 5분 증가량 추정: 기록 드롭 1.0건 · Docker 파싱 실패 100.0건 · 비정상 process 제외 미확인"
+      - eval_time: 5m
+        alertname: LokiAbnormalLogDiscard
+        exp_alerts:
+          - exp_labels:
+              job: "loki"
+              severity: "warning"
+            exp_annotations:
+              summary: "Loki가 로그를 비정상적으로 거부했습니다."
+              description: "보존 기간 초과를 제외한 로그 거부가 증가했습니다."
+              threshold: "5분간 로그 거부 증가, 1분 지속"
+              first_action: "Loki 제한과 로그 타임스탬프, Alloy 전송 오류를 확인하세요."
+              observed_value: "1.0건 (최근 5분 증가량 추정)"
+      - eval_time: 10m
+        alertname: AlloyAbnormalLogDrops
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: LokiAbnormalLogDiscard
+        exp_alerts: []
+  - name: "write propagation lag and recovery"
+    interval: 1m
+    input_series:
+      - series: "up{job=\"alloy\"}"
+        values: "1x20"
+      - series: "loki_write_entry_propagation_latency_seconds_count{job=\"alloy\"}"
+        values: "0+10x10 110+10x9"
+      - series: "loki_write_entry_propagation_latency_seconds_bucket{job=\"alloy\",le=\"60\"}"
+        values: "0x10 100+10x9"
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: AlloyLogIngestionDelayed
+        exp_alerts:
+          - exp_labels:
+              job: "alloy"
+              severity: "warning"
+            exp_annotations:
+              summary: "Alloy 로그 기록 지연 비율이 높습니다."
+              description: "최근 기록 시도 중 타임스탬프 대비 60초를 넘긴 로그 비율이 높습니다."
+              threshold: "5분간 60초 초과 비율 >10%, 2분 지속"
+              first_action: "호스트 시계, 로그 적체와 Loki 응답을 확인하세요."
+              observed_value: "100%"
+      - eval_time: 18m
+        alertname: AlloyLogIngestionDelayed
+        exp_alerts: []
+  - name: "fresh host probe but no file progress then recovery"
+    interval: 1m
+    input_series:
+      - series: "up{job=\"alloy\",instance=\"alloy:12345\"}"
+        values: "1x20"
+      - series: "up{job=\"host-jobs\",instance=\"alloy:12345\"}"
+        values: "1x20"
+      - series: "zupzup_host_probe_last_run_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\"}"
+        values: "0+60x20"
+      - series: "loki_write_sent_entries_total{job=\"alloy\",instance=\"alloy:12345\"}"
+        values: "0+10x20"
+      - series: "loki_source_file_read_lines_total{job=\"alloy\",instance=\"alloy:12345\",component_id=\"loki.source.file.healthcheck\"}"
+        values: "10x5 11+1x14"
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: AlloyExpectedLogFlowMissing
+        exp_alerts:
+          - exp_labels:
+              job: "alloy"
+              severity: "warning"
+              instance: "alloy:12345"
+            exp_annotations:
+              summary: "정상 실행 중인 호스트 검사 로그의 수집 또는 기록 진행이 확인되지 않습니다."
+              description: "호스트 검사기는 갱신되지만 파일 읽기 또는 전체 기록 카운터 증가가 없습니다. 전체 흐름 지표이며 개별 로그의 저장을 보증하지 않습니다."
+              threshold: "5분간 진행 증거 없음, 2분 지속"
+              first_action: "검사 JSONL 파일, Alloy 파일 소스와 Loki 기록을 확인하세요."
+              observed_value: "최근 5분 증가량 추정: 검사 파일 읽기 0.0건 · 전체 기록 전송 40.0건"
+      - eval_time: 10m
+        alertname: AlloyExpectedLogFlowMissing
+        exp_alerts: []
+  - name: "loki receipt missing despite file read"
+    interval: 1m
+    input_series:
+      - series: "up{job=\"alloy\"}"
+        values: "1x20"
+      - series: "up{job=\"loki\"}"
+        values: "1x20"
+      - series: "loki_source_file_read_lines_total{job=\"alloy\",component_id=\"loki.source.file.healthcheck\"}"
+        values: "0+2x20"
+      - series: "loki_distributor_lines_received_total{job=\"loki\"}"
+        values: "10x6 11+1x13"
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: LokiExpectedLogFlowMissing
+        exp_alerts:
+          - exp_labels:
+              job: "loki"
+              severity: "warning"
+            exp_annotations:
+              summary: "Alloy 파일 읽기는 진행되지만 Loki의 로그 수신이 확인되지 않습니다."
+              description: "전달 경로의 전체 수신 진행 증거가 없으며, 개별 로그 저장 여부는 별도로 확인해야 합니다."
+              threshold: "5분간 Loki 수신 진행 없음, 2분 지속"
+              first_action: "Alloy 기록 상태와 Loki distributor 응답 및 실제 로그 조회를 확인하세요."
+              observed_value: "Alloy 검사 파일 읽기 증가 확인 · 최근 5분 전체 Loki 수신 증가량 추정 0.0건"
+      - eval_time: 12m
+        alertname: LokiExpectedLogFlowMissing
+        exp_alerts: []
+  - name: "alertmanager absent then recovered"
+    interval: 1m
+    input_series:
+      - series: "up{job=\"prometheus\"}"
+        values: "1x20"
+      - series: "prometheus_notifications_alertmanagers_discovered{job=\"prometheus\"}"
+        values: "0x6 1x13"
+      - series: "up{job=\"alertmanager\"}"
+        values: "_ _ _ _ _ _ _ 1x13"
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: AlertmanagerUnavailable
+        exp_alerts:
+          - exp_labels:
+              job: "alertmanager"
+              severity: "critical"
+            exp_annotations:
+              summary: "Alertmanager 응답 또는 Prometheus 연결 대상이 확인되지 않습니다."
+              description: "경보 전달 경로가 중단됐을 수 있습니다. 이 경보 자체도 Slack으로 전달되지 않을 수 있습니다."
+              threshold: "대상 누락 또는 응답 실패 2분 지속"
+              first_action: "Prometheus 대상 상태, Alertmanager 컨테이너 및 기존 앱 직접 경보 경로를 확인하세요."
+              observed_value: "Alertmanager 응답 미확인"
+      - eval_time: 10m
+        alertname: AlertmanagerUnavailable
+        exp_alerts: []
+  - name: "prometheus and alertmanager delivery failure and queue"
+    interval: 1m
+    input_series:
+      - series: "up{job=\"prometheus\"}"
+        values: "1x20"
+      - series: "up{job=\"alertmanager\"}"
+        values: "1x20"
+      - series: "prometheus_notifications_errors_total{job=\"prometheus\"}"
+        values: "0x2 1x17"
+      - series: "prometheus_notifications_dropped_total{job=\"prometheus\"}"
+        values: "0x2 100x17"
+      - series: "prometheus_notifications_queue_length{job=\"prometheus\"}"
+        values: "0x2 9x4 0x13"
+      - series: "prometheus_notifications_queue_capacity{job=\"prometheus\"}"
+        values: "10x20"
+      - series: "alertmanager_notification_requests_failed_total{job=\"alertmanager\",integration=\"slack\"}"
+        values: "0x2 1x17"
+      - series: "alertmanager_alerts_invalid_total{job=\"alertmanager\"}"
+        values: "0x2 1x17"
+      - series: "alertmanager_notifications_failed_total{job=\"alertmanager\",integration=\"slack\"}"
+        values: "0x2 20x17"
+      - series: "alertmanager_dispatcher_aggregation_group_creation_given_up_total{job=\"alertmanager\"}"
+        values: "0x2 7x17"
+      - series: "alertmanager_http_concurrency_limit_exceeded_total{job=\"alertmanager\"}"
+        values: "-1x20"
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: PrometheusAlertDeliveryFailed
+        exp_alerts:
+          - exp_labels:
+              job: "prometheus"
+              severity: "critical"
+            exp_annotations:
+              summary: "Prometheus 경보 전달 오류 또는 드롭이 발생했습니다."
+              description: "Alertmanager로 전송하는 경보에 오류 또는 드롭이 발생했습니다."
+              threshold: "5분간 전송 오류·드롭 증가, 1분 지속"
+              first_action: "Prometheus 경보 큐와 Alertmanager 응답을 확인하세요."
+              observed_value: "최근 5분 증가량 추정: 전송 오류 1.0건 · 드롭 100.0건"
+      - eval_time: 6m
+        alertname: PrometheusAlertQueueHigh
+        exp_alerts:
+          - exp_labels:
+              job: "prometheus"
+              severity: "warning"
+            exp_annotations:
+              summary: "Prometheus 경보 전송 대기열이 용량의 80% 이상입니다."
+              description: "감지 조건이 충족되었습니다. 실제 사용자 영향과 복구 여부는 별도로 확인해야 합니다."
+              first_action: "Prometheus 경보 큐 용량과 Alertmanager 응답을 확인하세요."
+              observed_value: "9건 (대기열) / 10건 (용량)"
+              threshold: "용량 ≥80%, 2분"
+      - eval_time: 5m
+        alertname: AlertmanagerSlackDeliveryFailed
+        exp_alerts:
+          - exp_labels:
+              job: "alertmanager"
+              severity: "critical"
+            exp_annotations:
+              summary: "Alertmanager의 Slack 전송 요청 실패가 발생했습니다."
+              description: "Slack 요청 또는 최종 전송 실패를 관측했습니다. 재시도 성공 여부는 별도로 확인하세요."
+              threshold: "5분간 전송 실패 증가, 1분 지속"
+              first_action: "Alertmanager 요청 상태와 웹훅 설정을 확인하세요. 같은 전달 경로의 장애는 Slack 경보를 막을 수 있습니다."
+              observed_value: "최근 5분 증가량 추정: 최종 전송 실패 20.0건 · 요청 실패 1.0건"
+      - eval_time: 5m
+        alertname: AlertmanagerAlertRejected
+        exp_alerts:
+          - exp_labels:
+              job: "alertmanager"
+              severity: "warning"
+            exp_annotations:
+              summary: "Alertmanager 경보 수신 또는 그룹 생성 거부가 발생했습니다."
+              description: "감지 조건이 충족되었습니다. 실제 사용자 영향과 복구 여부는 별도로 확인해야 합니다."
+              first_action: "Alertmanager 요청·그룹 제한과 오류 기록을 확인하세요."
+              observed_value: "최근 5분 증가량 추정: 유효하지 않은 경보 1.0건 · 그룹 생성 포기 7.0건 · 그룹 한도 도달 미확인 · HTTP 동시 요청 한도 초과 미확인"
+              threshold: "5분간 경보 수신·그룹 생성 거부 증가, 1분"
+      - eval_time: 12m
+        alertname: PrometheusAlertDeliveryFailed
+        exp_alerts: []
+      - eval_time: 12m
+        alertname: AlertmanagerSlackDeliveryFailed
+        exp_alerts: []
+  - name: "app first diagnostic path failures and rejections remain separate"
+    interval: 1m
+    input_series:
+      - series: "up{job=\"sugang-helper-app\"}"
+        values: "1x20"
+      - series: "slack_alert_delivery_total{job=\"sugang-helper-app\",category=\"CRAWLER_FETCH\",outcome=\"failure\"}"
+        values: "0x2 1x17"
+      - series: "slack_alert_delivery_total{job=\"sugang-helper-app\",category=\"CRAWLER_FETCH\",outcome=\"rejected\"}"
+        values: "0x20"
+      - series: "slack_alert_delivery_total{job=\"sugang-helper-app\",category=\"CRAWLER_PARSE\",outcome=\"failure\"}"
+        values: "0x20"
+      - series: "slack_alert_delivery_total{job=\"sugang-helper-app\",category=\"CRAWLER_PARSE\",outcome=\"rejected\"}"
+        values: "0x20"
+      - series: "slack_alert_delivery_total{job=\"sugang-helper-app\",category=\"DB_PERSIST\",outcome=\"failure\"}"
+        values: "0x20"
+      - series: "slack_alert_delivery_total{job=\"sugang-helper-app\",category=\"DB_PERSIST\",outcome=\"rejected\"}"
+        values: "0x20"
+      - series: "slack_alert_delivery_total{job=\"sugang-helper-app\",category=\"SERVER_5XX\",outcome=\"failure\"}"
+        values: "0x20"
+      - series: "slack_alert_delivery_total{job=\"sugang-helper-app\",category=\"SERVER_5XX\",outcome=\"rejected\"}"
+        values: "0x2 1x17"
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: AppDirectSlackDeliveryFailed
+        exp_alerts:
+          - exp_labels:
+              job: "sugang-helper-app"
+              severity: "warning"
+              category: "CRAWLER_FETCH"
+              outcome: "failure"
+            exp_annotations:
+              summary: "앱 직접 Slack 경보 전송 실패 또는 거부가 발생했습니다."
+              description: "기존 최초 상세 진단 경로의 전송 실패 또는 큐·중복 제한 거부입니다."
+              threshold: "5분간 실패 또는 거부 증가, 1분 지속"
+              first_action: "앱 Slack 전송 실패 로그, 큐와 웹훅 설정을 확인하세요."
+              observed_value: "1.0건 (최근 5분 증가량 추정)"
+          - exp_labels:
+              job: "sugang-helper-app"
+              severity: "warning"
+              category: "SERVER_5XX"
+              outcome: "rejected"
+            exp_annotations:
+              summary: "앱 직접 Slack 경보 전송 실패 또는 거부가 발생했습니다."
+              description: "기존 최초 상세 진단 경로의 전송 실패 또는 큐·중복 제한 거부입니다."
+              threshold: "5분간 실패 또는 거부 증가, 1분 지속"
+              first_action: "앱 Slack 전송 실패 로그, 큐와 웹훅 설정을 확인하세요."
+              observed_value: "1.0건 (최근 5분 증가량 추정)"
+      - eval_time: 5m
+        alertname: AppDirectSlackTelemetryUnavailable
+        exp_alerts: []
+      - eval_time: 12m
+        alertname: AppDirectSlackDeliveryFailed
+        exp_alerts: []
+  - name: "app direct telemetry missing"
+    interval: 1m
+    input_series:
+      - series: "up{job=\"sugang-helper-app\"}"
+        values: "1x20"
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: AppDirectSlackTelemetryUnavailable
+        exp_alerts:
+          - exp_labels:
+              job: "sugang-helper-app"
+              severity: "warning"
+            exp_annotations:
+              summary: "앱 직접 Slack 경보 실패·거부 지표를 확인할 수 없습니다."
+              description: "감지 조건이 충족되었습니다. 실제 사용자 영향과 복구 여부는 별도로 확인해야 합니다."
+              first_action: "앱 메트릭과 직접 알림 설정을 확인하세요."
+              observed_value: "유효 분류·결과 지표 미확인"
+              threshold: "실패·거부 카운터 누락 2분"
+  - name: "missing required delivery and log telemetry despite up"
+    interval: 1m
+    input_series:
+      - series: "up{job=\"alloy\"}"
+        values: "1x20"
+      - series: "up{job=\"prometheus\"}"
+        values: "1x20"
+      - series: "prometheus_notifications_alertmanagers_discovered{job=\"prometheus\"}"
+        values: "1x20"
+      - series: "up{job=\"alertmanager\"}"
+        values: "1x20"
+      - series: "loki_write_dropped_entries_total{job=\"alloy\"}"
+        values: "0x20"
+      - series: "loki_write_sent_entries_total{job=\"alloy\"}"
+        values: "0x20"
+      - series: "loki_write_entry_propagation_latency_seconds_bucket{job=\"alloy\",le=\"60\"}"
+        values: "0x20"
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: AlloyLogTelemetryUnavailable
+        exp_alerts:
+          - exp_labels:
+              job: "alloy"
+              severity: "warning"
+            exp_annotations:
+              summary: "Alloy 로그 기록 지표를 확인할 수 없습니다."
+              description: "감지 조건이 충족되었습니다. 실제 사용자 영향과 복구 여부는 별도로 확인해야 합니다."
+              first_action: "Alloy 기록 메트릭과 Loki 연결을 확인하세요."
+              observed_value: "기록 드롭 지표 관측 · 기록 전송 지표 관측 · 60초 지연 구간 관측 · 지연 표본 수 미확인"
+              threshold: "필수 기록 지표 누락·무효 2분"
+      - eval_time: 5m
+        alertname: AlertDeliveryTelemetryUnavailable
+        exp_alerts:
+          - exp_labels:
+              job: "prometheus"
+              severity: "warning"
+            exp_annotations:
+              summary: "경보 전달 실패·거부 지표를 확인할 수 없습니다."
+              description: "감지 조건이 충족되었습니다. 실제 사용자 영향과 복구 여부는 별도로 확인해야 합니다."
+              first_action: "Prometheus 및 Alertmanager 수집 지표를 확인하세요."
+              observed_value: "전송 오류 지표 미확인 · 드롭 지표 미확인 · 대기열 지표 미확인"
+              threshold: "전달 실패·거부 지표 누락·무효 2분"
+          - exp_labels:
+              job: "alertmanager"
+              severity: "warning"
+            exp_annotations:
+              summary: "경보 전달 실패·거부 지표를 확인할 수 없습니다."
+              description: "감지 조건이 충족되었습니다. 실제 사용자 영향과 복구 여부는 별도로 확인해야 합니다."
+              first_action: "Prometheus 및 Alertmanager 수집 지표를 확인하세요."
+              observed_value: "Slack 최종 실패 지표 미확인 · Slack 요청 실패 지표 미확인 · 경보 거부 지표 미확인"
+              threshold: "전달 실패·거부 지표 누락·무효 2분"
+  - name: "known zero and absent counter for expected Alloy flow"
+    interval: 1m
+    input_series:
+      - series: "up{job=\"alloy\",instance=\"alloy:12345\"}"
+        values: "1x20"
+      - series: "up{job=\"host-jobs\",instance=\"alloy:12345\"}"
+        values: "1x20"
+      - series: "zupzup_host_probe_last_run_timestamp_seconds{job=\"host-jobs\",instance=\"alloy:12345\"}"
+        values: "0+60x20"
+      - series: "loki_write_sent_entries_total{job=\"alloy\",instance=\"alloy:12345\"}"
+        values: "0x20"
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: AlloyExpectedLogFlowMissing
+        exp_alerts:
+          - exp_labels:
+              instance: "alloy:12345"
+              job: "alloy"
+              severity: "warning"
+            exp_annotations:
+              summary: "정상 실행 중인 호스트 검사 로그의 수집 또는 기록 진행이 확인되지 않습니다."
+              description: "호스트 검사기는 갱신되지만 파일 읽기 또는 전체 기록 카운터 증가가 없습니다. 전체 흐름 지표이며 개별 로그의 저장을 보증하지 않습니다."
+              threshold: "5분간 진행 증거 없음, 2분 지속"
+              first_action: "검사 JSONL 파일, Alloy 파일 소스와 Loki 기록을 확인하세요."
+              observed_value: "최근 5분 증가량 추정: 검사 파일 읽기 미확인 · 전체 기록 전송 0.0건"
+  - name: "Loki receipt metric missing despite Alloy file reads"
+    interval: 1m
+    input_series:
+      - series: "up{job=\"alloy\"}"
+        values: "1x20"
+      - series: "up{job=\"loki\"}"
+        values: "1x20"
+      - series: "loki_source_file_read_lines_total{job=\"alloy\",component_id=\"loki.source.file.healthcheck\"}"
+        values: "0+2x20"
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: LokiExpectedLogFlowMissing
+        exp_alerts:
+          - exp_labels:
+              job: "loki"
+              severity: "warning"
+            exp_annotations:
+              summary: "Alloy 파일 읽기는 진행되지만 Loki의 로그 수신이 확인되지 않습니다."
+              description: "전달 경로의 전체 수신 진행 증거가 없으며, 개별 로그 저장 여부는 별도로 확인해야 합니다."
+              threshold: "5분간 Loki 수신 진행 없음, 2분 지속"
+              first_action: "Alloy 기록 상태와 Loki distributor 응답 및 실제 로그 조회를 확인하세요."
+              observed_value: "Alloy 검사 파일 읽기 증가 확인 · 최근 5분 전체 Loki 수신 증가량 추정 미확인"

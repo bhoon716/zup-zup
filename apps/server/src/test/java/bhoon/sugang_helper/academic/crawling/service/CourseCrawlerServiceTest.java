@@ -14,7 +14,6 @@ import bhoon.sugang_helper.academic.course.dto.external.ParsedCourse;
 import bhoon.sugang_helper.academic.course.enums.SemesterType;
 import bhoon.sugang_helper.academic.crawling.client.CourseApiClient;
 import bhoon.sugang_helper.academic.crawling.client.CourseApiClient.Query;
-import bhoon.sugang_helper.academic.crawling.dto.result.CrawlTargetInfo;
 import bhoon.sugang_helper.academic.crawling.enums.CrawlerFailureStage;
 import bhoon.sugang_helper.common.api.error.CustomException;
 import bhoon.sugang_helper.common.api.error.ErrorCode;
@@ -43,8 +42,6 @@ class CourseCrawlerServiceTest {
     private static final String YEAR = "2026";
     private static final String SEMESTER = "U211600010";
     private static final String RUN_ID_PREFIX = "runId=";
-    private static final String RUNS_METRIC = "crawler.runs";
-    private static final String STATUS_TAG = "status";
     private static final String YEAR_LOG_PREFIX = "year=";
     private static final String SEMESTER_LOG_PREFIX = "semester=";
     private static final String FETCH_PARSE_STAGE_LOG = "stage=FETCH_PARSE";
@@ -80,25 +77,6 @@ class CourseCrawlerServiceTest {
 
     @InjectMocks
     private CourseCrawlerService courseCrawlerService;
-
-    @Test
-    @DisplayName("수집이 끝난 전체 결과를 Spring Batch 없이 동기화 서비스에 전달한다")
-    void crawlAndSaveCourses_FetchesThenSynchronizes() {
-
-        ParsedCourse course = mock(ParsedCourse.class);
-        given(crawlerTargetService.getCurrentTargetValue())
-                .willReturn(new CrawlTargetInfo(YEAR, SemesterType.FIRST_SEMESTER));
-        given(courseCrawlFetcher.fetch(YEAR, SEMESTER)).willReturn(List.of(course));
-        given(meterRegistry.counter(RUNS_METRIC, STATUS_TAG, "STARTED")).willReturn(metricCounter);
-        given(meterRegistry.counter(RUNS_METRIC, STATUS_TAG, "SUCCEEDED")).willReturn(metricCounter);
-
-
-        boolean started = courseCrawlerService.crawlAndSaveCourses();
-
-
-        assertThat(started).isTrue();
-        verify(courseCrawlCompletionService).complete(YEAR, SEMESTER, List.of(course));
-    }
 
     @Test
     @DisplayName("크롤러 실행 lifecycle 로그는 동일한 실행 식별자와 단계·결과·소요 시간을 기록한다")
@@ -150,7 +128,6 @@ class CourseCrawlerServiceTest {
 
         CustomException failure = new CustomException(ErrorCode.CRAWLER_PARSING_ERROR);
         given(courseCrawlFetcher.fetch(YEAR, SEMESTER)).willThrow(failure);
-
 
         assertThatThrownBy(() -> courseCrawlerService.crawlAndSaveCourses(YEAR, SEMESTER))
                 .isSameAs(failure);
@@ -245,7 +222,6 @@ class CourseCrawlerServiceTest {
                 .willReturn(List.of(missingName).iterator())
                 .willReturn(Collections.emptyIterator());
 
-
         assertThatThrownBy(() -> service.crawlAndSaveCourses(YEAR, SEMESTER))
                 .isInstanceOf(CustomException.class)
                 .satisfies(exception -> assertThat(((CustomException) exception).getErrorCode())
@@ -264,7 +240,6 @@ class CourseCrawlerServiceTest {
         given(courseCrawlFetcher.fetch(YEAR, SEMESTER)).willReturn(List.of(course));
         Mockito.doThrow(failure).when(courseCrawlCompletionService).complete(YEAR, SEMESTER, List.of(course));
 
-
         assertThatThrownBy(() -> courseCrawlerService.crawlAndSaveCourses(YEAR, SEMESTER))
                 .isInstanceOf(CustomException.class)
                 .satisfies(exception -> assertThat(((CustomException) exception).getErrorCode())
@@ -277,7 +252,6 @@ class CourseCrawlerServiceTest {
     void crawlAndSaveCourses_SkipsWhenAlreadyRunning() {
 
         setCrawlingFlag(true);
-
 
         assertThat(courseCrawlerService.crawlAndSaveCourses(YEAR, SEMESTER)).isFalse();
     }

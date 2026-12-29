@@ -41,6 +41,7 @@ fi
 validation=(docker run --rm --pull never --network none --read-only --cap-drop ALL
   --security-opt no-new-privileges:true --entrypoint /bin/amtool
   -v "${config}:/etc/alertmanager/alertmanager.yml:ro"
+  -v "${infra_dir}/alertmanager/operations.tmpl:/etc/alertmanager/operations.tmpl:ro"
   -v "${temporary_dir}/webhook:/run/secrets/alertmanager_slack_webhook:ro"
   "${image}")
 "${validation[@]}" check-config /etc/alertmanager/alertmanager.yml

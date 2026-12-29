@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import type { InboxItem } from "../src/features/notification/api/inbox.api";
+import type { InboxItem } from "../src/features/notification/lib/inbox-schema";
 import type { AnnouncementDetailResponse } from "../src/shared/types/api";
 
 const inboxPath = "/api/v1/notifications/inbox";
@@ -9,36 +9,76 @@ const unreadDescription = "읽지 않은 알림이 있습니다.";
 const literalName = "확률%_실습";
 const similarName = "확률AB실습";
 
-function notification(id: number, courseName = `빈자리 확인 강의 ${id}`): Extract<InboxItem, { type: "SEAT_OPENED" }> {
-  return { id, type: "SEAT_OPENED", courseName, courseKey: `2026:U211600010:INBOX${id}:01`, availableSeats: 2, occurredAt: detectedAt, readAt: null };
+function notification(
+  id: number,
+  courseName = `빈자리 확인 강의 ${id}`,
+): Extract<InboxItem, { type: "SEAT_OPENED" }> {
+  return {
+    id,
+    type: "SEAT_OPENED",
+    courseName,
+    courseKey: `2026:U211600010:INBOX${id}:01`,
+    availableSeats: 2,
+    occurredAt: detectedAt,
+    readAt: null,
+  };
 }
 
 test("작은 화면에서 빈자리 알림을 읽고 검색하고 새로고침한다", async ({ page, baseURL }) => {
   const newest = notification(31);
-  const items = [newest, ...Array.from({ length: 28 }, (_, index) => notification(30 - index)), notification(2, similarName), notification(1, literalName)];
+  const items = [
+    newest,
+    ...Array.from({ length: 28 }, (_, index) => notification(30 - index)),
+    notification(2, similarName),
+    notification(1, literalName),
+  ];
   let failNextList = false;
-  const subscribedCourses = [{ id: 1, courseKey: newest.courseKey, courseName: "구독 중인 강의", professorName: "담당 교수" }];
+  const subscribedCourses = [
+    { id: 1, courseKey: newest.courseKey, courseName: "구독 중인 강의", professorName: "담당 교수" },
+  ];
 
   await page.setViewportSize({ width: 360, height: 780 });
-  await page.route("**/*", (route) => new URL(route.request().url()).origin === baseURL ? route.continue() : route.abort());
+  await page.route("**/*", (route) =>
+    new URL(route.request().url()).origin === baseURL ? route.continue() : route.abort(),
+  );
   await page.route("**/api/**", (route) => {
     const request = route.request();
     const { pathname, searchParams } = new URL(request.url());
 
     if (pathname === "/api/v1/users/me") {
-      return route.fulfill({ json: { id: 1, name: "테스트 사용자", email: "inbox@example.invalid", role: "USER", onboardingCompleted: true } });
+      return route.fulfill({
+        json: {
+          id: 1,
+          name: "테스트 사용자",
+          email: "inbox@example.invalid",
+          role: "USER",
+          onboardingCompleted: true,
+        },
+      });
     }
     if (pathname === "/api/auth/csrf") return route.fulfill({ json: { token: "test-csrf" } });
     if (pathname === "/api/v1/subscriptions" && request.method() === "GET") {
       return route.fulfill({ json: subscribedCourses });
     }
-    if (pathname === "/api/v1/subscriptions" && request.method() === "DELETE" && request.headers()["x-csrf-token"] === "test-csrf") {
+    if (
+      pathname === "/api/v1/subscriptions" &&
+      request.method() === "DELETE" &&
+      request.headers()["x-csrf-token"] === "test-csrf"
+    ) {
       subscribedCourses.length = 0;
       return route.fulfill({ status: 204 });
     }
     if (pathname === "/api/v1/users/devices") return route.fulfill({ json: [] });
     if (decodeURIComponent(pathname) === `/api/v1/courses/${newest.courseKey}`) {
-      return route.fulfill({ json: { courseKey: newest.courseKey, name: newest.courseName, subjectCode: "INBOX31", classNumber: "01", professor: "담당 교수" } });
+      return route.fulfill({
+        json: {
+          courseKey: newest.courseKey,
+          name: newest.courseName,
+          subjectCode: "INBOX31",
+          classNumber: "01",
+          professor: "담당 교수",
+        },
+      });
     }
     if (pathname.endsWith("/reviews")) return route.fulfill({ json: { content: [], number: 0, last: true } });
     if (pathname.endsWith("/emojis")) return route.fulfill({ json: [] });
@@ -54,16 +94,29 @@ test("작은 화면에서 빈자리 알림을 읽고 검색하고 새로고침�
       const read = searchParams.get("read");
       const keyword = searchParams.get("keyword") ?? "";
       const sort = searchParams.get("sort");
-      const matches = items.filter((item) => item.courseName.includes(keyword) && (
-        read === null || (read === "UNREAD" && item.readAt === null) || (read === "READ" && item.readAt !== null)
-      )).sort((a, b) => {
-        if (sort === "UNREAD_FIRST") {
-          const readOrder = Number(a.readAt !== null) - Number(b.readAt !== null);
-          if (readOrder) return readOrder;
-        }
-        return sort === "OLDEST" ? a.id - b.id : b.id - a.id;
+      const matches = items
+        .filter(
+          (item) =>
+            item.courseName.includes(keyword) &&
+            (read === null ||
+              (read === "UNREAD" && item.readAt === null) ||
+              (read === "READ" && item.readAt !== null)),
+        )
+        .sort((a, b) => {
+          if (sort === "UNREAD_FIRST") {
+            const readOrder = Number(a.readAt !== null) - Number(b.readAt !== null);
+            if (readOrder) return readOrder;
+          }
+          return sort === "OLDEST" ? a.id - b.id : b.id - a.id;
+        });
+      return route.fulfill({
+        json: {
+          content: matches.slice(number * 30, (number + 1) * 30),
+          number,
+          totalPages: Math.ceil(matches.length / 30),
+          totalElements: matches.length,
+        },
       });
-      return route.fulfill({ json: { content: matches.slice(number * 30, (number + 1) * 30), number, totalPages: Math.ceil(matches.length / 30), totalElements: matches.length } });
     }
 
     if (pathname.startsWith(`${inboxPath}/`)) {
@@ -72,7 +125,11 @@ test("작은 화면에서 빈자리 알림을 읽고 검색하고 새로고침�
         newest.readAt ??= readAt;
         return route.fulfill({ status: 204 });
       }
-      if (request.method() === "PATCH" && pathname === `${inboxPath}/read-all` && searchParams.get("view") === "SEAT_ALERTS") {
+      if (
+        request.method() === "PATCH" &&
+        pathname === `${inboxPath}/read-all` &&
+        searchParams.get("view") === "SEAT_ALERTS"
+      ) {
         for (const item of items) item.readAt ??= readAt;
         return route.fulfill({ status: 204 });
       }
@@ -110,7 +167,10 @@ test("작은 화면에서 빈자리 알림을 읽고 검색하고 새로고침�
   await expect(list.getByRole("button", { name: /알림 삭제/ })).toHaveCount(0);
   await expect(newestRow.getByText("빈자리가 2석 생겼어요.")).toBeVisible();
   await expect(newestRow.getByText("빈자리 감지", { exact: true })).toBeVisible();
-  await expect(newestRow.getByText("2026년 11월 12일 09:00", { exact: true })).toHaveAttribute("datetime", detectedAt);
+  await expect(newestRow.getByText("2026년 11월 12일 09:00", { exact: true })).toHaveAttribute(
+    "datetime",
+    detectedAt,
+  );
 
   await filters.getByRole("button", { name: "읽지 않음", exact: true }).click();
   await expect(newestTitle).toBeEnabled();
@@ -147,7 +207,9 @@ test("작은 화면에서 빈자리 알림을 읽고 검색하고 새로고침�
   await sort.click();
   await page.getByRole("option", { name: "오래된 순" }).click();
   await expect(pageOne).toHaveAttribute("aria-current", "page");
-  await expect(list.getByRole("listitem").first().getByRole("button", { name: literalName, exact: true })).toBeVisible();
+  await expect(
+    list.getByRole("listitem").first().getByRole("button", { name: literalName, exact: true }),
+  ).toBeVisible();
   await sort.click();
   await page.getByRole("option", { name: "읽지 않은 알림 먼저" }).click();
   await expect(newestTitle).toHaveCount(0);
@@ -204,23 +266,77 @@ test("작은 화면에서 빈자리 알림을 읽고 검색하고 새로고침�
 
 test("유형별 알림을 열면 읽음으로 바뀌고 관련 화면으로 연결된다", async ({ page, baseURL }) => {
   const messages = [
-    { type: "FEEDBACK_REPLY", label: "문의 답변", title: "문의에 답변이 달렸습니다", message: "문의에 새 답변이 등록됐습니다. 문의 상세에서 답변을 확인해 주세요.", targetId: 21, href: "/feedback/21", available: true },
-    { type: "ANNOUNCEMENT", label: "중요 공지", title: "확인할 수 없는 공지", message: "더 이상 확인할 수 없는 공지입니다.", targetId: 31, href: "/announcements/31", available: false },
-    { type: "DELIVERY_FAILED", label: "알림 발송 실패", title: "이메일 발송 실패", message: "알림 설정에서 이메일을 확인하세요.", targetId: null, href: "/settings", available: true },
-    { type: "DEVICE_REREGISTRATION", label: "기기 재등록", title: "웹 푸시 기기 재등록", message: "이 기기를 다시 등록하세요.", targetId: null, href: "/settings", available: true },
-  ] satisfies Array<Pick<Exclude<InboxItem, { type: "SEAT_OPENED" }>, "type" | "title" | "message" | "targetId" | "available"> & { label: string; href: string }>;
+    {
+      type: "FEEDBACK_REPLY",
+      label: "문의 답변",
+      title: "문의에 답변이 달렸습니다",
+      message: "문의에 새 답변이 등록됐습니다. 문의 상세에서 답변을 확인해 주세요.",
+      targetId: 21,
+      href: "/feedback/21",
+      available: true,
+    },
+    {
+      type: "ANNOUNCEMENT",
+      label: "중요 공지",
+      title: "확인할 수 없는 공지",
+      message: "더 이상 확인할 수 없는 공지입니다.",
+      targetId: 31,
+      href: "/announcements/31",
+      available: false,
+    },
+    {
+      type: "DELIVERY_FAILED",
+      label: "알림 발송 실패",
+      title: "이메일 발송 실패",
+      message: "알림 설정에서 이메일을 확인하세요.",
+      targetId: null,
+      href: "/settings",
+      available: true,
+    },
+    {
+      type: "DEVICE_REREGISTRATION",
+      label: "기기 재등록",
+      title: "웹 푸시 기기 재등록",
+      message: "이 기기를 다시 등록하세요.",
+      targetId: null,
+      href: "/settings",
+      available: true,
+    },
+  ] satisfies Array<
+    Pick<
+      Exclude<InboxItem, { type: "SEAT_OPENED" }>,
+      "type" | "title" | "message" | "targetId" | "available"
+    > & { label: string; href: string }
+  >;
   const items: InboxItem[] = messages.map(({ type, title, message, targetId, available }, index) => ({
-    type, title, message, targetId, available, id: index + 1, occurredAt: detectedAt, readAt: null,
+    type,
+    title,
+    message,
+    targetId,
+    available,
+    id: index + 1,
+    occurredAt: detectedAt,
+    readAt: null,
   }));
   let announcementUnavailable = true;
 
-  await page.route("**/*", (route) => new URL(route.request().url()).origin === baseURL ? route.continue() : route.abort());
+  await page.route("**/*", (route) =>
+    new URL(route.request().url()).origin === baseURL ? route.continue() : route.abort(),
+  );
   await page.route("**/api/**", (route) => {
     const request = route.request();
     const { pathname, searchParams } = new URL(request.url());
 
     if (pathname === "/api/v1/users/me") {
-      return route.fulfill({ json: { id: 1, name: "테스트 사용자", email: "inbox@example.invalid", role: "USER", onboardingCompleted: true } });
+      return route.fulfill({
+        json: {
+          id: 1,
+          name: "테스트 사용자",
+          email: "inbox@example.invalid",
+          role: "USER",
+          onboardingCompleted: true,
+        },
+      });
     }
     if (pathname === "/api/auth/csrf") return route.fulfill({ json: { token: "test-csrf" } });
     if (pathname === "/api/v1/subscriptions") return route.fulfill({ json: [] });
@@ -230,8 +346,11 @@ test("유형별 알림을 열면 읽음으로 바뀌고 관련 화면으로 연�
       const read = searchParams.get("read");
       const content = items.filter((item) => {
         const goesToSeatAlerts = item.type === "SEAT_OPENED" || item.type === "ANNOUNCEMENT";
-        return seatAlerts === goesToSeatAlerts && (!type || item.type === type)
-          && (!read || (read === "UNREAD") === (item.readAt === null));
+        return (
+          seatAlerts === goesToSeatAlerts &&
+          (!type || item.type === type) &&
+          (!read || (read === "UNREAD") === (item.readAt === null))
+        );
       });
       return route.fulfill({ json: { content, number: 0, totalPages: 1, totalElements: content.length } });
     }
@@ -241,10 +360,19 @@ test("유형별 알림을 열면 읽음으로 바뀌고 관련 화면으로 연�
       return route.fulfill({ status: 204 });
     }
     if (pathname === "/api/v1/announcements/31" && !announcementUnavailable) {
-      return route.fulfill({ json: {
-        id: 31, title: "복원된 공지", content: "복원된 본문", published: true, pinned: false,
-        createdAt: detectedAt, updatedAt: readAt, firstPublishedAt: detectedAt, deletedAt: null,
-      } });
+      return route.fulfill({
+        json: {
+          id: 31,
+          title: "복원된 공지",
+          content: "복원된 본문",
+          published: true,
+          pinned: false,
+          createdAt: detectedAt,
+          updatedAt: readAt,
+          firstPublishedAt: detectedAt,
+          deletedAt: null,
+        },
+      });
     }
 
     return route.fulfill({ status: 404, json: {} });
@@ -262,12 +390,18 @@ test("유형별 알림을 열면 읽음으로 바뀌고 관련 화면으로 연�
   await expect(preview.getByText("확인할 수 없는 공지", { exact: true })).toHaveCount(0);
   await page.keyboard.press("Escape");
   await filter.press("Space");
-  await expect(page.getByRole("listbox").getByRole("option"))
-    .toHaveText(["모든 알림 유형", "문의 답변", "알림 발송 실패", "기기 재등록"]);
+  await expect(page.getByRole("listbox").getByRole("option")).toHaveText([
+    "모든 알림 유형",
+    "문의 답변",
+    "알림 발송 실패",
+    "기기 재등록",
+  ]);
   await page.keyboard.press("Escape");
 
   for (const message of messages) {
-    await page.getByRole("tab", { name: message.type === "ANNOUNCEMENT" ? "빈자리 알림" : "알림함", exact: true }).click();
+    await page
+      .getByRole("tab", { name: message.type === "ANNOUNCEMENT" ? "빈자리 알림" : "알림함", exact: true })
+      .click();
     await filter.press("Space");
     await page.getByRole("option", { name: message.label, exact: true }).click();
     await expect(filter).toBeFocused();
@@ -300,18 +434,35 @@ test("유형별 알림을 열면 읽음으로 바뀌고 관련 화면으로 연�
 test("관리자는 처음 공개할 때 알림을 선택하고 삭제한 공지를 복원할 수 있다", async ({ page, baseURL }) => {
   const adminPath = "/api/v1/admin/announcements";
   let announcement: AnnouncementDetailResponse = {
-    id: 1, title: "작성 중인 공지", content: "공지 본문", published: false, pinned: false,
-    createdAt: detectedAt, updatedAt: detectedAt, firstPublishedAt: null, deletedAt: null,
+    id: 1,
+    title: "작성 중인 공지",
+    content: "공지 본문",
+    published: false,
+    pinned: false,
+    createdAt: detectedAt,
+    updatedAt: detectedAt,
+    firstPublishedAt: null,
+    deletedAt: null,
   };
 
-  await page.route("**/*", (route) => new URL(route.request().url()).origin === baseURL ? route.continue() : route.abort());
+  await page.route("**/*", (route) =>
+    new URL(route.request().url()).origin === baseURL ? route.continue() : route.abort(),
+  );
   await page.route("**/api/**", (route) => {
     const request = route.request();
     const { pathname, searchParams } = new URL(request.url());
     const method = request.method();
 
     if (pathname === "/api/v1/users/me") {
-      return route.fulfill({ json: { id: 1, name: "테스트 관리자", email: "admin@example.invalid", role: "ADMIN", onboardingCompleted: true } });
+      return route.fulfill({
+        json: {
+          id: 1,
+          name: "테스트 관리자",
+          email: "admin@example.invalid",
+          role: "ADMIN",
+          onboardingCompleted: true,
+        },
+      });
     }
     if (pathname === "/api/auth/csrf") return route.fulfill({ json: { token: "test-csrf" } });
     if (pathname === adminPath && method === "GET") {
@@ -347,7 +498,9 @@ test("관리자는 처음 공개할 때 알림을 선택하고 삭제한 공지�
   await page.getByRole("switch", { name: "공개", exact: true }).click();
   await expect(notify).not.toBeChecked();
   await notify.click();
-  const publication = page.waitForRequest((request) => new URL(request.url()).pathname === `${adminPath}/1` && request.method() === "PUT");
+  const publication = page.waitForRequest(
+    (request) => new URL(request.url()).pathname === `${adminPath}/1` && request.method() === "PUT",
+  );
   await page.getByRole("button", { name: "공지 수정" }).click();
   expect((await publication).postDataJSON()).toMatchObject({ published: true, notify: true });
   await expect(page.getByText("공지사항을 수정했습니다.")).toBeVisible();

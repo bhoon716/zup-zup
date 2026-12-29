@@ -1,101 +1,20 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import * as reviewApi from "@/features/review/api/review.api";
-import { getReviewScopeKey } from "@/shared/lib/course";
+import { toggleEmojiStats } from "../lib/emoji-stats";
+import { reviewKey, saveReviewToCache } from "../lib/review-cache";
 import type {
-  Course,
   EmojiReviewResponse,
   ReviewCreateRequest,
   ReviewResponse,
   ReviewUpdateRequest,
 } from "@/shared/types/api";
 
-const sortEmojiStats = (items: EmojiReviewResponse[]) =>
-  [...items].sort((left, right) => {
-    if (right.count !== left.count) {
-      return right.count - left.count;
-    }
-
-    return left.emoji.localeCompare(right.emoji);
-  });
-
-type CourseInfiniteCache = {
-  pages: Array<{
-    content: Course[];
-    last: boolean;
-    number: number;
-  }>;
-  pageParams: unknown[];
-};
-
-const updateCourseReviewStats = (course: Course, previousRating: number | null, nextRating: number) => {
-  const currentCount = course.reviewCount ?? 0;
-  const currentAverage = course.averageRating ?? 0;
-
-  if (previousRating === null) {
-    const nextCount = currentCount + 1;
-    const nextAverage = nextCount > 0 ? ((currentAverage * currentCount) + nextRating) / nextCount : nextRating;
-    return {
-      ...course,
-      averageRating: nextAverage,
-      reviewCount: nextCount,
-      isReviewed: true,
-    };
-  }
-
-  const nextAverage = currentCount > 0
-    ? ((currentAverage * currentCount) - previousRating + nextRating) / currentCount
-    : nextRating;
-
-  return {
-    ...course,
-    averageRating: nextAverage,
-    reviewCount: currentCount,
-    isReviewed: true,
-  };
-};
-
-const withReviewStats = (course: Course, updatedCourse: Course): Course => ({
-  ...course,
-  averageRating: updatedCourse.averageRating,
-  reviewCount: updatedCourse.reviewCount,
-  isReviewed: updatedCourse.isReviewed,
-});
-
-const updateCourseLists = (current: unknown, updatedCourse: Course) => {
-  if (!current || typeof current !== "object" || !("pages" in current) || !Array.isArray((current as CourseInfiniteCache).pages)) {
-    return current;
-  }
-
-  const cache = current as CourseInfiniteCache;
-  const updatedScopeKey = getReviewScopeKey(updatedCourse);
-
-  return {
-    ...cache,
-    pages: cache.pages.map((page) => ({
-      ...page,
-      content: page.content.map((course) =>
-        getReviewScopeKey(course) === updatedScopeKey ? withReviewStats(course, updatedCourse) : course
-      ),
-    })),
-  };
-};
-
-const updateCourseDetailCaches = (queryClient: ReturnType<typeof useQueryClient>, updatedCourse: Course) => {
-  const updatedScopeKey = getReviewScopeKey(updatedCourse);
-
-  queryClient.getQueriesData<Course>({ queryKey: ["course-detail"] }).forEach(([queryKey, currentCourse]) => {
-    if (!currentCourse || getReviewScopeKey(currentCourse) !== updatedScopeKey) {
-      return;
-    }
-
-    queryClient.setQueryData(queryKey, withReviewStats(currentCourse, updatedCourse));
-  });
-};
+const emojiKey = (scope: string) => ["course-emojis", scope] as const;
 
 export const useReviews = (reviewScopeKey: string, courseKey: string, enabled = true) => {
   return useQuery<ReviewResponse | null>({
-    queryKey: ["review", reviewScopeKey],
+    queryKey: reviewKey(reviewScopeKey),
     queryFn: async () => {
       const response = await reviewApi.getReviews(courseKey, 0);
       const review = response.content[0];
@@ -110,19 +29,7 @@ export const useCreateReview = (reviewScopeKey: string, courseKey: string) => {
   return useMutation({
     mutationFn: (request: ReviewCreateRequest) => reviewApi.createReview(courseKey, request),
 
-    onSuccess: (response) => {
-      const previousReview = queryClient.getQueryData<ReviewResponse | null>(["review", reviewScopeKey]);
-      const previousCourse = queryClient.getQueryData<Course>(["course-detail", courseKey]);
-
-      queryClient.setQueryData(["review", reviewScopeKey], response);
-
-      if (previousCourse) {
-        const updatedCourse = updateCourseReviewStats(previousCourse, previousReview?.rating ?? null, response.rating);
-        queryClient.setQueryData(["course-detail", courseKey], updatedCourse);
-        queryClient.setQueriesData({ queryKey: ["courses"] }, (current) => updateCourseLists(current, updatedCourse));
-        updateCourseDetailCaches(queryClient, updatedCourse);
-      }
-    },
+    onSuccess: (response) => saveReviewToCache(queryClient, reviewScopeKey, courseKey, response),
   });
 };
 
@@ -132,62 +39,32 @@ export const useUpdateReview = (reviewScopeKey: string, courseKey: string) => {
     mutationFn: ({ reviewId, request }: { reviewId: number; request: ReviewUpdateRequest }) =>
       reviewApi.updateReview(reviewId, request),
 
-    onSuccess: (response) => {
-      const previousReview = queryClient.getQueryData<ReviewResponse | null>(["review", reviewScopeKey]);
-      const previousCourse = queryClient.getQueryData<Course>(["course-detail", courseKey]);
-
-      queryClient.setQueryData(["review", reviewScopeKey], response);
-
-      if (previousCourse) {
-        const updatedCourse = updateCourseReviewStats(previousCourse, previousReview?.rating ?? null, response.rating);
-        queryClient.setQueryData(["course-detail", courseKey], updatedCourse);
-        queryClient.setQueriesData({ queryKey: ["courses"] }, (current) => updateCourseLists(current, updatedCourse));
-        updateCourseDetailCaches(queryClient, updatedCourse);
-      }
-    },
+    onSuccess: (response) => saveReviewToCache(queryClient, reviewScopeKey, courseKey, response),
   });
 };
 
 export const useCourseEmojis = (reviewScopeKey: string, courseKey: string) => {
   return useQuery({
-    queryKey: ["course-emojis", reviewScopeKey],
-    queryFn: async () => {
-      const response = await reviewApi.getCourseEmojis(courseKey);
-      return response;
-    },
+    queryKey: emojiKey(reviewScopeKey),
+    queryFn: () => reviewApi.getCourseEmojis(courseKey),
     enabled: !!reviewScopeKey && !!courseKey,
   });
 };
 
 export const useToggleCourseEmoji = (reviewScopeKey: string, courseKey: string) => {
   const queryClient = useQueryClient();
+  const queryKey = emojiKey(reviewScopeKey);
   return useMutation({
     mutationFn: (emoji: string) => reviewApi.toggleCourseEmoji(courseKey, emoji),
 
     onMutate: async (emoji: string) => {
-      await queryClient.cancelQueries({ queryKey: ["course-emojis", reviewScopeKey] });
+      await queryClient.cancelQueries({ queryKey });
 
-      const previousEmojis = queryClient.getQueryData<EmojiReviewResponse[]>(["course-emojis", reviewScopeKey]);
+      const previousEmojis = queryClient.getQueryData<EmojiReviewResponse[]>(queryKey);
 
-      queryClient.setQueryData<EmojiReviewResponse[]>(["course-emojis", reviewScopeKey], (current = []) => {
-        const next = new Map(current.map((item) => [item.emoji, { ...item }]));
-        const existing = next.get(emoji);
-
-        if (existing?.isMine) {
-          const count = existing.count - 1;
-          if (count <= 0) {
-            next.delete(emoji);
-          } else {
-            next.set(emoji, { ...existing, count, isMine: false });
-          }
-        } else if (existing) {
-          next.set(emoji, { ...existing, count: existing.count + 1, isMine: true });
-        } else {
-          next.set(emoji, { emoji, count: 1, isMine: true });
-        }
-
-        return sortEmojiStats([...next.values()].filter((item) => item.count > 0));
-      });
+      queryClient.setQueryData<EmojiReviewResponse[]>(queryKey, (current = []) =>
+        toggleEmojiStats(current, emoji),
+      );
 
       return { previousEmojis };
     },
@@ -195,10 +72,9 @@ export const useToggleCourseEmoji = (reviewScopeKey: string, courseKey: string) 
     onError: (_error, _emoji, context) => {
       if (!context) return;
 
-      queryClient.setQueryData(["course-emojis", reviewScopeKey], context.previousEmojis);
+      queryClient.setQueryData(queryKey, context.previousEmojis);
     },
 
-    onSettled: () =>
-      queryClient.invalidateQueries({ queryKey: ["course-emojis", reviewScopeKey] }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey }),
   });
 };

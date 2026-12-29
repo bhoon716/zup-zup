@@ -37,15 +37,11 @@ export function MultiSelectFilter({
   const contentId = `${safeBase}-content`;
 
   const toggleOption = (value: string) => {
-    const newSelected = selected.includes(value)
-      ? selected.filter((s) => s !== value)
-      : [...selected, value];
+    const newSelected = selected.includes(value) ? selected.filter((s) => s !== value) : [...selected, value];
     onChange(newSelected);
   };
 
-  const selectedLabels = options
-    .filter((o) => selected.includes(o.value))
-    .map((o) => o.label);
+  const selectedLabels = options.filter((o) => selected.includes(o.value)).map((o) => o.label);
 
   return (
     <div className={cn("grid gap-2", className)}>
@@ -65,7 +61,12 @@ export function MultiSelectFilter({
             <ChevronDown className="h-4 w-4 shrink-0 opacity-50" />
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent id={contentId} aria-labelledby={triggerId} className="w-56 max-h-[300px] overflow-y-auto" align="start">
+        <DropdownMenuContent
+          id={contentId}
+          aria-labelledby={triggerId}
+          className="w-56 max-h-[300px] overflow-y-auto"
+          align="start"
+        >
           {options.map((option) => (
             <DropdownMenuItem
               key={option.value}
@@ -75,9 +76,7 @@ export function MultiSelectFilter({
               onClick={() => toggleOption(option.value)}
               className={cn(
                 "flex items-center gap-2 rounded-sm px-2 py-2 text-sm outline-hidden select-none",
-                selected.includes(option.value)
-                  ? "bg-primary/5 text-foreground"
-                  : "text-foreground",
+                selected.includes(option.value) ? "bg-primary/5 text-foreground" : "text-foreground",
               )}
             >
               <span

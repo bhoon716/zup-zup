@@ -91,7 +91,10 @@ describe("SearchPage", () => {
 
   it.each([
     { condition: { isWishedOnly: true }, label: "찜" },
-    { condition: { selectedSchedules: [{ dayOfWeek: "월", startTime: "09:00", endTime: "10:00" }] }, label: "개인 공강" },
+    {
+      condition: { selectedSchedules: [{ dayOfWeek: "월", startTime: "09:00", endTime: "10:00" }] },
+      label: "개인 공강",
+    },
   ])("$label 필터는 공개 강의 예외를 끄고 초기화 시 복구한다", ({ condition }) => {
     render(<SearchPage />);
     expect(mockCourseTable.mock.lastCall?.[0].unmaskPublicCourseInfo).toBe(true);
@@ -146,7 +149,7 @@ describe("SearchPage", () => {
       expect.objectContaining({
         initialUser: mockAuthState.user,
         skipPersonalFetch: false,
-      })
+      }),
     );
   });
 
@@ -165,7 +168,7 @@ describe("SearchPage", () => {
       expect.objectContaining({
         initialUser: null,
         skipPersonalFetch: true,
-      })
+      }),
     );
   });
 

@@ -13,11 +13,11 @@ export default function TermsPage() {
             <ChevronLeft className="w-4 h-4" /> 홈으로 돌아가기
           </Button>
         </Link>
-        
+
         <div className="bg-white dark:bg-gray-900 rounded-[2.5rem] border border-border/40 p-8 md:p-12 shadow-sm space-y-8">
           <header className="space-y-2 border-b border-border/40 pb-6">
             <div className="flex items-center gap-2 text-primary font-black text-xs uppercase tracking-widest mb-2">
-               <ShieldAlert className="w-4 h-4" /> 약관 안내
+              <ShieldAlert className="w-4 h-4" /> 약관 안내
             </div>
             <h1 className="text-3xl font-black tracking-tight">서비스 이용약관 및 면책 조항</h1>
           </header>
@@ -25,7 +25,9 @@ export default function TermsPage() {
           <section className="space-y-4">
             <h2 className="text-xl font-bold text-primary">1. 목적 및 비영리 정책</h2>
             <p className="text-sm text-muted-foreground leading-relaxed">
-              &apos;줍줍&apos;은 전북대학교 학생들을 위한 공익적 목적으로 개발된 <strong>비영리 서비스</strong>입니다. 본 서비스는 어떠한 영리 활동도 수행하지 않으며, 학생들의 수강신청 편의를 돕는 것을 유일한 목적으로 합니다.
+              {"'줍줍'은 전북대학교 학생들을 위한 공익적 목적으로 개발된 "}
+              <strong>비영리 서비스</strong>입니다. 본 서비스는 어떠한 영리 활동도 수행하지 않으며, 학생들의
+              수강신청 편의를 돕는 것을 유일한 목적으로 합니다.
             </p>
           </section>
 
@@ -47,14 +49,16 @@ export default function TermsPage() {
           <section className="space-y-4">
             <h2 className="text-xl font-bold">3. 사용자의 의무</h2>
             <p className="text-sm text-muted-foreground leading-relaxed">
-              사용자는 본 서비스를 이용함에 있어 학교의 공식 학칙 및 수강신청 관련 규정을 준수해야 합니다. 서비스에 과도한 부하를 주거나 비정상적인 방법으로 이용하는 행위는 금지됩니다.
+              사용자는 본 서비스를 이용함에 있어 학교의 공식 학칙 및 수강신청 관련 규정을 준수해야 합니다.
+              서비스에 과도한 부하를 주거나 비정상적인 방법으로 이용하는 행위는 금지됩니다.
             </p>
           </section>
 
           <section className="space-y-4">
             <h2 className="text-xl font-bold">4. 데이터 출처</h2>
             <p className="text-sm text-muted-foreground leading-relaxed">
-              본 서비스에서 제공하는 모든 강의 정보 및 빈자리 데이터의 원 출처는 <strong>전북대학교 오아시스(Oasis)</strong>이며, 모든 저작권 및 권한은 학교 본부에 있습니다.
+              {"본 서비스에서 제공하는 모든 강의 정보 및 빈자리 데이터의 원 출처는 "}
+              <strong>전북대학교 오아시스(Oasis)</strong>이며, 모든 저작권 및 권한은 학교 본부에 있습니다.
             </p>
           </section>
 

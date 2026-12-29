@@ -1,7 +1,7 @@
-import { TimetableResponse, CustomScheduleTimeResponse } from '@/shared/types/api';
-import { formatDayOfWeek, formatClassroom } from '@/shared/lib/formatters';
+import type { TimetableResponse, CustomScheduleTimeResponse } from "@/shared/types/api";
+import { formatDayOfWeek, formatClassroom } from "@/shared/lib/formatters";
 
-export const WEEK_DAYS = ['월', '화', '수', '목', '금', '토', '일'] as const;
+export const WEEK_DAYS = ["월", "화", "수", "목", "금", "토", "일"] as const;
 const WEEK_DAY_ORDER = new Map(WEEK_DAYS.map((day, index) => [day, index]));
 
 function getWeekDayOrder(day: string): number {
@@ -11,7 +11,7 @@ function getWeekDayOrder(day: string): number {
 export interface RenderingBlock {
   key: string;
   id: number | string;
-  type: 'course' | 'custom';
+  type: "course" | "custom";
   title: string;
   subTitle?: string;
   dayOfWeek: string;
@@ -23,34 +23,33 @@ export interface RenderingBlock {
   credits?: string;
   courseKey?: string;
   isOverlap?: boolean;
-  overlapRegions?: { 
-    startTime: string; 
+  overlapRegions?: {
+    startTime: string;
     endTime: string;
     overlappingBlocks: { title: string; subTitle?: string }[];
   }[];
 }
 
 const COURSE_COLORS = [
-  '#ef4444',
-  '#3b82f6',
-  '#10b981',
-  '#f59e0b',
-  '#8b5cf6',
-  '#f43f5e',
-  '#06b6d4',
-  '#84cc16',
-  '#f97316',
-  '#6366f1',
-  '#14b8a6',
-  '#ec4899',
-  '#eab308',
-  '#0ea5e9',
-  '#d946ef',
-  '#22c55e',
+  "#ef4444",
+  "#3b82f6",
+  "#10b981",
+  "#f59e0b",
+  "#8b5cf6",
+  "#f43f5e",
+  "#06b6d4",
+  "#84cc16",
+  "#f97316",
+  "#6366f1",
+  "#14b8a6",
+  "#ec4899",
+  "#eab308",
+  "#0ea5e9",
+  "#d946ef",
+  "#22c55e",
 ];
 
 export const getCourseColor = (courseId: string | number): string => {
-
   const str = String(courseId);
   let hash = 0;
   for (let i = 0; i < str.length; i++) {
@@ -61,14 +60,11 @@ export const getCourseColor = (courseId: string | number): string => {
 };
 
 export const getTimeInMinutes = (timeStr: string): number => {
-  const [h, m] = timeStr.split(':').map(Number);
+  const [h, m] = timeStr.split(":").map(Number);
   return h * 60 + m;
 };
 
-export const isOverlapping = (
-  s1: string, e1: string,
-  s2: string, e2: string
-): boolean => {
+export const isOverlapping = (s1: string, e1: string, s2: string, e2: string): boolean => {
   const start1 = getTimeInMinutes(s1);
   const end1 = getTimeInMinutes(e1);
   const start2 = getTimeInMinutes(s2);
@@ -85,7 +81,7 @@ export const getRenderingBlocks = (timetable: TimetableResponse): RenderingBlock
       flattened.push({
         key: `course-${entry.courseKey}-${idx}`,
         id: entry.courseKey,
-        type: 'course',
+        type: "course",
         title: entry.name,
         subTitle: entry.professor,
         dayOfWeek: formatDayOfWeek(schedule.dayOfWeek),
@@ -105,7 +101,7 @@ export const getRenderingBlocks = (timetable: TimetableResponse): RenderingBlock
       flattened.push({
         key: `custom-${schedule.id}-${slot.id}`,
         id: schedule.id,
-        type: 'custom',
+        type: "custom",
         title: schedule.title,
         subTitle: schedule.professor,
         dayOfWeek: formatDayOfWeek(slot.dayOfWeek),
@@ -168,8 +164,8 @@ export const getRenderingBlocks = (timetable: TimetableResponse): RenderingBlock
       return isOverlapping(block.startTime, block.endTime, other.startTime, other.endTime);
     });
 
-    const overlapRegions: { 
-      startTime: string; 
+    const overlapRegions: {
+      startTime: string;
       endTime: string;
       overlappingBlocks: { title: string; subTitle?: string }[];
     }[] = [];
@@ -190,12 +186,10 @@ export const getRenderingBlocks = (timetable: TimetableResponse): RenderingBlock
           const endHour = Math.floor(overlapEnd / 60);
           const endMin = overlapEnd % 60;
 
-          const overlapStartTime = `${String(startHour).padStart(2, '0')}:${String(startMin).padStart(2, '0')}`;
-          const overlapEndTime = `${String(endHour).padStart(2, '0')}:${String(endMin).padStart(2, '0')}`;
+          const overlapStartTime = `${String(startHour).padStart(2, "0")}:${String(startMin).padStart(2, "0")}`;
+          const overlapEndTime = `${String(endHour).padStart(2, "0")}:${String(endMin).padStart(2, "0")}`;
           const regionKey = `${overlapStartTime}-${overlapEndTime}`;
-          const existingRegion = overlapRegions.find(
-            r => `${r.startTime}-${r.endTime}` === regionKey
-          );
+          const existingRegion = overlapRegions.find((r) => `${r.startTime}-${r.endTime}` === regionKey);
 
           if (existingRegion) {
             existingRegion.overlappingBlocks.push({
@@ -203,29 +197,32 @@ export const getRenderingBlocks = (timetable: TimetableResponse): RenderingBlock
               subTitle: other.subTitle,
             });
           } else {
-
             overlapRegions.push({
               startTime: overlapStartTime,
               endTime: overlapEndTime,
-              overlappingBlocks: [{
-                title: other.title,
-                subTitle: other.subTitle,
-              }],
+              overlappingBlocks: [
+                {
+                  title: other.title,
+                  subTitle: other.subTitle,
+                },
+              ],
             });
           }
         }
       });
     }
 
-    return { 
-      ...block, 
+    return {
+      ...block,
       isOverlap: overlappingBlocks.length > 0,
       overlapRegions: overlapRegions.length > 0 ? overlapRegions : undefined,
     };
   });
 };
 
-export function mergeAdjacentSchedules(schedules: CustomScheduleTimeResponse[]): CustomScheduleTimeResponse[] {
+export function mergeAdjacentSchedules(
+  schedules: CustomScheduleTimeResponse[],
+): CustomScheduleTimeResponse[] {
   const merged: CustomScheduleTimeResponse[] = [];
   const sorted = [...schedules].sort((a, b) => {
     const dayA = formatDayOfWeek(a.dayOfWeek);

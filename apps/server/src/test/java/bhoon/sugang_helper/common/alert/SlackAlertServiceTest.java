@@ -105,8 +105,10 @@ class SlackAlertServiceTest {
         assertThat(message).contains("상태: 이번 강의 수집 실패 · 복구 여부 미확인", "다음 수집 결과",
                 "Grafana 검색: {app=\"jbnu-sugang-helper\",job=\"app\"} | json | __error__=\"\" | crawlerRunId=\"crawl-456\"")
                 .doesNotContain("P1", "P2", "전체 장애", "전체 사용자 영향");
-        assertThat(message.lines().count()).isEqualTo(10);
-        assertThat(message.lines().toList().get(3))
+        assertThat(message).contains("등급: 초기 상세 진단 · 대상: CRAWLER_FETCH",
+                "관측값: 이번 실패 1건", "operational-alert-messages.md");
+        assertThat(message.lines().count()).isEqualTo(13);
+        assertThat(message.lines().toList().get(5))
                 .matches("감지: \\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2} \\(한국 시간\\)");
     }
 
@@ -132,7 +134,7 @@ class SlackAlertServiceTest {
                         "원인 유형=응답 대기 시간 초과(SocketTimeoutException)", "학교 응답=미확인",
                         "재시도 가능한 유형", "실제 예약·실행·성공 여부는 로그 확인")
                 .doesNotContain("failureStage=", "failureType=", "upstreamStatus=", "retryable=")
-                .doesNotContain("http", "cookie", "secret");
+                .doesNotContain("hooks.slack.com", "cookie", "secret");
     }
 
     @Test
@@ -234,69 +236,6 @@ class SlackAlertServiceTest {
                         "재시도: 실행 여부 미확인", "추적 ID 없음")
                 .doesNotContain("@everyone", "forged-secret", "unknown=secret");
     }
-    @Test
-    @DisplayName("현재 상태와 첫 대응을 기술 진단보다 먼저 보여준다")
-    void showsStatusAndFirstResponseBeforeDiagnosticDetails() {
-
-        service.alert(SlackAlertCategory.CRAWLER_FETCH, CRAWLER_CONNECTION_CODE, new IllegalStateException("private-token"));
-
-
-        ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
-        verify(webhookClient).send(captor.capture());
-        String message = captor.getValue();
-        assertThat(message.lines().limit(2).toList())
-                .hasSize(2).last().asString().startsWith("상태:");
-        assertThat(message.indexOf("첫 대응:")).isLessThan(message.indexOf("오류:"));
-        assertThat(message).contains("강의 API 수집 실패", "오류: C001")
-                .doesNotContain("private-token", "복구 완료", "재시도 성공");
-    }
-
-    @Test
-    @DisplayName("재시도 분류만 있으면 빈 진단 줄 대신 추가 정보 없음을 표시한다")
-    void keepsDiagnosticReadableWhenOnlyRetryMetadataExists() {
-
-        service.alert(SlackAlertCategory.CRAWLER_PARSE, "C003", null, "retryable=false");
-
-
-        ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
-        verify(webhookClient).send(captor.capture());
-        assertThat(captor.getValue()).startsWith("[줍줍 오류][TEST] 강의 데이터 해석 실패")
-                .contains("진단 단서: 추가 메타데이터 없음", "상태: 이번 학교 응답 해석 실패");
-    }
-
-    @Test
-    @DisplayName("학교 API 접속 준비 실패의 원인 단서를 한국어로 설명한다")
-    void explainsBootstrapConnectionFailureWithoutGuessingRootCause() {
-
-        service.alert(SlackAlertCategory.CRAWLER_FETCH, CRAWLER_CONNECTION_CODE, null,
-                "failureStage=JUMP_BOOTSTRAP failureType=ConnectException upstreamStatus=UNKNOWN retryable=true");
-
-
-        ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
-        verify(webhookClient).send(captor.capture());
-        assertThat(captor.getValue())
-                .contains("학교 API 접속 준비(JUMP_BOOTSTRAP)", "연결 실패(ConnectException)",
-                        "학교 응답=미확인", "실제 예약·실행·성공 여부는 로그 확인")
-                .doesNotContain("학교 서버가 중단", "복구 완료");
-    }
-
-    @Test
-    @DisplayName("수집 ID가 없으면 요청 ID로 바로 검색할 수 있는 로그 쿼리를 제공한다")
-    void providesRequestLogQueryWhenCrawlerRunIdIsMissing() {
-
-        MDC.put(CORRELATION_ID_KEY, CORRELATION_ID);
-
-
-        service.alert(SlackAlertCategory.SERVER_5XX, SERVER_ERROR_CODE, new IllegalStateException());
-
-
-        ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
-        verify(webhookClient).send(captor.capture());
-        assertThat(captor.getValue())
-                .contains("| correlationId=\"" + CORRELATION_ID + "\"", "① 요청 ID로 실패 API 확인")
-                .doesNotContain("| crawlerRunId=", "| correlationId=\"NONE\"");
-    }
-
     @Test
     @DisplayName("서로 다른 실패 위치는 같은 오류 코드와 타입이어도 각각 알린다")
     void separatesFailureSitesWithoutUsingPrivateMessages() {

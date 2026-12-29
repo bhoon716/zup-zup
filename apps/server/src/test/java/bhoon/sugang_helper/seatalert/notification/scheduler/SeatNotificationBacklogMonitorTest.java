@@ -51,6 +51,7 @@ class SeatNotificationBacklogMonitorTest {
     void startsUnknownUntilTheDatabaseHasBeenRead() {
 
         assertThat(registry.get(DEPTH).tag(CHANNEL_TAG, EMAIL_CHANNEL).gauge().value()).isEqualTo(-1);
+        assertThat(registry.get("notification.outbox.dlq").tag(CHANNEL_TAG, EMAIL_CHANNEL).counter().count()).isZero();
         assertThat(registry.get(HEALTHY).gauge().value()).isZero();
         assertThat(registry.get(LAST_SUCCESS).gauge().value()).isZero();
     }
@@ -65,8 +66,12 @@ class SeatNotificationBacklogMonitorTest {
         when(backlog.getDepth()).thenReturn(42L);
         when(backlog.getOldestReadyAt()).thenReturn(readyAt);
         when(deliveryRepository.findReadyBacklog(eq(SeatNotificationDeliveryStatus.PENDING),
-                eq(SeatNotificationDeliveryStatus.PROCESSING), any())).thenReturn(List.of(backlog));
-        when(outboxRepository.countByStatus(SeatNotificationOutboxStatus.PENDING)).thenReturn(7L);
+                eq(SeatNotificationDeliveryStatus.PROCESSING), eq(SeatNotificationDeliveryStatus.DLQ), any())).thenReturn(List.of(backlog));
+        var pending = mock(SeatNotificationOutboxRepository.PendingBacklog.class);
+        when(pending.getDepth()).thenReturn(7L);
+        when(pending.getOldestPendingAt()).thenReturn(readyAt);
+        when(backlog.getDeadLettered()).thenReturn(3L);
+        when(outboxRepository.findPendingBacklog(SeatNotificationOutboxStatus.PENDING)).thenReturn(pending);
 
 
         monitor.refresh();
@@ -78,6 +83,9 @@ class SeatNotificationBacklogMonitorTest {
                 .tag(CHANNEL_TAG, EMAIL_CHANNEL).gauge().value())
                 .isEqualTo(readyAt.atZone(ZoneId.systemDefault()).toEpochSecond());
         assertThat(registry.get("notification.outbox.materialization.pending").gauge().value()).isEqualTo(7);
+        assertThat(registry.get("notification.outbox.dlq.unresolved").tag(CHANNEL_TAG, EMAIL_CHANNEL).gauge().value()).isEqualTo(3);
+        assertThat(registry.get("notification.outbox.materialization.oldest.pending.timestamp.seconds").gauge().value())
+                .isEqualTo(readyAt.atZone(ZoneId.systemDefault()).toEpochSecond());
         assertThat(registry.get(LAST_SUCCESS).gauge().value()).isPositive();
         assertThat(registry.get(HEALTHY).gauge().value()).isEqualTo(1);
     }
@@ -86,9 +94,9 @@ class SeatNotificationBacklogMonitorTest {
     @DisplayName("DB 조회 실패는 이전 숫자를 무효화하고 마지막 성공 시각은 보존한다")
     void invalidatesOldValuesWhenEitherDatabaseReadFails() {
 
-        when(deliveryRepository.findReadyBacklog(any(), any(), any())).thenReturn(List.of());
-        when(outboxRepository.countByStatus(SeatNotificationOutboxStatus.PENDING))
-                .thenReturn(0L).thenThrow(new IllegalStateException("password=private-secret"));
+        when(deliveryRepository.findReadyBacklog(any(), any(), any(), any())).thenReturn(List.of());
+        when(outboxRepository.findPendingBacklog(SeatNotificationOutboxStatus.PENDING))
+                .thenReturn(mock(SeatNotificationOutboxRepository.PendingBacklog.class)).thenThrow(new IllegalStateException("password=private-secret"));
         monitor.refresh();
         double checkedAt = registry.get(LAST_SUCCESS).gauge().value();
 

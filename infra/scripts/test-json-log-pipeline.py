@@ -55,7 +55,17 @@ def write_fixtures(directory, marker, trace_id):
 ''')
     (directory / "config.alloy").write_text(config)
     (directory / "fixture.log").write_text("\n".join(json.dumps(e) for e in events) + "\n" + legacy + "\n")
-    return events
+    health_events = [
+        {"timestamp": timestamp, "level": "INFO", "event": "https_probe", "endpoint": "web",
+         "status_code": 200, "duration_seconds": 0.1, "curl_exit": 0, "success": 1},
+        {"timestamp": timestamp, "level": "WARN", "event": "https_probe", "endpoint": "api",
+         "status_code": 0, "duration_seconds": 7.0, "curl_exit": 28, "success": 0},
+    ]
+    expired = {**health_events[0], "timestamp": (
+        datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=31)).isoformat()}
+    (directory / "zupzup-https-probe-e2e.jsonl").write_text(
+        "\n".join(json.dumps(event) for event in [expired, *health_events]) + "\n")
+    return events, health_events
 
 
 def start_pipeline(prefix, marker, directory, images):
@@ -73,7 +83,9 @@ def start_pipeline(prefix, marker, directory, images):
            images["loki"], "-config.file=/etc/loki/config.yaml")
     docker("run", "-d", "--rm", "--name", prefix + "-alloy", "--network", prefix,
            "-v", f"{directory}/config.alloy:/etc/alloy/config.alloy:ro",
-           images["alloy"], "run", "/etc/alloy/config.alloy", "--storage.path=/tmp/alloy")
+           "-v", f"{directory}:/var/lib/sugang-helper-host-jobs:ro",
+           images["alloy"], "run", "/etc/alloy/config.alloy", "--storage.path=/tmp/alloy",
+           "--server.http.listen-addr=0.0.0.0:12345")
     docker("run", "-d", "--rm", "--name", prefix + "-fixture", "--network", prefix,
            "--label", "com.docker.compose.project=sugang-helper",
            "--label", "com.docker.compose.service=app", "--label", f"zup_log_e2e={marker}",
@@ -153,26 +165,26 @@ def verify_pipeline(prefix, probe_image, trace_id, events):
     print("JSON pipeline E2E passed: 2 JSON events, escaped stack, field search, legacy trace, no ID labels")
 
 
-def verify_trace_pattern():
-    trace_query = TRACE_QUERY
-    trace_selector, trace_pattern = trace_query.split(" |~ `", 1)
-    if trace_selector != '{app="jbnu-sugang-helper",job="app"}' or "__TRACE_ID__" not in trace_pattern:
-        raise SystemExit("Trace probe must scope to app logs and substitute a correlation ID")
-    trace_pattern = trace_pattern.removesuffix("`").replace("__TRACE_ID__", re.escape("request.123"))
-    for line in ('{"correlationId":"request.123"}', '{"correlationId": "request.123"}', "[corr=request.123] legacy"):
-        if not re.search(trace_pattern, line):
-            raise SystemExit("Trace search must match both JSON and legacy logs")
-    if re.search(trace_pattern, '{"correlationId":"requestX123"}'):
-        raise SystemExit("Trace search must treat punctuation in the ID literally")
-
-    empty_trace_pattern = trace_query.split(" |~ `", 1)[1].removesuffix("`").replace("__TRACE_ID__", "")
-    for line in ('{"correlationId":"request.123"}', "[corr=request.123] legacy"):
-        if not re.search(empty_trace_pattern, line):
-            raise SystemExit("Empty trace input must retain both JSON and legacy request logs")
+def verify_healthcheck_pipeline(prefix, probe_image, events):
+    stream = '{app="jbnu-sugang-helper",job="healthcheck",service="healthcheck"}'
+    records = wait_for_logs(prefix, probe_image, stream, len(events), time.monotonic() + 45)
+    lines = [(timestamp, json.loads(line)) for result in records for timestamp, line in result["values"]]
+    assert sorted((event for _, event in lines), key=lambda event: event["endpoint"]) == sorted(
+        events, key=lambda event: event["endpoint"]), lines
+    expected_time = datetime.datetime.fromisoformat(events[0]["timestamp"])
+    expected_ns = int(expected_time.timestamp() * 1_000_000) * 1_000
+    assert all(abs(int(timestamp) - expected_ns) <= 1000 for timestamp, _ in lines), lines
+    assert all("filename" not in result["stream"] for result in records), records
+    assert not query_logs(prefix, probe_image, '{job="app"} | json | event="https_probe"')
+    metrics = docker("run", "--rm", "--network", prefix, probe_image, "wget", "-qO-", "-T", "3",
+                     f"http://{prefix}-alloy:12345/metrics").stdout
+    assert any(line.startswith("loki_process_dropped_lines_total{") and
+               'reason="outside_loki_retention"' in line and float(line.rsplit(" ", 1)[-1]) >= 1
+               for line in metrics.splitlines()), "Expected retention exclusion metric missing"
+    print("Healthcheck pipeline E2E passed: success, timeout, timestamp and stream isolation")
 
 
 def main():
-    verify_trace_pattern()
     marker = uuid.uuid4().hex[:12]
     prefix = f"zup-json-e2e-{marker}"
     images = pinned_images()
@@ -180,9 +192,10 @@ def main():
     try:
         with tempfile.TemporaryDirectory(prefix=prefix) as temporary:
             directory = Path(temporary)
-            events = write_fixtures(directory, marker, trace_id)
+            events, health_events = write_fixtures(directory, marker, trace_id)
             start_pipeline(prefix, marker, directory, images)
             verify_pipeline(prefix, images["observability-probe-tools"], trace_id, events)
+            verify_healthcheck_pipeline(prefix, images["observability-probe-tools"], health_events)
             verify_proxy_policy(prefix, images["observability-probe-tools"])
     finally:
         for suffix in ("-fixture", "-excluded", "-alloy", "-loki", "-proxy", "-probe"):

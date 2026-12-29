@@ -15,8 +15,8 @@
   --visible-details: 0;
   --time-space: 0rem;
   --title-space: calc(
-    100cqh - 2 * var(--content-padding-block) - var(--time-space) -
-    var(--visible-details) * (var(--detail-lines) * var(--detail-line-height) + var(--content-gap))
+    100cqh - 2 * var(--content-padding-block) - var(--time-space) - var(--visible-details) *
+      (var(--detail-lines) * var(--detail-line-height) + var(--content-gap))
   );
   display: flex;
   flex-direction: column;

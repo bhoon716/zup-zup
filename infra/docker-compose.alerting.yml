@@ -1,4 +1,7 @@
 services:
+  prometheus:
+    volumes:
+      - ./prometheus/rules/alert-delivery.yml:/etc/prometheus/rules/alert-delivery.yml:ro
   alertmanager:
     image: ${ALERTMANAGER_IMAGE:?ALERTMANAGER_IMAGE must be an approved prom/alertmanager digest}
     container_name: ${ALERTMANAGER_CONTAINER_NAME:-sugang-helper-alertmanager}
@@ -19,6 +22,7 @@ services:
       - "127.0.0.1:${ALERTMANAGER_PORT_HOST:-9093}:9093"
     volumes:
       - ./alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - ./alertmanager/operations.tmpl:/etc/alertmanager/operations.tmpl:ro
       - alertmanager_data:/alertmanager
       - observability_probe_tools:/opt/observability-healthcheck:ro
     secrets:

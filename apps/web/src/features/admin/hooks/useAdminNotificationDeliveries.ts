@@ -1,6 +1,6 @@
 import { localizedErrorMessage } from "@/shared/lib/error-message";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AxiosError } from "axios";
+import { type AxiosError } from "axios";
 import { toast } from "sonner";
 
 import * as adminApi from "@/features/admin/api/admin.api";
@@ -9,8 +9,7 @@ import type { NotificationDeliveryReplayRequest } from "@/shared/types/api";
 export const adminNotificationDeliveryKeys = {
   all: ["admin", "notification-deliveries"] as const,
   dlqPages: ["admin", "notification-deliveries", "dlq"] as const,
-  dlq: (page: number) =>
-    [...adminNotificationDeliveryKeys.dlqPages, { page }] as const,
+  dlq: (page: number) => [...adminNotificationDeliveryKeys.dlqPages, { page }] as const,
 
   detail: (id: number) => [...adminNotificationDeliveryKeys.all, "detail", id] as const,
 };
@@ -18,10 +17,7 @@ export const adminNotificationDeliveryKeys = {
 export function useAdminDlqNotificationDeliveries(page: number = 0) {
   return useQuery({
     queryKey: adminNotificationDeliveryKeys.dlq(page),
-    queryFn: async () => {
-      const response = await adminApi.getAdminDlqNotificationDeliveries(page);
-      return response;
-    },
+    queryFn: () => adminApi.getAdminDlqNotificationDeliveries(page),
   });
 }
 
@@ -48,7 +44,9 @@ export function useReplayAdminNotificationDelivery() {
     },
 
     onError: (error: AxiosError<{ message: string }>) => {
-      toast.error(localizedErrorMessage(error.response?.data?.message, "알림 발송 재처리 요청에 실패했습니다."));
+      toast.error(
+        localizedErrorMessage(error.response?.data?.message, "알림 발송 재처리 요청에 실패했습니다."),
+      );
     },
   });
 }

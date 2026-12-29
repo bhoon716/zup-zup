@@ -12,7 +12,7 @@ const { mockAuthState, mockUseDashboardSnapshot } = vi.hoisted(() => ({
   mockUseDashboardSnapshot: vi.fn(),
 }));
 
-vi.mock("@/widgets/home/hooks/useDashboard", () => ({
+vi.mock("@/features/dashboard/hooks/useDashboard", () => ({
   useDashboardSnapshot: (options: unknown) => mockUseDashboardSnapshot(options),
 }));
 

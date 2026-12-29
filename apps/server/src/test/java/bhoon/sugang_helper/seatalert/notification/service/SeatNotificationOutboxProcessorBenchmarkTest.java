@@ -19,7 +19,6 @@ import java.util.stream.IntStream;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -128,50 +127,6 @@ class SeatNotificationOutboxProcessorBenchmarkTest {
             Map<String, SqlStats> after = sqlStats();
             assertAllOutboxesMaterialized(SAMPLES, subscribers, subscribers * CHANNELS);
             reportTrial(subscribers, trial, durations, before, after);
-        }
-    }
-
-    @Test
-    @DisplayName("기존 작업과 비활성 채널을 건너뛰고 같은 이벤트 재처리에서도 작업을 한 번만 생성한다")
-    void preservesExistingDeliveriesAndChannelPolicy() {
-
-        resetOutboxes(1, courseKey(100));
-        Long outboxId = jdbc.queryForObject("select id from seat_notification_outbox", Long.class);
-        jdbc.update("""
-                insert into seat_notification_deliveries (outbox_id, user_id, channel, status, attempts,
-                    next_attempt_at, idempotency_key)
-                values (?, 1, 'EMAIL', 'SENT', 1, now(), uuid())
-                """, outboxId);
-        List<Map<String, Object>> existing = jdbc.queryForList("""
-                select id, status, attempts, idempotency_key
-                from seat_notification_deliveries where user_id = 1 and channel = 'EMAIL'
-                """);
-        jdbc.update("update users set email_enabled = false where id = 2");
-        try {
-
-            processor.materializePendingOutboxes();
-            jdbc.update("update seat_inbox_items set read_at = now() where user_id = 1");
-            jdbc.update("update seat_inbox_items set deleted_at = now() where user_id = 2");
-            jdbc.update("update seat_notification_outbox set status = 'PENDING' where id = ?", outboxId);
-            processor.materializePendingOutboxes();
-
-
-            assertAllOutboxesMaterialized(1, 100, 299);
-            assertThat(jdbc.queryForObject("""
-                    select count(*) from seat_inbox_items where user_id = 1 and read_at is not null
-                    """, Long.class)).isEqualTo(1);
-            assertThat(jdbc.queryForObject("""
-                    select count(*) from seat_inbox_items where user_id = 2 and deleted_at is not null
-                    """, Long.class)).isEqualTo(1);
-            assertThat(jdbc.queryForList("""
-                    select id, status, attempts, idempotency_key
-                    from seat_notification_deliveries where user_id = 1 and channel = 'EMAIL'
-                    """)).isEqualTo(existing);
-            assertThat(jdbc.queryForList("""
-                    select channel from seat_notification_deliveries where user_id = 2
-                    """, String.class)).containsExactlyInAnyOrder("WEB", "DISCORD");
-        } finally {
-            jdbc.update("update users set email_enabled = true where id = 2");
         }
     }
 

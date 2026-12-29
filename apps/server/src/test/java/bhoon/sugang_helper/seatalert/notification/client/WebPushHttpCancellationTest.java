@@ -21,6 +21,7 @@ import java.security.KeyPairGenerator;
 import java.security.Security;
 import java.security.spec.ECGenParameterSpec;
 import java.util.Base64;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -57,14 +58,20 @@ class WebPushHttpCancellationTest {
             server.setSoTimeout(SOCKET_TIMEOUT_MS);
             Future<Integer> nextByte = serverExecutor.submit(() -> readAfterRequestBody(server));
             NotificationTarget target = target(server.getLocalPort());
+            CountDownLatch sendFinished = new CountDownLatch(1);
 
-
-            assertThatThrownBy(() -> resilience.execute(NotificationChannel.WEB,
-                    () -> sender.send(target, "title", "body")))
+            assertThatThrownBy(() -> resilience.execute(NotificationChannel.WEB, () -> {
+                try {
+                    sender.send(target, "title", "body");
+                } finally {
+                    sendFinished.countDown();
+                }
+            }))
                     .isInstanceOf(NotificationProviderException.class)
                     .hasFieldOrPropertyWithValue("errorCode", ErrorCode.WEB_PUSH_SEND_ERROR)
                     .hasFieldOrPropertyWithValue("reason", "TIMEOUT");
             assertThat(nextByte.get(2, TimeUnit.SECONDS)).isEqualTo(-1);
+            assertThat(sendFinished.await(2, TimeUnit.SECONDS)).isTrue();
         } finally {
             registry.close();
         }

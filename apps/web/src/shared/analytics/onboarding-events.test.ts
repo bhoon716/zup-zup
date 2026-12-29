@@ -9,8 +9,11 @@ const payload = {
   page_path: "/onboarding",
   page_location: "http://localhost:3000/onboarding",
 };
-const httpError = (status: number) => new AxiosError("private@example.invalid token=secret", undefined,
-  undefined, undefined, { status, data: { message: "private exception" } } as never);
+const httpError = (status: number) =>
+  new AxiosError("private@example.invalid token=secret", undefined, undefined, undefined, {
+    status,
+    data: { message: "private exception" },
+  } as never);
 
 describe("온보딩 GA4 이벤트", () => {
   beforeEach(() => {
@@ -67,9 +70,14 @@ describe("온보딩 GA4 이벤트", () => {
   it("React StrictMode의 효과 재실행에서도 시작은 한 번만 보낸다", async () => {
     const events = await load();
     events.initializeOnboardingAnalytics("G-LOCALTEST");
-    const { rerender } = renderHook(() => {
-      useEffect(() => { events.trackOnboardingStarted(1); });
-    }, { wrapper: ({ children }) => createElement(StrictMode, null, children) });
+    const { rerender } = renderHook(
+      () => {
+        useEffect(() => {
+          events.trackOnboardingStarted(1);
+        });
+      },
+      { wrapper: ({ children }) => createElement(StrictMode, null, children) },
+    );
     rerender();
     expect(window.dataLayer).toEqual([["event", "onboarding_started", payload]]);
   });
@@ -96,9 +104,12 @@ describe("온보딩 GA4 이벤트", () => {
   it.each([
     [new AxiosError("private", "ECONNABORTED"), "network"],
     [new AxiosError("private", "ERR_NETWORK"), "network"],
-    [httpError(401), "auth"], [httpError(403), "auth"],
-    [httpError(400), "rejected"], [httpError(429), "rejected"],
-    [httpError(503), "server"], [new Error("private"), "unknown"],
+    [httpError(401), "auth"],
+    [httpError(403), "auth"],
+    [httpError(400), "rejected"],
+    [httpError(429), "rejected"],
+    [httpError(503), "server"],
+    [new Error("private"), "unknown"],
   ])("저장 요청의 최종 오류는 허용된 사유만 보낸다: %s", async (error, reason) => {
     const events = await load();
     events.initializeOnboardingAnalytics("G-LOCALTEST");
@@ -130,9 +141,15 @@ describe("온보딩 GA4 이벤트", () => {
 
   it("저장소 차단과 분석 도구 예외가 온보딩 동작을 중단하지 않는다", async () => {
     const events = await load();
-    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => { throw new Error(); });
-    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error(); });
-    window.gtag = vi.fn(() => { throw new Error(); });
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new Error();
+    });
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error();
+    });
+    window.gtag = vi.fn(() => {
+      throw new Error();
+    });
     events.initializeOnboardingAnalytics("G-LOCALTEST");
     expect(() => {
       events.trackOnboardingStarted(1);

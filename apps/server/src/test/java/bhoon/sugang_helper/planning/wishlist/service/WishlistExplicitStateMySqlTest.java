@@ -8,6 +8,7 @@ import bhoon.sugang_helper.academic.course.repository.CourseRepository;
 import bhoon.sugang_helper.academic.course.service.CourseCatalogQueryService;
 import bhoon.sugang_helper.common.api.error.CustomException;
 import bhoon.sugang_helper.common.api.error.ErrorCode;
+import bhoon.sugang_helper.common.config.TestContainerFixtures;
 import bhoon.sugang_helper.identity.user.entity.User;
 import bhoon.sugang_helper.identity.user.enums.Role;
 import bhoon.sugang_helper.identity.user.repository.UserRepository;
@@ -18,6 +19,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -52,7 +54,7 @@ class WishlistExplicitStateMySqlTest {
     private static final String EQUIVALENT_KEY = "2026:2:abc:01";
 
     @Container
-    static final MySQLContainer<?> MYSQL = new MySQLContainer<>("mysql:8.4");
+    static final MySQLContainer<?> MYSQL = TestContainerFixtures.mysql();
 
     @Autowired private WishlistService wishlistService;
 
@@ -70,12 +72,10 @@ class WishlistExplicitStateMySqlTest {
 
     @DynamicPropertySource
     static void dataSource(DynamicPropertyRegistry properties) {
-        properties.add("spring.datasource.url", MYSQL::getJdbcUrl);
-        properties.add("spring.datasource.username", MYSQL::getUsername);
-        properties.add("spring.datasource.password", MYSQL::getPassword);
-        properties.add("spring.datasource.driver-class-name", MYSQL::getDriverClassName);
+        TestContainerFixtures.registerMySql(properties, MYSQL);
     }
 
+    @DisplayName("동시 요청과 반복 요청 후에도 지정한 찜 상태를 유지한다")
     @Test
     @WithMockUser(username = OWNER)
     void concurrentAndRepeatedWritesPreserveDesiredState() throws Exception {
@@ -113,6 +113,7 @@ class WishlistExplicitStateMySqlTest {
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.NOT_FOUND);
     }
 
+    @DisplayName("별칭으로 추가한 찜은 표준 강좌 키로 반환하고 조회한다")
     @Test
     @WithMockUser(username = "wishlist-alias-first@example.invalid")
     void firstPutViaAliasReturnsCanonicalWishlistAndAppearsInGet() {
@@ -127,6 +128,7 @@ class WishlistExplicitStateMySqlTest {
         assertThat(wishlistService.getMyWishlist()).containsExactly(added);
     }
 
+    @DisplayName("기존 찜의 별칭을 수정해도 식별자와 날짜를 유지한다")
     @Test
     @WithMockUser(username = "wishlist-existing-alias@example.invalid")
     void putRepairsLegacyAliasWithoutChangingRowIdentityOrDates() {
@@ -147,6 +149,7 @@ class WishlistExplicitStateMySqlTest {
         assertThat(wishlistService.getMyWishlist()).containsExactly(repaired);
     }
 
+    @DisplayName("별칭으로 찜을 토글하면 표준 강좌 키로 저장하고 다시 해제한다")
     @Test
     @WithMockUser(username = "wishlist-legacy-post@example.invalid")
     void legacyPostStillTogglesButStoresCanonicalKey() {
@@ -162,6 +165,7 @@ class WishlistExplicitStateMySqlTest {
         assertThat(wishlists.findByUserId(ownerId)).isEmpty();
     }
 
+    @DisplayName("찜 추가와 해제에는 인증이 필요하다")
     @Test
     void writesRequireAuthentication() {
         assertThatThrownBy(() -> wishlistService.addWishlist(COURSE_KEY))

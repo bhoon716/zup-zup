@@ -3,16 +3,21 @@
 import { Loader2 } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { useVerifiedUser } from "@/features/auth/hooks/useVerifiedUser";
 import { useAuthStore } from "@/features/auth/store/useAuthStore";
 import type { User } from "@/shared/types/api";
 import { Button } from "@/shared/ui/button";
 
-export function ProfileScreen({ children, title, navigation }: {
+export function ProfileScreen({
+  children,
+  title,
+  navigation,
+}: {
   children: (user: User) => ReactNode;
   title: string;
   navigation?: ReactNode;
 }) {
-  const user = useAuthStore((state) => state.isAuthenticated ? state.user : null);
+  const user = useVerifiedUser();
   const hasCheckedSession = useAuthStore((state) => state.hasCheckedSession);
 
   return (

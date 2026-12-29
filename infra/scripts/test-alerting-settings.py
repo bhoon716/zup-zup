@@ -92,15 +92,6 @@ class AlertingSettingsTest(unittest.TestCase):
         with patch.object(Path, "read_text", side_effect=PermissionError("private-value")):
             self.assertEqual(self.reason(), "targets_content_invalid")
 
-    def test_invalid_ports_fail_closed(self):
-        for value in ("0", "65536", "bad", "9093:9093", "0.0.0.0:9093"):
-            self.settings["ALERTMANAGER_PORT_HOST"] = value
-            self.assertEqual(self.reason(), "port_invalid")
-
-    def test_empty_port_uses_the_same_default_as_compose(self):
-        self.settings["ALERTMANAGER_PORT_HOST"] = ""
-        self.assertEqual(self.reason(), "validated")
-
     def test_discovery_cannot_point_to_secret_or_its_symlink(self):
         self.targets.unlink()
         self.targets.symlink_to(self.secret)

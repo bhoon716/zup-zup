@@ -15,15 +15,20 @@ describe("App Route Metadata Suite", () => {
 
   it("직접 반환된 공지 페이지의 content로 상세 사이트맵 URL을 만든다", async () => {
     vi.stubEnv("API_URL", "http://metadata.test");
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({ content: [{ id: 7, updatedAt: "2026-10-26T10:00:00Z" }], last: true }),
-    }));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({ content: [{ id: 7, updatedAt: "2026-10-26T10:00:00Z" }], last: true }),
+      }),
+    );
     const routes = await sitemap();
-    expect(routes).toContainEqual(expect.objectContaining({
-      url: "https://www.zup-zup.com/announcements/7",
-      lastModified: new Date("2026-10-26T10:00:00Z"),
-    }));
+    expect(routes).toContainEqual(
+      expect.objectContaining({
+        url: "https://www.zup-zup.com/announcements/7",
+        lastModified: new Date("2026-10-26T10:00:00Z"),
+      }),
+    );
   });
   it("returns sitemap entries with baseUrl and correct priority", async () => {
     const result = await sitemap();
@@ -32,7 +37,7 @@ describe("App Route Metadata Suite", () => {
         expect.objectContaining({ url: "https://www.zup-zup.com", priority: 1.0 }),
         expect.objectContaining({ url: "https://www.zup-zup.com/search", priority: 0.9 }),
         expect.objectContaining({ url: "https://www.zup-zup.com/announcements", priority: 0.7 }),
-      ])
+      ]),
     );
   });
 
@@ -40,9 +45,7 @@ describe("App Route Metadata Suite", () => {
     const config = robots();
     expect(config.sitemap).toBe("https://www.zup-zup.com/sitemap.xml");
     expect(config.rules).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ userAgent: "*", allow: "/" }),
-      ])
+      expect.arrayContaining([expect.objectContaining({ userAgent: "*", allow: "/" })]),
     );
   });
 });

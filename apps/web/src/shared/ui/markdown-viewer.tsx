@@ -5,7 +5,6 @@ import remarkGfm from "remark-gfm";
 import { cn } from "@/shared/lib/utils";
 
 interface MarkdownViewerProps {
-
   content: string;
 
   className?: string;
@@ -21,9 +20,11 @@ export function MarkdownViewer({ content, className }: MarkdownViewerProps) {
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         components={{
-
           h1: ({ className, ...props }) => (
-            <h1 className={cn("mt-6 mb-4 text-3xl font-black text-slate-900 border-b pb-2", className)} {...props} />
+            <h1
+              className={cn("mt-6 mb-4 text-3xl font-black text-slate-900 border-b pb-2", className)}
+              {...props}
+            />
           ),
 
           h2: ({ className, ...props }) => (
@@ -43,29 +44,32 @@ export function MarkdownViewer({ content, className }: MarkdownViewerProps) {
           ),
 
           ul: ({ className, ...props }) => (
-            <ul className={cn("mb-4 ml-5 list-disc space-y-1 text-sm leading-7 text-slate-700", className)} {...props} />
+            <ul
+              className={cn("mb-4 ml-5 list-disc space-y-1 text-sm leading-7 text-slate-700", className)}
+              {...props}
+            />
           ),
 
           ol: ({ className, ...props }) => (
-            <ol className={cn("mb-4 ml-5 list-decimal space-y-1 text-sm leading-7 text-slate-700", className)} {...props} />
+            <ol
+              className={cn("mb-4 ml-5 list-decimal space-y-1 text-sm leading-7 text-slate-700", className)}
+              {...props}
+            />
           ),
 
-          li: ({ className, ...props }) => (
-            <li className={cn("pl-1", className)} {...props} />
-          ),
+          li: ({ className, ...props }) => <li className={cn("pl-1", className)} {...props} />,
 
           blockquote: ({ className, ...props }) => (
             <blockquote
               className={cn(
                 "mt-4 mb-4 border-l-4 border-primary/40 bg-primary/5 px-4 py-2 text-sm italic text-slate-600 rounded-r-xl",
-                className
+                className,
               )}
               {...props}
             />
           ),
 
           code: ({ className, children, ...props }) => {
-
             const isInline = !className?.includes("language-");
 
             if (isInline) {
@@ -73,7 +77,7 @@ export function MarkdownViewer({ content, className }: MarkdownViewerProps) {
                 <code
                   className={cn(
                     "rounded bg-slate-100 px-1.5 py-0.5 text-[0.85em] font-medium text-primary-dark/80",
-                    className
+                    className,
                   )}
                   {...props}
                 >
@@ -93,7 +97,10 @@ export function MarkdownViewer({ content, className }: MarkdownViewerProps) {
 
           a: ({ className, ...props }) => (
             <a
-              className={cn("font-bold text-primary underline underline-offset-4 hover:text-primary-dark transition-colors", className)}
+              className={cn(
+                "font-bold text-primary underline underline-offset-4 hover:text-primary-dark transition-colors",
+                className,
+              )}
               target="_blank"
               rel="noreferrer"
               {...props}
@@ -113,7 +120,13 @@ export function MarkdownViewer({ content, className }: MarkdownViewerProps) {
           thead: ({ className, ...props }) => <thead className={cn("bg-slate-50", className)} {...props} />,
 
           th: ({ className, ...props }) => (
-            <th className={cn("border-b border-slate-200 px-4 py-2.5 text-left font-bold text-slate-900", className)} {...props} />
+            <th
+              className={cn(
+                "border-b border-slate-200 px-4 py-2.5 text-left font-bold text-slate-900",
+                className,
+              )}
+              {...props}
+            />
           ),
 
           td: ({ className, ...props }) => (

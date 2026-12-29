@@ -31,7 +31,14 @@ interface AdminTrafficChartProps {
   onRetry: () => void;
 }
 
-export function AdminTrafficChart({ range, onRangeChange, traffic, isLoading, isError, onRetry }: AdminTrafficChartProps) {
+export function AdminTrafficChart({
+  range,
+  onRangeChange,
+  traffic,
+  isLoading,
+  isError,
+  onRetry,
+}: AdminTrafficChartProps) {
   const periodTotal = traffic?.reduce((total, point) => total + getBucketTotal(point), 0);
   const cancelledTotal = traffic?.reduce((total, point) => total + (point.seatCancelled ?? 0), 0);
 
@@ -40,7 +47,9 @@ export function AdminTrafficChart({ range, onRangeChange, traffic, isLoading, is
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
         <div>
           <h2 className="text-lg font-semibold tracking-tight text-slate-900">알림 트래픽 분석</h2>
-          <p className="mt-1 text-sm text-slate-600">한국 시간 기준으로 외부 채널 발송이 성공한 건수입니다.</p>
+          <p className="mt-1 text-sm text-slate-600">
+            한국 시간 기준으로 외부 채널 발송이 성공한 건수입니다.
+          </p>
         </div>
         <div role="group" aria-label="알림 발송 기간" className="flex gap-0.5 rounded-lg bg-slate-100 p-0.5">
           {RANGES.map(({ id, label }) => (
@@ -71,10 +80,16 @@ export function AdminTrafficChart({ range, onRangeChange, traffic, isLoading, is
         </ul>
         {periodTotal !== undefined && (
           <p className="whitespace-nowrap text-sm text-slate-600">
-            기간 합계 <strong className="font-semibold tabular-nums text-slate-900">{periodTotal.toLocaleString("ko-KR")}건</strong>
+            {"기간 합계 "}
+            <strong className="font-semibold tabular-nums text-slate-900">
+              {periodTotal.toLocaleString("ko-KR")}건
+            </strong>
             {cancelledTotal !== undefined && (
               <span className="ml-3">
-                빈자리 작업 취소 <strong className="font-semibold tabular-nums text-slate-900">{cancelledTotal.toLocaleString("ko-KR")}건</strong>
+                {"빈자리 작업 취소 "}
+                <strong className="font-semibold tabular-nums text-slate-900">
+                  {cancelledTotal.toLocaleString("ko-KR")}건
+                </strong>
               </span>
             )}
           </p>
@@ -83,13 +98,21 @@ export function AdminTrafficChart({ range, onRangeChange, traffic, isLoading, is
 
       {isError && (
         <div className="mt-5 flex flex-wrap items-center gap-3 text-sm text-slate-700" role="status">
-          <p>{traffic
-            ? "알림 발송량을 새로고침하지 못해 이전 데이터를 표시하고 있습니다."
-            : "알림 발송량을 불러오지 못했습니다."}</p>
-          <Button variant="outline" size="sm" onClick={onRetry}>다시 시도</Button>
+          <p>
+            {traffic
+              ? "알림 발송량을 새로고침하지 못해 이전 데이터를 표시하고 있습니다."
+              : "알림 발송량을 불러오지 못했습니다."}
+          </p>
+          <Button variant="outline" size="sm" onClick={onRetry}>
+            다시 시도
+          </Button>
         </div>
       )}
-      {isLoading && <p role="status" className="mt-5 text-sm text-slate-600">알림 발송량을 불러오는 중입니다.</p>}
+      {isLoading && (
+        <p role="status" className="mt-5 text-sm text-slate-600">
+          알림 발송량을 불러오는 중입니다.
+        </p>
+      )}
       {!isLoading && !isError && !traffic?.length && (
         <p className="mt-5 text-sm text-slate-600">표시할 발송 구간이 없습니다.</p>
       )}
@@ -109,17 +132,27 @@ function TrafficBars({ traffic }: { traffic: AdminTrafficPointResponse[] }) {
 
   return (
     <div className="mt-4 grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 sm:gap-x-3">
-      <div aria-hidden="true" className="flex h-44 flex-col justify-between text-right text-xs leading-none tabular-nums text-slate-600 sm:h-60">
+      <div
+        aria-hidden="true"
+        className="flex h-44 flex-col justify-between text-right text-xs leading-none tabular-nums text-slate-600 sm:h-60"
+      >
         {ticks.map((tick) => (
-          <span key={tick} className="h-0 -translate-y-1.5">{tick.toLocaleString("ko-KR")}</span>
+          <span key={tick} className="h-0 -translate-y-1.5">
+            {tick.toLocaleString("ko-KR")}
+          </span>
         ))}
       </div>
       <div className="relative flex items-start">
-        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 flex h-44 flex-col justify-between sm:h-60">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 flex h-44 flex-col justify-between sm:h-60"
+        >
           {ticks.map((tick) => (
             <div
               key={tick}
-              className={tick === 0 ? "h-0 border-t border-slate-300" : "h-0 border-t border-dashed border-slate-200"}
+              className={
+                tick === 0 ? "h-0 border-t border-slate-300" : "h-0 border-t border-dashed border-slate-200"
+              }
             />
           ))}
         </div>
@@ -137,12 +170,17 @@ function TrafficBars({ traffic }: { traffic: AdminTrafficPointResponse[] }) {
                       aria-hidden="true"
                       className={cn("w-2/3 max-w-12", color)}
                       key={key}
-                      style={{ height: `${point[key] / axisMax * 100}%` }}
+                      style={{ height: `${(point[key] / axisMax) * 100}%` }}
                     />
                   ))}
                 </button>
               </TooltipTrigger>
-              <TooltipContent side="right" sideOffset={6} collisionPadding={12} className="min-w-28 px-3 py-2 text-xs">
+              <TooltipContent
+                side="right"
+                sideOffset={6}
+                collisionPadding={12}
+                className="min-w-28 px-3 py-2 text-xs"
+              >
                 <p className="font-semibold">{point.label}</p>
                 <dl className="mt-1 grid grid-cols-[auto_auto] gap-x-3 gap-y-0.5">
                   {SERIES.map(({ key, label, color }) => (
@@ -158,10 +196,17 @@ function TrafficBars({ traffic }: { traffic: AdminTrafficPointResponse[] }) {
               </TooltipContent>
             </Tooltip>
             {labelIndices.has(index) && (
-              <div aria-hidden="true" className={cn(
-                "mt-2 w-max whitespace-nowrap text-xs tabular-nums text-slate-600",
-                index === 0 ? "" : index === traffic.length - 1 ? "ml-auto float-right" : "relative left-1/2 -translate-x-1/2",
-              )}>
+              <div
+                aria-hidden="true"
+                className={cn(
+                  "mt-2 w-max whitespace-nowrap text-xs tabular-nums text-slate-600",
+                  index === 0
+                    ? ""
+                    : index === traffic.length - 1
+                      ? "ml-auto float-right"
+                      : "relative left-1/2 -translate-x-1/2",
+                )}
+              >
                 {point.label}
               </div>
             )}

@@ -1,0 +1,10 @@
+[Unit]
+Description=Refresh Zup-Zup host and HTTPS probe metrics
+
+[Timer]
+OnBootSec=30s
+OnUnitActiveSec=30s
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

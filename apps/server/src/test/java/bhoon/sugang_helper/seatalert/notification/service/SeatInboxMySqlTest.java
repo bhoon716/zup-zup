@@ -14,6 +14,7 @@ import static org.mockito.Mockito.when;
 import bhoon.sugang_helper.academic.api.catalog.CourseCatalog;
 import bhoon.sugang_helper.academic.api.catalog.TrackedSemesterQuery;
 import bhoon.sugang_helper.common.api.notifications.NotificationProperties;
+import bhoon.sugang_helper.common.config.TestContainerFixtures;
 import bhoon.sugang_helper.identity.auth.service.SessionInvalidator;
 import bhoon.sugang_helper.identity.user.entity.User;
 import bhoon.sugang_helper.identity.user.enums.Role;
@@ -101,7 +102,7 @@ class SeatInboxMySqlTest {
     private static final String UNEXPECTED_FAILURE = "UNEXPECTED";
 
     @Container
-    static final MySQLContainer<?> MYSQL = new MySQLContainer<>("mysql:8.4");
+    static final MySQLContainer<?> MYSQL = TestContainerFixtures.mysql();
 
     @Autowired private UserRepository users;
 
@@ -131,10 +132,7 @@ class SeatInboxMySqlTest {
 
     @DynamicPropertySource
     static void dataSource(DynamicPropertyRegistry properties) {
-        properties.add("spring.datasource.url", MYSQL::getJdbcUrl);
-        properties.add("spring.datasource.username", MYSQL::getUsername);
-        properties.add("spring.datasource.password", MYSQL::getPassword);
-        properties.add("spring.datasource.driver-class-name", MYSQL::getDriverClassName);
+        TestContainerFixtures.registerMySql(properties, MYSQL);
     }
 
     @Test

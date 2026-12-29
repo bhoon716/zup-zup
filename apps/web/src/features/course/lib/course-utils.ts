@@ -1,4 +1,4 @@
-import {
+import type {
   TimetableDetailResponse,
   CourseDayOfWeek,
   ScheduleCondition,
@@ -45,9 +45,7 @@ export function toScheduleKey(schedule: ScheduleCondition): string {
   return `${schedule.dayOfWeek}-${schedule.startTime}-${schedule.endTime}`;
 }
 
-export function buildFreeSchedulesFromTimetable(
-  timetable: TimetableDetailResponse,
-): ScheduleCondition[] {
+export function buildFreeSchedulesFromTimetable(timetable: TimetableDetailResponse): ScheduleCondition[] {
   const schedules = [
     ...(timetable?.courses?.flatMap((course) => course.schedules ?? []) ?? []),
     ...(timetable?.customSchedules?.flatMap((schedule) => schedule.schedules ?? []) ?? []),
@@ -104,9 +102,7 @@ export function buildFreeSchedulesFromTimetable(
   return allSlots.filter((slot) => !occupiedSlotKeys.has(toScheduleKey(slot)));
 }
 
-export function sanitizeCondition(
-  condition: CourseSearchCondition,
-): CourseSearchCondition {
+export function sanitizeCondition(condition: CourseSearchCondition): CourseSearchCondition {
   const sanitized: CourseSearchCondition = {};
 
   Object.entries(condition).forEach(([key, value]) => {

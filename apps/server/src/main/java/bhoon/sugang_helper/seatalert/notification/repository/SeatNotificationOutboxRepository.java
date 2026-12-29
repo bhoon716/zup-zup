@@ -4,6 +4,7 @@ import bhoon.sugang_helper.seatalert.notification.entity.SeatNotificationOutbox;
 import bhoon.sugang_helper.seatalert.notification.enums.SeatNotificationOutboxStatus;
 import jakarta.persistence.LockModeType;
 import jakarta.persistence.QueryHint;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Pageable;
@@ -18,7 +19,14 @@ public interface SeatNotificationOutboxRepository extends JpaRepository<SeatNoti
 
     @Transactional(readOnly = true, timeout = 10)
     @QueryHints(@QueryHint(name = "jakarta.persistence.query.timeout", value = "5000"))
-    long countByStatus(SeatNotificationOutboxStatus status);
+    @Query("select count(o) as depth, min(o.createdAt) as oldestPendingAt from SeatNotificationOutbox o where o.status = :status")
+    PendingBacklog findPendingBacklog(@Param("status") SeatNotificationOutboxStatus status);
+
+    interface PendingBacklog {
+        long getDepth();
+
+        LocalDateTime getOldestPendingAt();
+    }
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select o from SeatNotificationOutbox o where o.id = :id")

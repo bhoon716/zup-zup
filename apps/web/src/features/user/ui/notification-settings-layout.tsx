@@ -10,8 +10,7 @@ export const notificationInputClassName =
 export const notificationButtonClassName =
   "h-[38px] gap-1.5 rounded-[14px] px-[13px] text-[13px] font-semibold shadow-none has-[>svg]:px-[13px] data-[variant=outline]:border-[#e0d8e5] data-[variant=outline]:bg-white data-[variant=outline]:text-primary data-[variant=outline]:hover:bg-[#f4eef7] dark:data-[variant=outline]:border-border dark:data-[variant=outline]:bg-card dark:data-[variant=outline]:hover:bg-accent";
 
-export const notificationDiscordButtonClassName =
-  "bg-[#5865f2] text-white hover:bg-[#4c58de]";
+export const notificationDiscordButtonClassName = "bg-[#5865f2] text-white hover:bg-[#4c58de]";
 
 interface NotificationSettingsLayoutProps {
   description: string;
@@ -19,14 +18,22 @@ interface NotificationSettingsLayoutProps {
   children: ReactNode;
 }
 
-export function NotificationSettingsLayout({ description, standalone, children }: NotificationSettingsLayoutProps) {
+export function NotificationSettingsLayout({
+  description,
+  standalone,
+  children,
+}: NotificationSettingsLayoutProps) {
   return (
-    <div className={cn(
-      "bg-[#fafbfc] px-3 py-3 text-[#101828] min-[621px]:px-4 min-[621px]:py-6 dark:bg-background dark:text-foreground",
-      standalone ? "min-h-svh" : "min-h-[calc(100svh-4rem)]",
-    )}>
+    <div
+      className={cn(
+        "bg-[#fafbfc] px-3 py-3 text-[#101828] min-[621px]:px-4 min-[621px]:py-6 dark:bg-background dark:text-foreground",
+        standalone ? "min-h-svh" : "min-h-[calc(100svh-4rem)]",
+      )}
+    >
       <main className="mx-auto w-full max-w-[744px] rounded-3xl border border-[#e5e7eb] bg-card px-[13px] py-4 shadow-[0_6px_18px_#1018280b] min-[621px]:p-6 dark:border-border">
-        <h1 className="text-[23px] leading-[1.35] font-bold tracking-[-0.025em] min-[621px]:text-[26px]">알림 설정</h1>
+        <h1 className="text-[23px] leading-[1.35] font-bold tracking-[-0.025em] min-[621px]:text-[26px]">
+          알림 설정
+        </h1>
         <p className="mt-[5px] text-sm leading-normal text-muted-foreground">{description}</p>
         {children}
       </main>
@@ -44,7 +51,15 @@ interface NotificationChannelProps {
   children: ReactNode;
 }
 
-export function NotificationChannel({ id, title, description, icon: Icon, iconClassName, toggle, children }: NotificationChannelProps) {
+export function NotificationChannel({
+  id,
+  title,
+  description,
+  icon: Icon,
+  iconClassName,
+  toggle,
+  children,
+}: NotificationChannelProps) {
   const headingId = `${id}-heading`;
 
   return (
@@ -57,14 +72,18 @@ export function NotificationChannel({ id, title, description, icon: Icon, iconCl
           <Icon aria-hidden="true" className="size-[17px]" />
         </div>
         <div className="min-w-0">
-          <h2 id={headingId} className="text-sm leading-6 font-bold">{title}</h2>
+          <h2 id={headingId} className="text-sm leading-6 font-bold">
+            {title}
+          </h2>
           <p className="mt-0.5 text-xs leading-normal text-muted-foreground">{description}</p>
         </div>
       </div>
       <div className="col-span-2 min-w-0 min-[621px]:col-span-1 min-[621px]:col-start-2 min-[621px]:row-start-1">
         {children}
       </div>
-      <div className="col-start-2 row-start-1 mt-[3px] justify-self-end min-[621px]:col-start-3">{toggle}</div>
+      <div className="col-start-2 row-start-1 mt-[3px] justify-self-end min-[621px]:col-start-3">
+        {toggle}
+      </div>
     </section>
   );
 }
@@ -81,12 +100,22 @@ interface NotificationDeviceAliasProps {
 }
 
 export function NotificationDeviceAlias({
-  id, value, onChange, onRegister, buttonLabel = "현재 기기 등록", disabled, registerDisabled, invalid,
+  id,
+  value,
+  onChange,
+  onRegister,
+  buttonLabel = "현재 기기 등록",
+  disabled,
+  registerDisabled,
+  invalid,
 }: NotificationDeviceAliasProps) {
   return (
     <div>
       <label htmlFor={id} className="mx-0.5 mb-[5px] block text-xs font-semibold text-muted-foreground">
-        기기 별칭<span aria-hidden="true" className="ms-1 text-[11px] text-primary">필수</span>
+        기기 별칭
+        <span aria-hidden="true" className="ms-1 text-[11px] text-primary">
+          필수
+        </span>
       </label>
       <div className="flex items-center gap-1.5">
         <Input
@@ -129,9 +158,10 @@ export function NotificationEmailStatus({ verified }: { verified: boolean }) {
       title={label}
       role="img"
       aria-label={label}
-      className={cn("pointer-events-none absolute end-[11px] top-1/2 -translate-y-1/2", verified
-        ? "text-[#067347] dark:text-emerald-400"
-        : "text-[#926018] dark:text-amber-400")}
+      className={cn(
+        "pointer-events-none absolute end-[11px] top-1/2 -translate-y-1/2",
+        verified ? "text-[#067347] dark:text-emerald-400" : "text-[#926018] dark:text-amber-400",
+      )}
     >
       <Icon aria-hidden="true" className="size-[17px]" />
     </span>

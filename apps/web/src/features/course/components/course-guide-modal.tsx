@@ -4,13 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { BookOpen } from "lucide-react";
 
 import { Button } from "@/shared/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/shared/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
 
 export const COURSE_GUIDE_MODAL_STORAGE_KEY = "course-guide-modal-seen-v1";
 
@@ -59,8 +53,7 @@ export function CourseGuideModal() {
 
     try {
       window.localStorage.setItem(COURSE_GUIDE_MODAL_STORAGE_KEY, "seen");
-    } catch {
-    }
+    } catch {}
   }, []);
 
   return (
@@ -116,7 +109,11 @@ export function CourseGuideModal() {
               <p className="text-xs leading-relaxed text-muted-foreground">
                 ‘사용법’ 버튼을 누르면 이 안내를 다시 볼 수 있어요.
               </p>
-              <Button type="button" onClick={() => handleOpenChange(false)} className="rounded-full px-5 font-bold">
+              <Button
+                type="button"
+                onClick={() => handleOpenChange(false)}
+                className="rounded-full px-5 font-bold"
+              >
                 이해했어요
               </Button>
             </div>

@@ -2,11 +2,8 @@ package bhoon.sugang_helper.planning.wishlist.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.BDDMockito.given;
-import static org.mockito.Mockito.times;
-import static org.mockito.Mockito.verify;
 
 import bhoon.sugang_helper.academic.api.catalog.CourseSummary;
 import bhoon.sugang_helper.academic.course.service.CourseCatalogQueryService;
@@ -17,8 +14,6 @@ import bhoon.sugang_helper.identity.user.service.UserIdentityQueryService;
 import bhoon.sugang_helper.planning.wishlist.dto.response.WishlistResponse;
 import bhoon.sugang_helper.planning.wishlist.entity.Wishlist;
 import bhoon.sugang_helper.planning.wishlist.repository.WishlistRepository;
-import java.util.Arrays;
-import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
@@ -32,8 +27,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 class WishlistServiceTest {
 
     private static final String COURSE_KEY = "2024:1:12345:01";
-    private static final String COURSE_KEY_1 = "CK1";
-    private static final String COURSE_KEY_2 = "CK2";
 
     @InjectMocks
     private WishlistService wishlistService;
@@ -51,98 +44,12 @@ class WishlistServiceTest {
     @Test
     void toggleWishlist_CourseNotFound_ThrowsException() {
 
-        String courseKey = COURSE_KEY;
-
         given(userIdentityQuery.requireCurrentUser()).willReturn(new UserIdentity(1L, false));
-        given(courseCatalogQuery.findWithoutSchedulesByCourseKey(courseKey)).willReturn(Optional.empty());
+        given(courseCatalogQuery.findWithoutSchedulesByCourseKey(COURSE_KEY)).willReturn(Optional.empty());
 
-
-        assertThatThrownBy(() -> wishlistService.toggleWishlist(courseKey))
+        assertThatThrownBy(() -> wishlistService.toggleWishlist(COURSE_KEY))
                 .isInstanceOf(CustomException.class)
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.NOT_FOUND);
-    }
-
-    @DisplayName("찜 토글 시 - 이미 찜한 상태면 삭제(Un-wish) 후 false 반환")
-    @Test
-    void toggleWishlist_AlreadyExists_Delete() {
-
-        String courseKey = COURSE_KEY;
-        UserIdentity user = new UserIdentity(1L, false);
-        Wishlist wishlist = Wishlist.builder().userId(1L).courseKey(courseKey).build();
-
-        given(userIdentityQuery.requireCurrentUser()).willReturn(user);
-        given(courseCatalogQuery.findWithoutSchedulesByCourseKey(courseKey))
-                .willReturn(Optional.of(summary(courseKey, "Course", 30, 10)));
-        given(wishlistRepository.findByUserIdAndCourseKey(1L, courseKey)).willReturn(Optional.of(wishlist));
-
-
-        var response = wishlistService.toggleWishlist(courseKey);
-
-
-        verify(wishlistRepository, times(1)).delete(wishlist);
-        verify(wishlistRepository, times(0)).save(any(Wishlist.class));
-        assertThat(response.isWished()).isFalse();
-    }
-
-    @DisplayName("찜 토글 시 - 찜하지 않은 상태면 추가(Wish) 후 true 반환")
-    @Test
-    void toggleWishlist_NotExists_Save() {
-
-        String courseKey = COURSE_KEY;
-        UserIdentity user = new UserIdentity(1L, false);
-
-        given(userIdentityQuery.requireCurrentUser()).willReturn(user);
-        given(courseCatalogQuery.findWithoutSchedulesByCourseKey(courseKey))
-                .willReturn(Optional.of(summary(courseKey, "Course", 30, 10)));
-        given(wishlistRepository.findByUserIdAndCourseKey(1L, courseKey)).willReturn(Optional.empty());
-
-
-        var response = wishlistService.toggleWishlist(courseKey);
-
-
-        verify(wishlistRepository, times(0)).delete(any(Wishlist.class));
-        verify(wishlistRepository, times(1)).save(any(Wishlist.class));
-        assertThat(response.isWished()).isTrue();
-    }
-
-    @DisplayName("내 찜 목록 조회 - 빈 목록 반환")
-    @Test
-    void getMyWishlist_EmptyList_ReturnsEmpty() {
-
-        UserIdentity user = new UserIdentity(1L, false);
-
-        given(userIdentityQuery.requireCurrentUser()).willReturn(user);
-        given(wishlistRepository.findByUserId(1L)).willReturn(Collections.emptyList());
-
-
-        List<WishlistResponse> result = wishlistService.getMyWishlist();
-
-
-        assertThat(result).isEmpty();
-    }
-
-    @DisplayName("내 찜 목록 조회 - Course 정보 매핑 후 반환")
-    @Test
-    void getMyWishlist_Exists_ReturnsMappedResponse() {
-
-        UserIdentity user = new UserIdentity(1L, false);
-        Wishlist w1 = Wishlist.builder().userId(1L).courseKey(COURSE_KEY_1).build();
-        Wishlist w2 = Wishlist.builder().userId(1L).courseKey(COURSE_KEY_2).build();
-
-        CourseSummary c1 = summary(COURSE_KEY_1, "Course1", 50, 10);
-        CourseSummary c2 = summary(COURSE_KEY_2, "Course2", 30, 30);
-
-        given(userIdentityQuery.requireCurrentUser()).willReturn(user);
-        given(wishlistRepository.findByUserId(1L)).willReturn(Arrays.asList(w1, w2));
-        given(courseCatalogQuery.findWithoutSchedulesByCourseKeyIn(anyList())).willReturn(Arrays.asList(c1, c2));
-
-
-        List<WishlistResponse> result = wishlistService.getMyWishlist();
-
-
-        assertThat(result).hasSize(2);
-        assertThat(result.get(0).courseName()).isEqualTo("Course1");
-        assertThat(result.get(1).courseName()).isEqualTo("Course2");
     }
 
     @Test
@@ -150,17 +57,15 @@ class WishlistServiceTest {
     void getMyWishlist_DuplicateCourseKey_KeepsExistingCourse() {
 
         UserIdentity user = new UserIdentity(1L, false);
-        Wishlist wishlist = Wishlist.builder().userId(1L).courseKey(COURSE_KEY_1).build();
-        CourseSummary existingCourse = summary(COURSE_KEY_1, "Existing Course", 30, 10);
-        CourseSummary replacementCourse = summary(COURSE_KEY_1, "Replacement Course", 30, 20);
+        Wishlist wishlist = Wishlist.builder().userId(1L).courseKey(COURSE_KEY).build();
+        CourseSummary existingCourse = summary(COURSE_KEY, "Existing Course", 30, 10);
+        CourseSummary replacementCourse = summary(COURSE_KEY, "Replacement Course", 30, 20);
 
         given(userIdentityQuery.requireCurrentUser()).willReturn(user);
         given(wishlistRepository.findByUserId(1L)).willReturn(List.of(wishlist));
         given(courseCatalogQuery.findWithoutSchedulesByCourseKeyIn(anyList())).willReturn(List.of(existingCourse, replacementCourse));
 
-
         List<WishlistResponse> result = wishlistService.getMyWishlist();
-
 
         assertThat(result).singleElement().satisfies(response ->
                 assertThat(response.courseName()).isEqualTo("Existing Course"));

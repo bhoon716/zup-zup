@@ -24,7 +24,9 @@ export function DashboardCountdown({
   if (!activeDday) return null;
 
   const Countdown = animateOnMount ? motion.div : "div";
-  const animation = animateOnMount ? { initial: { opacity: 0, scale: 0.95 }, animate: { opacity: 1, scale: 1 } } : undefined;
+  const animation = animateOnMount
+    ? { initial: { opacity: 0, scale: 0.95 }, animate: { opacity: 1, scale: 1 } }
+    : undefined;
 
   return (
     <Countdown

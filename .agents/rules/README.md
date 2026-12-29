@@ -1,3 +1,4 @@
 # 저장소 규칙
 
-작업에 해당하는 규칙은 [인덱스](INDEX.md)에서 확인한다.
+- [Git·GitHub 규칙](git.md)
+- [Java 규칙](java.md)

@@ -20,5 +20,9 @@ export function PageEntrance({ children }: { children: ReactNode }) {
     page.style.removeProperty("animation-name");
   }, [pathname]);
 
-  return <div ref={content} className="page-entrance">{children}</div>;
+  return (
+    <div ref={content} className="page-entrance">
+      {children}
+    </div>
+  );
 }

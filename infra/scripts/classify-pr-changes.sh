@@ -16,6 +16,7 @@ while IFS= read -r -d '' changed_file; do
   case "${changed_file}" in
     apps/web/*) web=true ;;
     apps/server/*) server=true ;;
+    docs/decisions/*.md|docs/operations/*.md) ;;
     infra/*|docs/operations/*|docs/decisions/*) infra=true ;;
     .github/workflows/ci.yml)
       infra=true
@@ -23,10 +24,12 @@ while IFS= read -r -d '' changed_file; do
       server=true
       docker_image=true
       ;;
+    .github/workflows/e2e.yml) web=true ;;
     .github/workflows/*) infra=true ;;
   esac
   case "${changed_file}" in
     apps/server/Dockerfile|apps/server/.dockerignore) docker_image=true ;;
+    apps/server/Dockerfile.local|apps/server/.env.example) infra=true ;;
     apps/server/src/main/resources/logback-spring.xml|apps/server/src/main/java/*/logging/*) infra=true ;;
   esac
   case "${changed_file}" in

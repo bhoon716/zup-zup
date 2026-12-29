@@ -38,23 +38,26 @@ export function LandingStatistics() {
       if (elapsed < 1) frameId = window.requestAnimationFrame(advanceCount);
     }
 
-    const observer = new IntersectionObserver((entries) => {
-      for (const { target, isIntersecting, intersectionRatio } of entries) {
-        if (isIntersecting && intersectionRatio >= visibleThreshold) {
-          visibleCounts.add(target);
-        } else {
-          visibleCounts.delete(target);
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const { target, isIntersecting, intersectionRatio } of entries) {
+          if (isIntersecting && intersectionRatio >= visibleThreshold) {
+            visibleCounts.add(target);
+          } else {
+            visibleCounts.delete(target);
+          }
         }
-      }
-      if (hasEntered || visibleCounts.size !== counts.length) return;
+        if (hasEntered || visibleCounts.size !== counts.length) return;
 
-      hasEntered = true;
-      observer.disconnect();
-      if (reducedMotion.matches) return;
+        hasEntered = true;
+        observer.disconnect();
+        if (reducedMotion.matches) return;
 
-      setProgress(0);
-      frameId = window.requestAnimationFrame(advanceCount);
-    }, { threshold: visibleThreshold });
+        setProgress(0);
+        frameId = window.requestAnimationFrame(advanceCount);
+      },
+      { threshold: visibleThreshold },
+    );
 
     counts.forEach((count) => observer.observe(count));
 
@@ -71,9 +74,12 @@ export function LandingStatistics() {
           <div key={label} className="px-4 py-5 sm:px-7 sm:py-6">
             <dt className="break-keep text-sm text-muted-foreground">{label}</dt>
             <dd className="mt-1.5 text-2xl font-bold tabular-nums text-primary sm:text-4xl">
-              <span className="sr-only">{countFormatter.format(minimum)}+{unit}</span>
+              <span className="sr-only">
+                {countFormatter.format(minimum)}+{unit}
+              </span>
               <span aria-hidden="true" data-landing-stat-count>
-                {countFormatter.format(Math.floor(minimum * progress))}+<span className="ml-1 text-sm font-medium">{unit}</span>
+                {countFormatter.format(Math.floor(minimum * progress))}+
+                <span className="ml-1 text-sm font-medium">{unit}</span>
               </span>
             </dd>
           </div>

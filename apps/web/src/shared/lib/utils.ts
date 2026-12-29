@@ -1,8 +1,8 @@
-import { clsx, type ClassValue } from "clsx"
-import { twMerge } from "tailwind-merge"
+import { clsx, type ClassValue } from "clsx";
+import { twMerge } from "tailwind-merge";
 
 export function cn(...inputs: ClassValue[]) {
-  return twMerge(clsx(inputs))
+  return twMerge(clsx(inputs));
 }
 
 export function isInAppBrowser() {
@@ -26,9 +26,10 @@ export function isInAppBrowser() {
     "bridge",
   ];
 
-  const isWebView = (ua.includes('iphone') || ua.includes('ipad') || ua.includes('ipod')) 
-    && ua.includes('applewebkit') 
-    && !ua.includes('safari');
+  const isWebView =
+    (ua.includes("iphone") || ua.includes("ipad") || ua.includes("ipod")) &&
+    ua.includes("applewebkit") &&
+    !ua.includes("safari");
 
-  return inAppPatterns.some(pattern => ua.includes(pattern)) || isWebView;
+  return inAppPatterns.some((pattern) => ua.includes(pattern)) || isWebView;
 }

@@ -2,7 +2,7 @@
 
 import { Loader2 } from "lucide-react";
 import { NotificationSettingsLayout } from "@/features/user/ui/notification-settings-layout";
-import type { SettingsPageModel } from "./useSettingsPage";
+import type { NotificationSettingsModel } from "@/features/user/hooks/useNotificationSettings";
 import {
   DiscordIntegrationSection,
   EmailNotificationSection,
@@ -10,7 +10,7 @@ import {
   WebPushSection,
 } from "./settings-sections";
 
-export function SettingsPage({ model }: { model: SettingsPageModel }) {
+export function SettingsPage({ model }: { model: NotificationSettingsModel }) {
   const { user, loading, isSubmitting, isDirty, handleSubmit, onSubmit, cancelChanges } = model;
 
   if (loading) {

@@ -7,6 +7,7 @@ import static org.mockito.BDDMockito.given;
 import bhoon.sugang_helper.academic.api.catalog.CourseCatalog;
 import bhoon.sugang_helper.common.api.error.CustomException;
 import bhoon.sugang_helper.common.api.error.ErrorCode;
+import bhoon.sugang_helper.common.config.TestContainerFixtures;
 import bhoon.sugang_helper.identity.user.entity.User;
 import bhoon.sugang_helper.identity.user.enums.Role;
 import bhoon.sugang_helper.identity.user.repository.UserRepository;
@@ -83,7 +84,7 @@ class TimetableCourseLimitMySqlTest {
             """;
 
     @Container
-    static final MySQLContainer<?> MYSQL = new MySQLContainer<>("mysql:8.4")
+    static final MySQLContainer<?> MYSQL = TestContainerFixtures.mysql()
             .withEnv("MYSQL_ROOT_HOST", "%")
             .withUrlParam("connectTimeout", "5000")
             .withUrlParam("socketTimeout", "20000")
@@ -97,10 +98,7 @@ class TimetableCourseLimitMySqlTest {
 
     @DynamicPropertySource
     static void dataSource(DynamicPropertyRegistry properties) {
-        properties.add("spring.datasource.url", MYSQL::getJdbcUrl);
-        properties.add("spring.datasource.username", MYSQL::getUsername);
-        properties.add("spring.datasource.password", MYSQL::getPassword);
-        properties.add("spring.datasource.driver-class-name", MYSQL::getDriverClassName);
+        TestContainerFixtures.registerMySql(properties, MYSQL);
     }
 
     @BeforeEach

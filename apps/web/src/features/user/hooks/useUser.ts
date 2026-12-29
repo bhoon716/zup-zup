@@ -1,20 +1,20 @@
 import { localizedErrorMessage } from "@/shared/lib/error-message";
-import { useEffect } from 'react';
-import { AxiosError, isCancel } from 'axios';
-import { isUnauthenticated } from '@/shared/api/auth-error';
-import { reportClientError } from '@/shared/telemetry/client-error';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import * as userApi from '@/features/user/api/user.api';
-import { useAuthStore } from '@/features/auth/store/useAuthStore';
-import { toast } from 'sonner';
-import { useRouter } from 'next/navigation';
+import { useEffect } from "react";
+import { type AxiosError, isCancel } from "axios";
+import { isUnauthenticated } from "@/shared/api/auth-error";
+import { reportClientError } from "@/shared/telemetry/client-error";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import * as userApi from "@/features/user/api/user.api";
+import { useVerifiedUser } from "@/features/auth/hooks/useVerifiedUser";
+import { useAuthStore } from "@/features/auth/store/useAuthStore";
+import { toast } from "sonner";
+import { useRouter } from "next/navigation";
 
-import { trackOnboardingCompleted, trackOnboardingFailed } from '@/shared/analytics/onboarding-events';
+import { trackOnboardingCompleted, trackOnboardingFailed } from "@/shared/analytics/onboarding-events";
 
 export const useUser = (options?: { enabled?: boolean }) => {
   const enabled = options?.enabled ?? true;
-  const user = useAuthStore((state) => state.user);
-  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+  const verifiedUser = useVerifiedUser();
   const hasCheckedSession = useAuthStore((state) => state.hasCheckedSession);
   const refreshUser = useAuthStore((state) => state.refreshUser);
 
@@ -28,12 +28,12 @@ export const useUser = (options?: { enabled?: boolean }) => {
     if (Date.now() - session.lastProfileCheckAt < 5 * 60 * 1000) return;
     void refreshUser().catch((error: unknown) => {
       if (!isCancel(error) && !isUnauthenticated(error)) {
-        reportClientError(error, { source: 'auth', operation: 'fetch-profile' });
+        reportClientError(error, { source: "auth", operation: "fetch-profile" });
       }
     });
   }, [enabled, refreshUser]);
 
-  return { data: isAuthenticated ? user : null, isLoading: enabled && !hasCheckedSession };
+  return { data: verifiedUser, isLoading: enabled && !hasCheckedSession };
 };
 
 export const useLogout = () => {
@@ -46,11 +46,11 @@ export const useLogout = () => {
     onSuccess: () => {
       logout();
       queryClient.clear();
-      router.replace('/login');
+      router.replace("/login");
     },
 
     onError: (error: AxiosError<{ message: string }>) => {
-      const message = localizedErrorMessage(error.response?.data?.message, '로그아웃에 실패했습니다');
+      const message = localizedErrorMessage(error.response?.data?.message, "로그아웃에 실패했습니다");
       toast.error(message);
     },
   });
@@ -64,14 +64,14 @@ export const useWithdraw = () => {
   return useMutation({
     mutationFn: userApi.withdraw,
     onSuccess: () => {
-      toast.success('회원 탈퇴가 완료되었습니다');
+      toast.success("회원 탈퇴가 완료되었습니다");
       logout();
       queryClient.clear();
-      router.replace('/login');
+      router.replace("/login");
     },
 
     onError: (error: AxiosError<{ message: string }>) => {
-      const message = localizedErrorMessage(error.response?.data?.message, '회원 탈퇴에 실패했습니다');
+      const message = localizedErrorMessage(error.response?.data?.message, "회원 탈퇴에 실패했습니다");
       toast.error(message);
     },
   });
@@ -95,11 +95,11 @@ export const useCompleteOnboarding = (accountId?: number) => {
       if (version !== useAuthStore.getState().sessionVersion) return;
       const user = response ?? null;
       useAuthStore.getState().setUser(user);
-      toast.success('설정이 완료되었습니다');
+      toast.success("설정이 완료되었습니다");
     },
 
     onError: (error: AxiosError<{ message: string }>) => {
-      const message = localizedErrorMessage(error.response?.data?.message, '설정 저장에 실패했습니다');
+      const message = localizedErrorMessage(error.response?.data?.message, "설정 저장에 실패했습니다");
       toast.error(message);
     },
   });

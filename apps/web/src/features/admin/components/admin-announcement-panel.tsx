@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useMemo, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, EyeOff, Loader2, Megaphone, Pencil, Pin, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Loader2, Megaphone, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
 import {
   useAdminAnnouncements,
   useCreateAdminAnnouncement,
@@ -15,39 +15,11 @@ import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { Switch } from "@/shared/ui/switch";
 
-import { cn } from "@/shared/lib/utils";
-
-const formatDateTime = (value: string) => {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "-";
-  return new Intl.DateTimeFormat("ko-KR", {
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(date);
-};
-
-const extractPreview = (content: string) => {
-  const plainText = content
-    .replace(/\*\*([^*]+)\*\*/g, "$1")
-    .replace(/\*([^*]+)\*/g, "$1")
-    .replace(/`([^`]+)`/g, "$1")
-    .replace(/\[([^\]]+)]\(([^)]+)\)/g, "$1")
-    .replace(/#{1,6}\s*/g, "")
-    .replace(/>\s*/g, "")
-    .replace(/\r\n/g, " ")
-    .replace(/\n/g, " ")
-    .trim();
-
-  return plainText.length <= 90 ? plainText : `${plainText.substring(0, 90)}...`;
-};
-
+import { AnnouncementItem } from "./announcement-item";
 const matchesSearch = (
   announcement: AnnouncementDetailResponse,
   keyword: string,
-  searchType: AnnouncementSearchType
+  searchType: AnnouncementSearchType,
 ) => {
   if (!keyword) return true;
 
@@ -56,58 +28,15 @@ const matchesSearch = (
   const content = announcement.content.toLowerCase();
 
   switch (searchType) {
-    case "TITLE": return title.includes(normalizedKeyword);
-    case "CONTENT": return content.includes(normalizedKeyword);
+    case "TITLE":
+      return title.includes(normalizedKeyword);
+    case "CONTENT":
+      return content.includes(normalizedKeyword);
     case "TITLE_CONTENT":
-    default: return title.includes(normalizedKeyword) || content.includes(normalizedKeyword);
+    default:
+      return title.includes(normalizedKeyword) || content.includes(normalizedKeyword);
   }
 };
-
-function AnnouncementItem({ announcement, isActive, disabled, onClick }: {
-  announcement: AnnouncementDetailResponse;
-  isActive: boolean;
-  disabled: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      className={cn(
-        "w-full rounded-xl border px-3 py-2.5 text-left transition",
-        isActive 
-          ? "border-primary/40 bg-primary/5" 
-          : "border-slate-200 bg-white hover:border-primary/30"
-      )}
-    >
-      <div className="mb-1 flex items-center gap-1.5">
-        {announcement.pinned && (
-          <span className="inline-flex items-center rounded-md bg-primary/10 px-1.5 py-0.5 text-[10px] font-bold text-primary">
-            <Pin className="mr-1 h-3 w-3" />
-            고정
-          </span>
-        )}
-        {announcement.deletedAt ? (
-          <span className="inline-flex items-center rounded-md bg-red-50 px-1.5 py-0.5 text-[10px] font-bold text-red-700">
-            <Trash2 className="mr-1 h-3 w-3" />
-            삭제됨
-          </span>
-        ) : !announcement.published && (
-          <span className="inline-flex items-center rounded-md bg-slate-200 px-1.5 py-0.5 text-[10px] font-bold text-slate-600">
-            <EyeOff className="mr-1 h-3 w-3" />
-            비공개
-          </span>
-        )}
-      </div>
-      <p className="truncate text-sm font-bold text-slate-900">{announcement.title}</p>
-      <p className="mt-1 overflow-hidden text-ellipsis whitespace-nowrap text-xs text-slate-500">
-        {extractPreview(announcement.content) || "-"}
-      </p>
-      <p className="mt-1.5 text-[11px] text-slate-400">{formatDateTime(announcement.createdAt)}</p>
-    </button>
-  );
-}
 
 export function AdminAnnouncementPanel() {
   const [page, setPage] = useState(0);
@@ -131,7 +60,10 @@ export function AdminAnnouncementPanel() {
   const isBusy = isSaving || isDeleting || isRestoring;
   const editingId = editingAnnouncement?.id;
   const isDeleted = !!editingAnnouncement?.deletedAt;
-  const canNotify = published && !isDeleted && (editingAnnouncement === null || editingAnnouncement.firstPublishedAt === null);
+  const canNotify =
+    published &&
+    !isDeleted &&
+    (editingAnnouncement === null || editingAnnouncement.firstPublishedAt === null);
   const canSave = title.trim().length > 0 && content.trim().length > 0;
   const totalPages = announcements?.totalPages ?? 0;
   const pageNumbers = [...new Set([0, page - 1, page, page + 1, totalPages - 1])]
@@ -147,7 +79,7 @@ export function AdminAnnouncementPanel() {
 
   const filteredAnnouncements = useMemo(() => {
     return (announcements?.content ?? []).filter((announcement) =>
-      matchesSearch(announcement, keyword.trim(), searchType)
+      matchesSearch(announcement, keyword.trim(), searchType),
     );
   }, [announcements, keyword, searchType]);
 
@@ -203,9 +135,14 @@ export function AdminAnnouncementPanel() {
             <p className="mt-0.5 text-xs font-medium text-slate-500">좌측 목록, 우측 작성/수정</p>
           </div>
         </div>
-        <Button type="button" variant="outline" onClick={resetForm} disabled={isBusy} className="rounded-xl text-xs font-bold">
-          <Plus className="mr-1 h-4 w-4" />
-          새 공지 작성
+        <Button
+          type="button"
+          variant="outline"
+          onClick={resetForm}
+          disabled={isBusy}
+          className="rounded-xl text-xs font-bold"
+        >
+          <Plus className="mr-1 h-4 w-4" />새 공지 작성
         </Button>
       </div>
 
@@ -236,14 +173,30 @@ export function AdminAnnouncementPanel() {
                 공지 목록 불러오는 중...
               </div>
             ) : isError ? (
-              <div role="alert" className="flex flex-wrap items-center gap-2 rounded-xl bg-red-50 p-3 text-xs text-red-800">
+              <div
+                role="alert"
+                className="flex flex-wrap items-center gap-2 rounded-xl bg-red-50 p-3 text-xs text-red-800"
+              >
                 공지 목록을 불러오지 못했습니다.
-                <Button type="button" variant="outline" size="sm" onClick={() => { void refetch(); }}>다시 불러오기</Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    void refetch();
+                  }}
+                >
+                  다시 불러오기
+                </Button>
               </div>
             ) : (
-              <div ref={listRef} aria-busy={isPlaceholderData} className="max-h-[640px] space-y-2 overflow-y-auto pr-1">
+              <div
+                ref={listRef}
+                aria-busy={isPlaceholderData}
+                className="max-h-[640px] space-y-2 overflow-y-auto pr-1"
+              >
                 {filteredAnnouncements.map((announcement) => (
-                  <AnnouncementItem 
+                  <AnnouncementItem
                     key={announcement.id}
                     announcement={announcement}
                     isActive={editingId === announcement.id}
@@ -259,14 +212,26 @@ export function AdminAnnouncementPanel() {
               </div>
             )}
             {(page > 0 || totalPages > 1) && (
-              <nav aria-label="관리 공지 페이지" className="mt-3 flex flex-wrap items-center justify-center gap-0.5">
-                <Button type="button" variant="ghost" size="icon-sm" aria-label="이전 페이지" disabled={page === 0 || paginationDisabled} onClick={() => changePage(page - 1)}>
+              <nav
+                aria-label="관리 공지 페이지"
+                className="mt-3 flex flex-wrap items-center justify-center gap-0.5"
+              >
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label="이전 페이지"
+                  disabled={page === 0 || paginationDisabled}
+                  onClick={() => changePage(page - 1)}
+                >
                   <ChevronLeft aria-hidden="true" />
                 </Button>
                 {pageNumbers.map((number, index) => (
                   <Fragment key={number}>
                     {index > 0 && number - pageNumbers[index - 1] > 1 && (
-                      <span aria-hidden="true" className="px-0.5 text-xs text-slate-500">…</span>
+                      <span aria-hidden="true" className="px-0.5 text-xs text-slate-500">
+                        …
+                      </span>
                     )}
                     <Button
                       type="button"
@@ -281,7 +246,14 @@ export function AdminAnnouncementPanel() {
                     </Button>
                   </Fragment>
                 ))}
-                <Button type="button" variant="ghost" size="icon-sm" aria-label="다음 페이지" disabled={page + 1 >= totalPages || paginationDisabled} onClick={() => changePage(page + 1)}>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label="다음 페이지"
+                  disabled={page + 1 >= totalPages || paginationDisabled}
+                  onClick={() => changePage(page + 1)}
+                >
                   <ChevronRight aria-hidden="true" />
                 </Button>
               </nav>
@@ -311,20 +283,31 @@ export function AdminAnnouncementPanel() {
                   상단 고정
                 </label>
                 <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
-                  <Switch checked={published} onCheckedChange={(checked) => {
-                    setPublished(checked);
-                    if (!checked) setNotify(false);
-                  }} disabled={isBusy || isDeleted} />
+                  <Switch
+                    checked={published}
+                    onCheckedChange={(checked) => {
+                      setPublished(checked);
+                      if (!checked) setNotify(false);
+                    }}
+                    disabled={isBusy || isDeleted}
+                  />
                   공개
                 </label>
               </div>
               {canNotify && (
                 <div className="space-y-1">
                   <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
-                    <Switch checked={notify} onCheckedChange={setNotify} disabled={isBusy} aria-describedby="announcement-notify-description" />
+                    <Switch
+                      checked={notify}
+                      onCheckedChange={setNotify}
+                      disabled={isBusy}
+                      aria-describedby="announcement-notify-description"
+                    />
                     중요 공지 알림 보내기
                   </label>
-                  <p id="announcement-notify-description" className="text-xs text-slate-500">처음 공개할 때 알림함과 사용자가 켜 둔 채널로 보냅니다.</p>
+                  <p id="announcement-notify-description" className="text-xs text-slate-500">
+                    처음 공개할 때 알림함과 사용자가 켜 둔 채널로 보냅니다.
+                  </p>
                 </div>
               )}
               <div className="flex gap-2">
@@ -335,7 +318,11 @@ export function AdminAnnouncementPanel() {
                     disabled={isBusy}
                     className="rounded-xl text-xs font-bold"
                   >
-                    {isRestoring ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <RotateCcw className="mr-1 h-4 w-4" />}
+                    {isRestoring ? (
+                      <Loader2 className="mr-1 h-4 w-4 animate-spin" />
+                    ) : (
+                      <RotateCcw className="mr-1 h-4 w-4" />
+                    )}
                     공지 복원
                   </Button>
                 ) : (
@@ -350,7 +337,13 @@ export function AdminAnnouncementPanel() {
                   </Button>
                 )}
                 {editingId && (
-                  <Button type="button" variant="outline" onClick={resetForm} disabled={isBusy} className="rounded-xl text-xs font-bold">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={resetForm}
+                    disabled={isBusy}
+                    className="rounded-xl text-xs font-bold"
+                  >
                     편집 취소
                   </Button>
                 )}

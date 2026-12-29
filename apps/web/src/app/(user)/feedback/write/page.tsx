@@ -2,10 +2,7 @@
 
 import { localizedErrorMessage } from "@/shared/lib/error-message";
 import { useEffect, useState, useRef } from "react";
-import { 
-  History,
-  Loader2,
-} from "lucide-react";
+import { History, Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { toast } from "sonner";
@@ -55,16 +52,18 @@ function FeedbackWritePageContent() {
     const newPreviews: string[] = [];
 
     try {
-      await Promise.all(selectedFiles.map(async (file) => {
-        const compressed = await compressImage(file);
-        compressedFiles.push(compressed);
-        newPreviews.push(URL.createObjectURL(compressed));
-      }));
+      await Promise.all(
+        selectedFiles.map(async (file) => {
+          const compressed = await compressImage(file);
+          compressedFiles.push(compressed);
+          newPreviews.push(URL.createObjectURL(compressed));
+        }),
+      );
       if (!isMountedRef.current) {
         revokePreviewUrls(newPreviews);
         return;
       }
-      setFiles(prev => [...prev, ...compressedFiles]);
+      setFiles((prev) => [...prev, ...compressedFiles]);
       const nextPreviews = [...previewsRef.current, ...newPreviews];
       previewsRef.current = nextPreviews;
       setPreviews(nextPreviews);
@@ -81,11 +80,15 @@ function FeedbackWritePageContent() {
     }
     const nextPreviews = previewsRef.current.filter((_, i) => i !== index);
     previewsRef.current = nextPreviews;
-    setFiles(prev => prev.filter((_, i) => i !== index));
+    setFiles((prev) => prev.filter((_, i) => i !== index));
     setPreviews(nextPreviews);
   };
 
-  const handleFormSubmit = async (values: { type: "BUG" | "SUGGESTION" | "OTHER"; title: string; content: string }) => {
+  const handleFormSubmit = async (values: {
+    type: "BUG" | "SUGGESTION" | "OTHER";
+    title: string;
+    content: string;
+  }) => {
     try {
       const metaInfo = buildFeedbackMetadata(navigator.platform, navigator.language);
 
@@ -98,7 +101,10 @@ function FeedbackWritePageContent() {
       setPreviews([]);
       router.push("/feedback");
     } catch (error: unknown) {
-      const errorMessage = localizedErrorMessage(error instanceof Error && error.message, "피드백 전송에 실패했습니다.");
+      const errorMessage = localizedErrorMessage(
+        error instanceof Error && error.message,
+        "피드백 전송에 실패했습니다.",
+      );
       toast.error(errorMessage);
     }
   };
@@ -107,13 +113,17 @@ function FeedbackWritePageContent() {
     <div className="min-h-screen bg-white dark:bg-[#0F0F0F] py-12 px-4 md:px-8">
       <div className="container max-w-4xl mx-auto space-y-10">
         <div className="border-b border-gray-100 dark:border-gray-800 pb-8 mt-4">
-          <h1 className="text-3xl font-extrabold tracking-tight text-gray-900 dark:text-white mb-2">문의 및 건의 작성</h1>
-          <p className="text-[15px] font-medium text-gray-400">버그 제보부터 서비스 건의까지, 여러분의 소중한 의견을 들려주세요.</p>
+          <h1 className="text-3xl font-extrabold tracking-tight text-gray-900 dark:text-white mb-2">
+            문의 및 건의 작성
+          </h1>
+          <p className="text-[15px] font-medium text-gray-400">
+            버그 제보부터 서비스 건의까지, 여러분의 소중한 의견을 들려주세요.
+          </p>
         </div>
 
         <div className="flex justify-start mb-6">
-          <Link 
-            href="/feedback" 
+          <Link
+            href="/feedback"
             className="flex items-center gap-1.5 text-sm font-bold text-gray-500 hover:text-gray-900 dark:hover:text-gray-100 transition-colors"
           >
             <History className="w-4 h-4" /> 목록으로 돌아가기
@@ -137,7 +147,13 @@ function FeedbackWritePageContent() {
 
 export default function FeedbackWritePage() {
   return (
-    <Suspense fallback={<div className="p-20 flex justify-center"><Loader2 className="w-8 h-8 animate-spin text-primary/30" /></div>}>
+    <Suspense
+      fallback={
+        <div className="p-20 flex justify-center">
+          <Loader2 className="w-8 h-8 animate-spin text-primary/30" />
+        </div>
+      }
+    >
       <FeedbackWritePageContent />
     </Suspense>
   );

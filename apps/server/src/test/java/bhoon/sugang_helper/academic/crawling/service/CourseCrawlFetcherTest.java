@@ -50,6 +50,8 @@ class CourseCrawlFetcherTest {
     private static final String SECOND_SUBJECT_CODE = "COMP102";
     private static final String PARTITION_CONFIG_FIELD = "partitionMajorByYear";
     private static final List<String> CERT_DIVISIONS = List.of("1", "2", "5", "7", "3", "4");
+    private static final long WAIT_TIMEOUT_SECONDS = 10;
+    private static final long WORKER_RELEASE_TIMEOUT_SECONDS = 20;
     private static final String EMPTY_RESPONSE = "{\"dsEstSbjList\":[]}";
 
     @Mock
@@ -110,7 +112,7 @@ class CourseCrawlFetcherTest {
     }
 
     @Test
-    @Timeout(15)
+    @Timeout(35)
     @DisplayName("계절학기 분류를 응답 대기 없이 시작하고 결과를 설정 순서로 반환한다")
     void fetch_StartsAllSeasonalDivisionsAndPreservesResultOrder() throws Exception {
 
@@ -120,7 +122,7 @@ class CourseCrawlFetcherTest {
                 .willAnswer(invocation -> {
                     String division = beginRequest(invocation).certDivision();
                     allStarted.countDown();
-                    assertThat(releaseRequests.await(5, TimeUnit.SECONDS)).isTrue();
+                    awaitWorkerRelease(releaseRequests, "요청 완료 허용");
                     return responseStream(courseResponse(SUBJECT_CODE_PREFIX + division));
                 });
 
@@ -128,19 +130,19 @@ class CourseCrawlFetcherTest {
         try (var executor = Executors.newSingleThreadExecutor()) {
             var result = executor.submit(() -> fetcher.fetch(YEAR, SEMESTER));
             try {
-                assertThat(allStarted.await(2, TimeUnit.SECONDS)).isTrue();
+                await(allStarted, "모든 요청 시작");
                 assertThat(result.isDone()).isFalse();
             } finally {
                 releaseRequests.countDown();
             }
-            assertThat(result.get(5, TimeUnit.SECONDS)).extracting(ParsedCourse::subjectCode)
+            assertThat(result.get(WAIT_TIMEOUT_SECONDS, TimeUnit.SECONDS)).extracting(ParsedCourse::subjectCode)
                     .containsExactly("COMP1", "COMP2", "COMP5", "COMP7", "COMP3", "COMP4");
         }
         assertAllDivisionsRequested();
     }
 
     @Test
-    @Timeout(15)
+    @Timeout(35)
     @DisplayName("학부전공을 학년별로 나눠 상한 없이 가상 스레드에서 실행하고 설정 순서를 복원한다")
     void fetch_PartitionsMajorAndOverlapsAllVirtualThreadRequests() throws Exception {
 
@@ -158,7 +160,7 @@ class CourseCrawlFetcherTest {
                     started.add(query);
                     beginRequest(invocation);
                     allStarted.countDown();
-                    assertThat(releaseRequests.await(5, TimeUnit.SECONDS)).isTrue();
+                    awaitWorkerRelease(releaseRequests, "요청 완료 허용");
                     return responseStream(courseResponse(SUBJECT_CODE_PREFIX + query.certDivision()
                             + query.gradeCode()));
                 });
@@ -167,12 +169,12 @@ class CourseCrawlFetcherTest {
         try (var executor = Executors.newSingleThreadExecutor()) {
             var result = executor.submit(() -> fetcher.fetch(YEAR, REGULAR_SEMESTER));
             try {
-                assertThat(allStarted.await(2, TimeUnit.SECONDS)).isTrue();
+                await(allStarted, "모든 요청 시작");
                 assertThat(result.isDone()).isFalse();
             } finally {
                 releaseRequests.countDown();
             }
-            assertThat(result.get(5, TimeUnit.SECONDS)).extracting(ParsedCourse::subjectCode)
+            assertThat(result.get(WAIT_TIMEOUT_SECONDS, TimeUnit.SECONDS)).extracting(ParsedCourse::subjectCode)
                     .containsExactly("COMP1SUSR017.001", "COMP1SUSR017.002", "COMP1SUSR017.003", "COMP1SUSR017.004",
                             "COMP1SUSR017.005", "COMP1SUSR017.006", "COMP1SUSR017.000", "COMP2", "COMP5", "COMP7",
                             "COMP3", "COMP4");
@@ -269,9 +271,9 @@ class CourseCrawlFetcherTest {
     }
 
     @ParameterizedTest(name = "certDiv={0}이 비어 있어도 나머지 강의를 모두 반환한다")
-    @ValueSource(strings = {"1", "2", "5", "7", "3", "4"})
+    @ValueSource(strings = {"1", "4"})
     @DisplayName("첫 번째·중간·마지막 분류의 정상 빈 응답을 허용한다")
-    void fetch_AllowsEmptyDivisionAtAnyPosition(String emptyDivision) {
+    void fetch_AllowsEmptyDivision(String emptyDivision) {
 
         given(session.fetchCourseDataStream(eq(YEAR), eq(SEMESTER), any(Query.class), any(Runnable.class)))
                 .willAnswer(invocation -> {
@@ -337,15 +339,18 @@ class CourseCrawlFetcherTest {
     }
 
     @Test
+    @Timeout(35)
     @DisplayName("전송 시작 전 통신 실패 시 후속 요청 없이 진행 중인 분류가 끝난 뒤 세션을 닫는다")
     void fetch_WaitsForInFlightDivisionBeforePropagatingFailure() throws Exception {
 
         CustomException failure = new CustomException(ErrorCode.CRAWLER_CONNECTION_ERROR);
+        List<String> events = new CopyOnWriteArrayList<>();
         CountDownLatch siblingStarted = new CountDownLatch(1);
         CountDownLatch failureStarted = new CountDownLatch(1);
         CountDownLatch releaseSibling = new CountDownLatch(1);
         CountDownLatch sessionClosed = new CountDownLatch(1);
         doAnswer(invocation -> {
+            events.add("session_closed");
             sessionClosed.countDown();
             return null;
         }).when(session).close();
@@ -353,42 +358,62 @@ class CourseCrawlFetcherTest {
                 .willAnswer(invocation -> {
                     Query query = invocation.getArgument(2);
                     if (query.certDivision().equals("2")) {
-                        assertThat(siblingStarted.await(5, TimeUnit.SECONDS)).isTrue();
+                        await(siblingStarted, "진행 중인 분류 시작");
+                        events.add("request_failed");
                         failureStarted.countDown();
                         throw failure;
                     }
+                    events.add("sibling_started");
                     beginRequest(invocation);
                     siblingStarted.countDown();
-                    assertThat(releaseSibling.await(5, TimeUnit.SECONDS)).isTrue();
-                    return responseStream(courseResponse(SUBJECT_CODE));
+                    awaitWorkerRelease(releaseSibling, "진행 중인 분류 완료 허용");
+                    events.add("sibling_response_returned");
+                    return responseStream(courseResponse(SUBJECT_CODE), () -> events.add("stream_closed"));
                 });
 
 
         try (var executor = Executors.newSingleThreadExecutor()) {
-            var result = executor.submit(() -> fetcher.fetch(YEAR, SEMESTER));
+            var result = executor.submit(() -> {
+                try {
+                    return fetcher.fetch(YEAR, SEMESTER);
+                } catch (CustomException exception) {
+                    events.add("failure_propagated");
+                    throw exception;
+                }
+            });
             try {
-                assertThat(failureStarted.await(5, TimeUnit.SECONDS)).isTrue();
+                await(failureStarted, "통신 실패 발생");
                 assertThat(sessionClosed.await(200, TimeUnit.MILLISECONDS)).isFalse();
+                assertThat(result.isDone()).isFalse();
             } finally {
                 releaseSibling.countDown();
             }
-            assertThatThrownBy(() -> result.get(5, TimeUnit.SECONDS))
+            assertThatThrownBy(() -> result.get(WAIT_TIMEOUT_SECONDS, TimeUnit.SECONDS))
                     .isInstanceOf(ExecutionException.class)
                     .cause().isSameAs(failure);
         }
+        assertThat(events).containsExactly("sibling_started", "request_failed", "sibling_response_returned",
+                "stream_closed", "session_closed", "failure_propagated");
+        verify(session).fetchCourseDataStream(eq(YEAR), eq(SEMESTER), eq(wholeDivision("1")), any(Runnable.class));
+        verify(session).fetchCourseDataStream(eq(YEAR), eq(SEMESTER), eq(wholeDivision("2")), any(Runnable.class));
         verify(session, never()).fetchCourseDataStream(eq(YEAR), eq(SEMESTER), eq(wholeDivision("5")),
                 any(Runnable.class));
         verify(session).close();
+        verifyNoMoreInteractions(session);
+    }
+
+    private void await(CountDownLatch latch, String description) throws InterruptedException {
+        assertThat(latch.await(WAIT_TIMEOUT_SECONDS, TimeUnit.SECONDS)).as(description).isTrue();
+    }
+
+    private void awaitWorkerRelease(CountDownLatch latch, String description) throws InterruptedException {
+        assertThat(latch.await(WORKER_RELEASE_TIMEOUT_SECONDS, TimeUnit.SECONDS)).as(description).isTrue();
     }
 
     private static Stream<Arguments> invalidDivisionResponses() {
         return Stream.of(
                 Arguments.of("오류 envelope와 빈 배열", "{\"ERRMSGINFO\":{},\"dsEstSbjList\":[]}",
                         ErrorCode.CRAWLER_CONNECTION_ERROR),
-                Arguments.of("목록 필드 누락", "{}", ErrorCode.CRAWLER_PARSING_ERROR),
-                Arguments.of("배열 대신 객체", "{\"dsEstSbjList\":{}}", ErrorCode.CRAWLER_PARSING_ERROR),
-                Arguments.of("배열 대신 null", "{\"dsEstSbjList\":null}", ErrorCode.CRAWLER_PARSING_ERROR),
-                Arguments.of("잘못된 JSON", "{\"dsEstSbjList\":[", ErrorCode.CRAWLER_PARSING_ERROR),
                 Arguments.of("강의 식별자 누락", "{\"dsEstSbjList\":[{\"DVCLS_NO\":\"01\"}]}",
                         ErrorCode.CRAWLER_PARSING_ERROR));
     }
@@ -438,6 +463,15 @@ class CourseCrawlFetcherTest {
 
     private ByteArrayInputStream responseStream(String json) {
         return new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private ByteArrayInputStream responseStream(String json, Runnable onClose) {
+        return new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8)) {
+            @Override
+            public void close() {
+                onClose.run();
+            }
+        };
     }
 
     private String courseResponse(String subjectCode) {

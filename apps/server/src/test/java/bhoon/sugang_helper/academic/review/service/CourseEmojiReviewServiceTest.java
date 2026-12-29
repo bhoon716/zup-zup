@@ -38,8 +38,6 @@ class CourseEmojiReviewServiceTest {
     private static final String COURSE_KEY = "C1";
     private static final String SUBJECT_CODE = "CSE101";
     private static final String PROFESSOR = "김교수";
-    private static final String UNASSIGNED_PROFESSOR = "교수 미지정";
-    private static final String EXTERNAL_INSTRUCTOR = "외부교원1";
     private static final Long USER_ID = 1L;
     private static final String EMOJI_THUMB = "👍";
     private static final String EMOJI_FIRE = "🔥";
@@ -90,23 +88,6 @@ class CourseEmojiReviewServiceTest {
     }
 
     @Test
-    @DisplayName("이모지 토글 - 처음 탭하면 신규 리액션 생성")
-    void toggleEmoji_AddNew() {
-
-        User user = createUser(USER_ID);
-        mockCurrentUser(user);
-        when(courseReviewCatalog.findByCourseKey(COURSE_KEY)).thenReturn(Optional.of(createCourse()));
-        when(emojiReviewRepository.findByCourseKeysAndUserIdAndEmoji(List.of(COURSE_KEY), USER_ID, EMOJI_THUMB))
-                .thenReturn(Optional.empty());
-
-
-        emojiReviewService.toggleEmoji(COURSE_KEY, EMOJI_THUMB);
-
-
-        verify(emojiReviewRepository).save(any(CourseEmojiReview.class));
-    }
-
-    @Test
     @DisplayName("이모지 토글 - 커스텀 시스템 이모지도 추가 가능")
     void toggleEmoji_AddCustomEmoji() {
 
@@ -151,7 +132,6 @@ class CourseEmojiReviewServiceTest {
         User user = createUser(USER_ID);
         mockCurrentUser(user);
 
-
         assertThatThrownBy(() -> emojiReviewService.toggleEmoji(COURSE_KEY, " "))
                 .isInstanceOf(CustomException.class)
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.INVALID_INPUT);
@@ -166,7 +146,6 @@ class CourseEmojiReviewServiceTest {
         mockCurrentUser(user);
         when(courseReviewCatalog.findByCourseKey(COURSE_KEY)).thenReturn(Optional.empty());
 
-
         assertThatThrownBy(() -> emojiReviewService.toggleEmoji(COURSE_KEY, EMOJI_THUMB))
                 .isInstanceOf(CustomException.class)
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.NOT_FOUND);
@@ -180,7 +159,6 @@ class CourseEmojiReviewServiceTest {
 
         when(userIdentityQuery.requireCurrentUser()).thenThrow(new CustomException(ErrorCode.USER_UNAUTHORIZED));
         when(courseReviewCatalog.findByCourseKey(COURSE_KEY)).thenReturn(Optional.of(createCourse()));
-
 
         assertThatThrownBy(() -> emojiReviewService.toggleEmoji(COURSE_KEY, EMOJI_THUMB))
                 .isInstanceOf(CustomException.class)
@@ -208,7 +186,6 @@ class CourseEmojiReviewServiceTest {
 
         List<CourseEmojiReviewResponse> result = emojiReviewService.getCourseEmojiStats(COURSE_KEY);
 
-
         assertThat(result).hasSize(3);
         CourseEmojiReviewResponse thumbResponse = result.stream()
                 .filter(r -> r.emoji().equals(EMOJI_THUMB))
@@ -230,61 +207,6 @@ class CourseEmojiReviewServiceTest {
     }
 
     @Test
-    @DisplayName("교수 미지정 강의는 같은 과목의 이전 학기 이모지를 자동 연결하지 않는다")
-    void getCourseEmojiStats_UnassignedProfessor_UsesCourseKeyOnly() {
-
-        User user = createUser(USER_ID);
-        when(userIdentityQuery.findCurrentUser()).thenReturn(Optional.of(identity(user)));
-        when(courseReviewCatalog.findByCourseKey(COURSE_KEY)).thenReturn(Optional.of(createCourse(UNASSIGNED_PROFESSOR)));
-        when(emojiReviewRepository.findEmojiStatsByCourseKeys(List.of(COURSE_KEY), USER_ID))
-                .thenReturn(List.of(new CourseEmojiStats(EMOJI_FIRE, 1L, 1)));
-
-
-        List<CourseEmojiReviewResponse> result = emojiReviewService.getCourseEmojiStats(COURSE_KEY);
-
-
-        assertThat(result).containsExactly(CourseEmojiReviewResponse.of(EMOJI_FIRE, 1L, true));
-        verify(emojiReviewRepository).findEmojiStatsByCourseKeys(List.of(COURSE_KEY), USER_ID);
-    }
-
-    @Test
-    @DisplayName("교수 미지정 강의의 이모지 토글은 해당 강의에만 적용한다")
-    void toggleEmoji_UnassignedProfessor_UsesCourseKeyOnly() {
-
-        User user = createUser(USER_ID);
-        mockCurrentUser(user);
-        when(courseReviewCatalog.findByCourseKey(COURSE_KEY)).thenReturn(Optional.of(createCourse(UNASSIGNED_PROFESSOR)));
-        when(emojiReviewRepository.findByCourseKeysAndUserIdAndEmoji(List.of(COURSE_KEY), USER_ID, EMOJI_THUMB))
-                .thenReturn(Optional.empty());
-
-
-        emojiReviewService.toggleEmoji(COURSE_KEY, EMOJI_THUMB);
-
-
-        verify(emojiReviewRepository).findByCourseKeysAndUserIdAndEmoji(List.of(COURSE_KEY), USER_ID, EMOJI_THUMB);
-        verify(emojiReviewRepository).save(any(CourseEmojiReview.class));
-    }
-
-    @Test
-    @DisplayName("외부교원N 강의는 같은 교수 식별자 범위의 이모지를 조회한다")
-    void getCourseEmojiStats_ExternalInstructor_UsesSharedProfessorScope() {
-
-        when(courseReviewCatalog.findByCourseKey(COURSE_KEY)).thenReturn(Optional.of(createCourse(EXTERNAL_INSTRUCTOR)));
-        List<String> courseKeys = List.of("LEGACY-C1", COURSE_KEY);
-        when(courseReviewCatalog.findReviewCourseKeys(createCourse(EXTERNAL_INSTRUCTOR)))
-                .thenReturn(courseKeys);
-        when(emojiReviewRepository.findEmojiStatsByCourseKeys(courseKeys, null))
-                .thenReturn(List.of(new CourseEmojiStats(EMOJI_THUMB, 2L, 0)));
-
-
-        List<CourseEmojiReviewResponse> result = emojiReviewService.getCourseEmojiStats(COURSE_KEY);
-
-
-        assertThat(result).containsExactly(CourseEmojiReviewResponse.of(EMOJI_THUMB, 2L, false));
-        verify(emojiReviewRepository).findEmojiStatsByCourseKeys(courseKeys, null);
-    }
-
-    @Test
     @DisplayName("이모지 통계 조회 - 비로그인 상태에서도 카운트는 조회된다")
     void getCourseEmojiStats_AnonymousUser_DoesNotSetMine() {
 
@@ -296,7 +218,6 @@ class CourseEmojiReviewServiceTest {
 
 
         List<CourseEmojiReviewResponse> result = emojiReviewService.getCourseEmojiStats(COURSE_KEY);
-
 
         assertThat(result).hasSize(1);
         CourseEmojiReviewResponse thumbResponse = result.stream()

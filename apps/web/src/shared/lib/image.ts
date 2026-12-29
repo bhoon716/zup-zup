@@ -4,7 +4,11 @@ export function isSupportedImageType(file: Pick<File, "type">): boolean {
   return SUPPORTED_IMAGE_TYPES.includes(file.type as (typeof SUPPORTED_IMAGE_TYPES)[number]);
 }
 
-export async function compressImage(file: File, maxWidth: number = 1280, quality: number = 0.8): Promise<File> {
+export async function compressImage(
+  file: File,
+  maxWidth: number = 1280,
+  quality: number = 0.8,
+): Promise<File> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.readAsDataURL(file);
@@ -12,7 +16,7 @@ export async function compressImage(file: File, maxWidth: number = 1280, quality
       const img = new Image();
       img.src = event.target?.result as string;
       img.onload = () => {
-        const canvas = document.createElement('canvas');
+        const canvas = document.createElement("canvas");
         let width = img.width;
         let height = img.height;
 
@@ -24,9 +28,9 @@ export async function compressImage(file: File, maxWidth: number = 1280, quality
         canvas.width = width;
         canvas.height = height;
 
-        const ctx = canvas.getContext('2d');
+        const ctx = canvas.getContext("2d");
         if (!ctx) {
-          reject(new Error('이미지를 처리할 캔버스를 준비하지 못했습니다.'));
+          reject(new Error("이미지를 처리할 캔버스를 준비하지 못했습니다."));
           return;
         }
 
@@ -38,17 +42,21 @@ export async function compressImage(file: File, maxWidth: number = 1280, quality
         canvas.toBlob(
           (blob) => {
             if (blob) {
-              const compressedFile = new File([blob], file.name.replace(/\.[^/.]+$/, "") + `.${outputExtension}`, {
-                type: outputType,
-                lastModified: Date.now(),
-              });
+              const compressedFile = new File(
+                [blob],
+                file.name.replace(/\.[^/.]+$/, "") + `.${outputExtension}`,
+                {
+                  type: outputType,
+                  lastModified: Date.now(),
+                },
+              );
               resolve(compressedFile);
             } else {
-              reject(new Error('캔버스 이미지를 파일로 변환하지 못했습니다.'));
+              reject(new Error("캔버스 이미지를 파일로 변환하지 못했습니다."));
             }
           },
           outputType,
-          quality
+          quality,
         );
       };
       img.onerror = (err) => reject(err);

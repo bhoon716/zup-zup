@@ -4,18 +4,6 @@ set -euo pipefail
 repo_root="$(cd "$(dirname "$0")/../.." && pwd)"
 deploy_script="${repo_root}/infra/scripts/deploy-release.sh"
 
-for required in \
-  'readonly RELEASE_ROOT="/home/ubuntu/jbnu-sugang-helper"' \
-  'readonly STAGING_ROOT="${RELEASE_ROOT}/.staging"' \
-  'APP_ENV_FILE="${RELEASE_ROOT}/apps/server/.env"' \
-  'RUNTIME_ENV="${RELEASE_ROOT}/.env"' \
-  'rm -rf -- "${staging_dir}"'; do
-  if ! grep -F -- "${required}" "${deploy_script}" >/dev/null; then
-    echo "release layout is missing: ${required}" >&2
-    exit 1
-  fi
-done
-
 fixture_root="$(mktemp -d)"
 
 cleanup() {

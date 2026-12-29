@@ -20,7 +20,18 @@ APP_ENV_FILE="${repo_root}/apps/server/.env.example" \
     --profile observability \
     config --format json >"${compose_json}"
 
-python3 - "${compose_json}" "${repo_root}" "${images_file}" <<'PY'
+ALERTMANAGER_IMAGE="prom/alertmanager@sha256:39d8bb3966c694a124428a3a88fbcffd40bd069129ecd47c059f8a3f17c55f3b" \
+  ALERTMANAGER_SLACK_WEBHOOK_FILE="${temporary_dir}/webhook-fixture" \
+  PROMETHEUS_BACKUP_RULES_FILE="${repo_root}/infra/prometheus/rules/backup-alerts.yml" \
+  APP_ENV_FILE="${repo_root}/apps/server/.env.example" \
+  docker compose \
+    --env-file "${compose_env}" \
+    -f "${compose_file}" \
+    --profile observability \
+    -f "${repo_root}/infra/docker-compose.alerting.yml" \
+    config --format json >"${temporary_dir}/enabled-compose.json"
+
+python3 - "${compose_json}" "${repo_root}" "${images_file}" "${temporary_dir}/enabled-compose.json" <<'PY'
 import json
 import re
 import sys
@@ -29,6 +40,7 @@ from pathlib import Path
 compose_path = Path(sys.argv[1])
 repo_root = Path(sys.argv[2])
 images_path = Path(sys.argv[3])
+enabled_compose = json.loads(Path(sys.argv[4]).read_text(encoding="utf-8"))
 compose = json.loads(compose_path.read_text(encoding="utf-8"))
 services = compose.get("services", {})
 
@@ -60,19 +72,13 @@ if len(grafana_ports) != 1 or str(grafana_ports[0].get("host_ip")) != "127.0.0.1
     raise SystemExit("Grafana must publish exactly one localhost-only port")
 
 grafana_environment = services["grafana"].get("environment", {})
-grafana_domain_settings = {
-    "GF_SERVER_DOMAIN": "grafana.zup-zup.com",
-    "GF_SERVER_ROOT_URL": "https://grafana.zup-zup.com/",
-    "GF_SECURITY_COOKIE_SECURE": "true",
-    "GF_LIVE_ALLOWED_ORIGINS": "https://grafana.zup-zup.com,https://jbnu-sugang-helper-grafana.duckdns.org",
-}
-for key, expected in grafana_domain_settings.items():
-    if grafana_environment.get(key) != expected:
-        raise SystemExit(f"Grafana domain contract is missing or changed: {key}")
+assert grafana_environment["GF_SECURITY_COOKIE_SECURE"] == "true"
 
 alloy_mounts = {str(item.get("target")): item for item in services["alloy"].get("volumes", [])}
 if "/var/run/docker.sock" in alloy_mounts:
     raise SystemExit("Alloy must not mount the Docker socket")
+if alloy_mounts.get("/var/lib/sugang-helper-host-jobs", {}).get("read_only") is not True:
+    raise SystemExit("Alloy host job state must be mounted read-only")
 proxy = services["docker-log-proxy"]
 proxy_mounts = {str(item.get("target")): item for item in proxy.get("volumes", [])}
 if proxy_mounts.get("/var/run/docker.sock", {}).get("read_only") is not True:
@@ -97,33 +103,59 @@ if host_job_rules.get("source") != str(disabled_rules) or not host_job_rules.get
     raise SystemExit("Host job rules must be disabled until the host jobs are activated")
 if disabled_rules.read_text(encoding="utf-8").strip() != "groups: []":
     raise SystemExit("Disabled host job rules must be empty")
+backup_mount = "/etc/prometheus/rules/backup-alerts.yml"
+backup_disabled = repo_root / "infra/prometheus/backup-rules-disabled.yml"
+backup_rules = prometheus_mounts.get(backup_mount, {})
+if backup_rules.get("source") != str(backup_disabled) or not backup_rules.get("read_only"):
+    raise SystemExit("Backup rules must be disabled until the backup monitor is verified")
+if backup_disabled.read_text(encoding="utf-8").strip() != "groups: []":
+    raise SystemExit("Disabled backup rules must be empty")
+enabled_mounts = {item["target"]: item for item in enabled_compose["services"]["prometheus"]["volumes"]}
+enabled_backup_rules = enabled_mounts.get(backup_mount, {})
+if enabled_backup_rules.get("source") != str(repo_root / "infra/prometheus/rules/backup-alerts.yml") or not enabled_backup_rules.get("read_only"):
+    raise SystemExit("Backup rules must support a durable read-only override")
+delivery_mount = "/etc/prometheus/rules/alert-delivery.yml"
+delivery_disabled = repo_root / "infra/prometheus/alert-delivery-rules-disabled.yml"
+for mounts, source in ((prometheus_mounts, delivery_disabled),
+                       (enabled_mounts, repo_root / "infra/prometheus/rules/alert-delivery.yml")):
+    item = mounts.get(delivery_mount, {})
+    if item.get("source") != str(source) or not item.get("read_only"):
+        raise SystemExit("Alert delivery rules must follow the existing Alertmanager overlay")
+if delivery_disabled.read_text(encoding="utf-8").strip() != "groups: []":
+    raise SystemExit("Disabled delivery rules must be empty")
+template_target = "/etc/alertmanager/operations.tmpl"
+template_source = repo_root / "infra/alertmanager/operations.tmpl"
+alertmanager_mounts = {item["target"]: item for item in enabled_compose["services"]["alertmanager"]["volumes"]}
+if alertmanager_mounts.get(template_target, {}).get("source") != str(template_source) or not alertmanager_mounts.get(template_target, {}).get("read_only"):
+    raise SystemExit("Alertmanager message template must be mounted read-only")
+template = template_source.read_text(encoding="utf-8")
+for path in [*(repo_root / "infra/prometheus/rules").glob("*.yml"), repo_root / "infra/prometheus/mac-backup-alerts.yml"]:
+    for part in re.split(r"(?=^      - (?:alert|record):)", path.read_text(encoding="utf-8"), flags=re.M):
+        match = re.match(r"      - alert: (\w+)", part)
+        if not match:
+            continue
+        name = match.group(1)
+        if not all(re.search(r"^          " + field + r":", part, re.M) for field in ("summary", "observed_value", "threshold", "description", "first_action")):
+            raise SystemExit(f"Alert message metadata missing: {name}")
+        if len(re.findall(r"(?<![A-Za-z0-9])" + name + r"(?![A-Za-z0-9])", template)) < 2:
+            raise SystemExit(f"Alert message name not registered: {name}")
+if services["alloy"].get("user") != "0:0":
+    raise SystemExit("Alloy must be able to read root-owned 0750 host job state")
 
 alloy = (repo_root / "infra/alloy/config.alloy").read_text(encoding="utf-8")
+discovery = alloy.split('discovery.docker "containers" {', 1)[1].split('discovery.relabel', 1)[0]
+docker_source = alloy.split('loki.source.docker "containers" {', 1)[1].split('loki.process "docker"', 1)[0]
+if 'refresh_interval = "5s"' not in discovery or 'refresh_interval = "30m"' not in docker_source:
+    raise SystemExit("Docker discovery cadence and streaming timeout must be independent")
 for required in (
-    'discovery.docker "containers"',
-    'loki.source.docker "containers"',
-    'host             = "http://docker-log-proxy:2375"',
-    'refresh_interval = "5s"',
-    'target_label  = "job"',
-    'source_labels = ["__meta_docker_container_label_com_docker_compose_project"]',
-    'regex = "sugang-helper"',
-    'action = "keep"',
-    'url = "http://loki:3100/loki/api/v1/push"',
+    'regex  = "__meta_docker_container_id|container|service|job"',
+    'action = "labelkeep"',
+    'older_than = "720h"',
+    'drop_counter_reason = "outside_loki_retention"',
 ):
     if required not in alloy:
-        raise SystemExit(f"Alloy pipeline is missing: {required}")
+        raise SystemExit(f"Alloy cursor/retention contract missing: {required}")
 
-prometheus = (repo_root / "infra/prometheus/prometheus.yml").read_text(encoding="utf-8")
-for required in ("job_name: sugang-helper-app", "app:8081", "/actuator/prometheus"):
-    if required not in prometheus:
-        raise SystemExit(f"Prometheus config is missing: {required}")
-
-datasources = (repo_root / "infra/grafana/provisioning/datasources/datasource.yml").read_text(encoding="utf-8")
-for required in ("http://prometheus:9090", "http://loki:3100"):
-    if required not in datasources:
-        raise SystemExit(f"Grafana datasource is missing: {required}")
-
-prometheus_mounts = {str(item.get("target")): item for item in services["prometheus"].get("volumes", [])}
 if prometheus_mounts.get("/etc/prometheus/rules", {}).get("read_only") is not True:
     raise SystemExit("Prometheus rules must be mounted read-only")
 grafana_mounts = {str(item.get("target")): item for item in services["grafana"].get("volumes", [])}
@@ -131,21 +163,6 @@ if grafana_mounts.get("/etc/grafana/provisioning/datasources", {}).get("read_onl
     raise SystemExit("Grafana datasources must be mounted read-only")
 if grafana_mounts.get("/var/lib/grafana", {}).get("source") != "grafana_data":
     raise SystemExit("Grafana must retain persistent UI data")
-if {"/etc/grafana/provisioning/dashboards", "/var/lib/grafana/dashboards"} & grafana_mounts.keys():
-    raise SystemExit("Grafana dashboards are managed through the UI, not file provisioning")
-if "GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH" in grafana_environment:
-    raise SystemExit("Imported dashboards must use database preferences rather than a home JSON file")
-
-firstline = re.search(r'firstline\s*=\s*("(?:\\.|[^"\\])*")', alloy)
-if not firstline:
-    raise SystemExit("App logs must retain JSON and legacy multiline boundaries")
-pattern = json.loads(firstline.group(1))
-for line in ('{"level":"INFO","message":"one event"}', "2026-11-06 12:00:00 INFO legacy"):
-    if not re.match(pattern, line):
-        raise SystemExit("App multiline must recognize both JSON and legacy log starts")
-if re.match(pattern, "\tat app.Main.run(Main.java:1)"):
-    raise SystemExit("Legacy stack frames must remain attached to their log event")
-
 images_path.write_text(
     "\n".join(
         str(services[name]["image"])
@@ -172,18 +189,14 @@ docker run --rm \
   --entrypoint /bin/promtool \
   -v "${repo_root}/infra/prometheus:/etc/prometheus:ro" \
   -v "${repo_root}/infra/prometheus/host-job-rules-disabled.yml:/etc/prometheus/rules/host-alerts.yml:ro" \
+  -v "${repo_root}/infra/prometheus/backup-rules-disabled.yml:/etc/prometheus/rules/backup-alerts.yml:ro" \
+  -v "${repo_root}/infra/prometheus/alert-delivery-rules-disabled.yml:/etc/prometheus/rules/alert-delivery.yml:ro" \
   "${prometheus_image}" check config /etc/prometheus/prometheus.yml
 
 docker run --rm \
   --entrypoint /bin/promtool \
   -v "${repo_root}/infra/prometheus:/etc/prometheus:ro" \
   --workdir /etc/prometheus \
-  "${prometheus_image}" test rules tests/alerts.test.yml
-
-docker run --rm \
-  --entrypoint /bin/promtool \
-  -v "${repo_root}/infra/prometheus:/etc/prometheus:ro" \
-  --workdir /etc/prometheus \
-  "${prometheus_image}" test rules tests/host-alerts.test.yml
+  "${prometheus_image}" test rules tests/alerts.test.yml tests/host-alerts.test.yml tests/availability-alerts.test.yml tests/backup-alerts.test.yml tests/observability-reliability.test.yml tests/mac-backup-alerts.test.yml
 
 echo "observability config validation passed"

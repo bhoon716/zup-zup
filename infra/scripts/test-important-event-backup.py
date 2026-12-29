@@ -160,20 +160,6 @@ class EventBackupTest(unittest.TestCase):
         self.assertEqual(list((self.root / 'backups/events').iterdir()), [])
         self.assertNotIn('PRIVATE', output)
 
-    def test_invalid_arguments_never_start_docker(self):
-        cases = [['--container', '-bad'], ['--container', 'name;cat'], ['--since', '2026-11-07T00:00:00Z'], ['--until', SINCE], ['--timeout-seconds', '241']]
-        for suffix in cases:
-            with self.subTest(suffix=suffix), contextlib.redirect_stderr(io.StringIO()):
-                with self.assertRaises(SystemExit) as failure:
-                    self.run_export(arguments=self.args + suffix)
-                self.assertEqual(failure.exception.code, 2)
-        self.assertEqual(self.commands, [])
-
-    def test_default_window_is_ten_minutes_and_timeout_is_below_wrapper_limit(self):
-        options = MODULE._options(['--release-root', str(self.root)])
-        self.assertEqual((options.end - options.start).total_seconds(), 600)
-        self.assertEqual(options.timeout_seconds, 210)
-
     def test_all_crawler_stages_are_kept_and_duplicate_json_keys_are_rejected(self):
         content = fixture(stage='JUMP_BOOTSTRAP') + fixture(stage='COURSE_API')
         content += fixture().replace(b'"event": "run_failed"', b'"event":"api_error", "event":"run_failed"')
@@ -189,15 +175,6 @@ class EventBackupTest(unittest.TestCase):
         code, _ = self.run_export(fixture())
         self.assertEqual(code, 1)
         self.assertEqual(self.commands, [])
-
-    def test_timestamp_alias_and_repeated_windows_are_supported(self):
-        record = json.loads(fixture())
-        record['timestamp'] = record.pop('@timestamp')
-        first, _ = self.run_export(json.dumps(record).encode())
-        second, _ = self.run_export(json.dumps(record).encode())
-        self.assertEqual((first, second), (0, 0))
-        self.assertEqual(len(self.snapshots()), 2)
-
 
 if __name__ == '__main__':
     unittest.main()

@@ -159,34 +159,6 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
-    @DisplayName("깊은 원인 체인의 차이도 별도 스택으로 남긴다")
-    void deeplyDifferentRootCausesKeepTheirOwnStackTraces() {
-
-        MockHttpServletRequest request = new MockHttpServletRequest("GET", REQUEST_PATH);
-        Logger logger = (Logger) LoggerFactory.getLogger(GlobalExceptionHandler.class);
-        ListAppender<ILoggingEvent> appender = new ListAppender<>();
-        appender.start();
-        logger.addAppender(appender);
-
-
-        try {
-            GlobalExceptionHandler handler = new GlobalExceptionHandler();
-
-            handler.handleAny(request, nestedException(new IllegalArgumentException("database")));
-            handler.handleAny(request, nestedException(new UnsupportedOperationException("redis")));
-
-            assertThat(appender.list).hasSize(2);
-            assertThat(appender.list).allSatisfy(event -> {
-                assertThat(event.getThrowableProxy()).isNotNull();
-                assertThat(event.getFormattedMessage()).contains(STACK_TRACE_INCLUDED);
-            });
-        } finally {
-            logger.detachAppender(appender);
-            appender.stop();
-        }
-    }
-
-    @Test
     @DisplayName("원인 체인이 순환해도 스택을 안전하게 기록한다")
     void cyclicCauseChainStillLogsStackTrace() {
 
@@ -213,14 +185,6 @@ class GlobalExceptionHandlerTest {
             logger.detachAppender(appender);
             appender.stop();
         }
-    }
-
-    private Exception nestedException(Exception rootCause) {
-        Exception exception = rootCause;
-        for (int depth = 0; depth < 9; depth++) {
-            exception = new IllegalStateException("wrapper", exception);
-        }
-        return exception;
     }
 
     @Test

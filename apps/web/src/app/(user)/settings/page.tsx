@@ -2,10 +2,10 @@
 
 import { Suspense } from "react";
 import { SettingsPage } from "./settings-page";
-import { useSettingsPage } from "./useSettingsPage";
+import { useNotificationSettings } from "@/features/user/hooks/useNotificationSettings";
 
 function SettingsContent() {
-  return <SettingsPage model={useSettingsPage()} />;
+  return <SettingsPage model={useNotificationSettings()} />;
 }
 
 export default function SettingsRoutePage() {

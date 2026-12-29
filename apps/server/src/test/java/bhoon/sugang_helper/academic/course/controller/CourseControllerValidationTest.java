@@ -73,37 +73,17 @@ class CourseControllerValidationTest {
     }
 
     @Test
-    @DisplayName("길이 제한을 넘는 검색어는 검색 서비스 호출 전에 거부한다")
-    void rejectsOversizedTextAndDoesNotInvokeSearch() throws Exception {
-
-        mockMvc.perform(post(SEARCH_PATH)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"name\":\"" + "x".repeat(101) + "\"}"))
-                .andExpect(status().isBadRequest());
-
-        verify(courseService, never()).searchCourses(any(CourseSearchCondition.class), any());
-    }
-
-    @Test
-    @DisplayName("지원하지 않는 대상 학년을 거부한다")
-    void rejectsUnknownTargetGrade() throws Exception {
-
-        mockMvc.perform(post(SEARCH_PATH)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"targetGrades\":[\"NOT_A_GRADE\"]}"))
-                .andExpect(status().isBadRequest());
-
-        verify(courseService, never()).searchCourses(any(CourseSearchCondition.class), any());
-    }
-
-    @Test
-    @DisplayName("조건 개수 제한을 넘는 공개 검색은 서비스 호출 전에 거부한다")
-    void rejectsUnboundedPublicPredicateInputsWithoutInvokingSearch() throws Exception {
+    @DisplayName("유효하지 않은 검색 조건은 서비스 호출 전에 잘못된 입력으로 거부한다")
+    void rejectsInvalidSearchInputsBeforeCallingService() throws Exception {
 
         List<String> tooManyStatuses = Collections.nCopies(21, "일반");
         List<ScheduleCondition> tooManySchedules = Collections.nCopies(85,
                 new ScheduleCondition(CourseDayOfWeek.MONDAY, "08:00", "09:00"));
         List<Map<String, Object>> invalidBodies = List.of(
+                Map.of("name", "x".repeat(101)),
+                Map.of("targetGrades", List.of("NOT_A_GRADE")),
+                Map.of("classifications", List.of("x".repeat(51))),
+                Map.of("sortBy", "unsupported"),
                 Map.of(STATUSES_FIELD, tooManyStatuses),
                 Map.of(STATUSES_FIELD, List.of("x".repeat(51))),
                 Map.of(SELECTED_SCHEDULES_FIELD, tooManySchedules),
@@ -111,11 +91,10 @@ class CourseControllerValidationTest {
                 Map.of(COURSE_DIRECTION_FIELD, "a,b,c,d,e,f,g,h,i,j,k"),
                 Map.of(COURSE_DIRECTION_FIELD, "x".repeat(101)));
 
-
         for (Map<String, Object> body : invalidBodies) {
             mockMvc.perform(post(SEARCH_PATH)
                             .contentType(MediaType.APPLICATION_JSON)
-                    .content(objectMapper.writeValueAsString(body)))
+                            .content(objectMapper.writeValueAsString(body)))
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.code").value(ErrorCode.INVALID_INPUT.getCode()));
         }
@@ -136,7 +115,6 @@ class CourseControllerValidationTest {
         given(courseService.searchCourses(any(CourseSearchCondition.class), any()))
                 .willReturn(new SliceImpl<>(List.of(), PageRequest.of(0, 30), false));
 
-
         mockMvc.perform(post(SEARCH_PATH)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(SELECTED_SCHEDULES_FIELD, schedules))))
@@ -150,7 +128,6 @@ class CourseControllerValidationTest {
 
         given(courseService.searchCourses(any(CourseSearchCondition.class), any()))
                 .willReturn(new SliceImpl<>(List.of(), PageRequest.of(1, 30), false));
-
 
         mockMvc.perform(post(SEARCH_PATH).param("page", "1").param("size", "1")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -170,7 +147,6 @@ class CourseControllerValidationTest {
 
         given(crawlerTargetService.getSearchDefaultSemester()).willReturn(
                 SearchDefaultSemesterResponse.of("U211600010"));
-
 
         mockMvc.perform(get("/api/v1/courses/search-default-semester"))
                 .andExpect(status().isOk())

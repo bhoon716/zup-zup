@@ -4,16 +4,18 @@ set -euo pipefail
 readonly RELEASE_ROOT="/home/ubuntu/jbnu-sugang-helper"
 readonly STAGING_ROOT="${RELEASE_ROOT}/.staging"
 readonly RUNTIME_ENV="${RELEASE_ROOT}/.env"
-readonly APP_ENV_FILE="${RELEASE_ROOT}/apps/server/.env"
 readonly PRODUCTION_GOOGLE_REDIRECT_URI="https://www.zup-zup.com/api/login/oauth2/code/google"
 readonly PRODUCTION_DISCORD_REDIRECT_URI="https://www.zup-zup.com/api/v1/users/discord/callback"
 
 sha="${1:-}"
 staging_dir="${2:-}"
 stage="input"
-compose_env=""
-runtime_env=""
-runtime_env_tmp=""
+readonly scripts=(
+  test-observability-smoke.sh compose-observability-diagnostics.sh
+  backup-server-export.sh backup-admin-audit.sh run-host-job.py
+  check-storage-health.py backup-important-events.py
+)
+readonly alert_scripts=(test-alert-receiver.py validate-alerting-config.sh validate-alerting-settings.py)
 app_quiesced=false
 
 fail() {
@@ -94,62 +96,67 @@ if [ "${sha}" = "--validate-app-env" ]; then
   exit 0
 fi
 
+compose_at() {
+  local root="$1"
+  shift
+  local files=(-f "${root}/docker-compose.yml")
+  if [ "${alerting_enabled}" = true ]; then
+    files+=(-f "${root}/docker-compose.alerting.yml")
+  fi
+  APP_IMAGE_NAME="${app_image_name}" IMAGE_TAG="${sha}" \
+    APP_BUILD_CONTEXT="${root}" APP_ENV_FILE="${root}/apps/server/.env" \
+    APP_PROD_CONFIG_PATH="${root}/application-prod.yml" \
+    docker compose --project-name sugang-helper --env-file "${RUNTIME_ENV}" "${files[@]}" "$@"
+}
+
+compose() {
+  compose_at "${RELEASE_ROOT}" "$@"
+}
+
 cleanup() {
   local rc=$?
-  [ -z "${compose_env}" ] || rm -f -- "${compose_env}"
-  [ -z "${runtime_env_tmp}" ] || rm -f -- "${runtime_env_tmp}"
-  if [ "${rc}" -ne 0 ] && [ "${app_quiesced:-false}" = true ] && [ -f "${runtime_env}" ]; then
-    docker compose --project-name sugang-helper \
-      --env-file "${RUNTIME_ENV}" \
-      --env-file "${runtime_env}" \
-      -f "${RELEASE_ROOT}/docker-compose.yml" stop app >/dev/null 2>&1 || true
+  if [ "${rc}" -ne 0 ] && [ "${app_quiesced}" = true ]; then
+    compose stop app >/dev/null 2>&1 || true
   fi
-  [ -z "${runtime_env}" ] || rm -f -- "${runtime_env}"
-  if [ -n "${staging_dir}" ] && [[ "${staging_dir}" =~ ^${STAGING_ROOT}/[0-9a-f]{40}$ ]]; then
-    rm -rf -- "${staging_dir}" || true
-  fi
+  rm -rf -- "${staging_dir}" || true
   if [ "${rc}" -ne 0 ]; then
     echo "${stage} 단계에서 배포에 실패했습니다. 자동으로 롤백하지 않았으므로 복구 전에 앱과 마이그레이션 상태를 확인하세요." >&2
   fi
 }
-trap cleanup EXIT
 
 if [[ ! "${sha}" =~ ^[0-9a-f]{40}$ ]]; then
   fail "릴리스 SHA는 소문자 16진수 40자리여야 합니다."
 fi
-if [[ ! "${staging_dir}" =~ ^${STAGING_ROOT}/[0-9a-f]{40}$ ]] \
-  || [ "${staging_dir##*/}" != "${sha}" ]; then
+if [ "${staging_dir}" != "${STAGING_ROOT}/${sha}" ] || [ -L "${STAGING_ROOT}" ] || [ -L "${staging_dir}" ]; then
   fail "스테이징 디렉터리가 허용 경로를 벗어났습니다."
 fi
+trap cleanup EXIT
+
 if [ ! -f "${RUNTIME_ENV}" ]; then
   fail "${RUNTIME_ENV} 파일이 없습니다. Ubuntu 실행 환경을 먼저 초기화하세요."
 fi
-if [ ! -f "${staging_dir}/docker-compose.yml" ] \
-  || [ ! -f "${staging_dir}/application-prod.yml" ] \
-  || [ ! -f "${staging_dir}/apps/server/.env" ] \
-  || [ ! -d "${staging_dir}/src/main/resources/db/migration" ] \
-  || [ ! -f "${staging_dir}/loki/loki-config.yaml" ] \
-  || [ ! -f "${staging_dir}/alloy/config.alloy" ] \
-  || [ ! -f "${staging_dir}/alloy/docker-log-proxy.conf" ] \
-  || [ ! -f "${staging_dir}/alloy/docker-log-guard.js" ] \
-  || [ ! -f "${staging_dir}/prometheus/prometheus.yml" ] \
-  || [ ! -f "${staging_dir}/grafana/provisioning/datasources/datasource.yml" ] \
-  || [ ! -f "${staging_dir}/scripts/test-observability-smoke.sh" ] \
-  || [ ! -f "${staging_dir}/scripts/compose-observability-diagnostics.sh" ] \
-  || [ ! -f "${staging_dir}/scripts/backup-server-export.sh" ] \
-  || [ ! -f "${staging_dir}/scripts/backup-admin-audit.sh" ] \
-  || [ ! -f "${staging_dir}/scripts/run-host-job.py" ] \
-  || [ ! -f "${staging_dir}/scripts/check-storage-health.py" ] \
-  || [ ! -f "${staging_dir}/scripts/backup-important-events.py" ] \
-  || [ ! -d "${staging_dir}/systemd" ]; then
-  fail "스테이징 릴리스에 필수 파일이 누락됐습니다."
-fi
-if [ -L "${staging_dir}" ] || find -P "${staging_dir}" -type l -print -quit | grep -q .; then
-  fail "스테이징 릴리스에 심볼릭 링크가 포함되면 안 됩니다."
+if ! links="$(find -P "${staging_dir}" -type l -print -quit)" || [ -n "${links}" ]; then
+  fail "스테이징 릴리스에 심볼릭 링크가 있거나 파일을 확인하지 못했습니다."
 fi
 
+require_files() {
+  local file
+  for file in "$@"; do
+    [ -f "${staging_dir}/${file}" ] || fail "필수 파일이 누락됐습니다: ${file}"
+  done
+}
+
+require_files docker-compose.yml application-prod.yml apps/server/.env \
+  loki/loki-config.yaml alloy/config.alloy alloy/docker-log-proxy.conf alloy/docker-log-guard.js \
+  prometheus/prometheus.yml prometheus/alertmanager-targets.json \
+  prometheus/{alert-delivery,host-job,backup}-rules-disabled.yml \
+  prometheus/rules/{alerts,availability-alerts,observability-reliability}.yml \
+  grafana/provisioning/datasources/datasource.yml "${scripts[@]/#/scripts/}"
+[ -d "${staging_dir}/systemd" ] || fail "systemd 디렉터리가 없습니다."
+migrations=("${staging_dir}"/src/main/resources/db/migration/V*__*.sql)
+[ -f "${migrations[0]}" ] || fail "Flyway 마이그레이션 SQL 파일이 없습니다."
+
 command -v docker >/dev/null || fail "Ubuntu에 배포하려면 Docker가 필요합니다."
-mkdir -p "${RELEASE_ROOT}"
 
 read_env_value() {
   local key="$1"
@@ -161,12 +168,8 @@ if [ -n "${alerting_enabled}" ] && [ "${alerting_enabled}" != true ] && [ "${ale
   fail "ALERTING_ENABLED는 true 또는 false여야 합니다."
 fi
 if [ "${alerting_enabled}" = true ]; then
-  if [ ! -f "${staging_dir}/docker-compose.alerting.yml" ] \
-    || [ ! -f "${staging_dir}/alertmanager/alertmanager.yml" ] \
-    || [ ! -f "${staging_dir}/scripts/validate-alerting-config.sh" ] \
-    || [ ! -f "${staging_dir}/scripts/validate-alerting-settings.py" ]; then
-    fail "알림을 활성화한 릴리스에 필수 파일이 누락됐습니다."
-  fi
+  require_files docker-compose.alerting.yml alertmanager/alertmanager.yml alertmanager/operations.tmpl \
+    prometheus/rules/alert-delivery.yml scripts/validate-alerting-config.sh scripts/validate-alerting-settings.py
   stage="alerting-preflight"
   ALERTING_RELEASE_ROOT="${RELEASE_ROOT}" \
     ALERTMANAGER_IMAGE="$(read_env_value ALERTMANAGER_IMAGE)" \
@@ -185,29 +188,16 @@ flyway_image="$(read_env_value FLYWAY_IMAGE)"
 if [[ "${app_image_name}" != ghcr.io/* ]]; then
   fail "APP_IMAGE_NAME에는 GHCR 이미지 주소를 지정해야 합니다."
 fi
-if [[ "${flyway_image}" != *@sha256:* ]]; then
+if [[ ! "${flyway_image}" =~ ^[^[:space:]@]+@sha256:[0-9a-f]{64}$ ]]; then
   fail "FLYWAY_IMAGE는 이미지 다이제스트로 고정해야 합니다."
 fi
 
 stage="staging-compose-validate"
-compose_env="${RELEASE_ROOT}/.env.compose.${sha}.$$"
-cat >"${compose_env}" <<EOF
-APP_IMAGE_NAME=${app_image_name}
-IMAGE_TAG=${sha}
-APP_BUILD_CONTEXT=${staging_dir}
-APP_ENV_FILE=${staging_dir}/apps/server/.env
-APP_PROD_CONFIG_PATH=${staging_dir}/application-prod.yml
-EOF
-chmod 0600 "${compose_env}"
-compose_stage=(docker compose --project-name sugang-helper --env-file "${RUNTIME_ENV}" --env-file "${compose_env}" -f "${staging_dir}/docker-compose.yml")
-if [ "${alerting_enabled}" = true ]; then
-  compose_stage+=(-f "${staging_dir}/docker-compose.alerting.yml")
-fi
-"${compose_stage[@]}" --profile migration --profile observability config >/dev/null \
+compose_at "${staging_dir}" --profile migration --profile observability config >/dev/null \
   || fail "스테이징 Compose 설정을 검증하지 못했습니다."
 
 stage="mysql-version-preflight"
-mysql_contract="$("${compose_stage[@]}" config --format json | python3 -c '
+mysql_contract="$(compose_at "${staging_dir}" config --format json | python3 -c '
 import json, re, sys
 config = json.load(sys.stdin)
 db = config["services"]["db"]
@@ -265,91 +255,60 @@ else
     || fail "MySQL 이름과 볼륨 변경은 별도 점검 시간에 진행해야 합니다. 마이그레이션을 시작하지 않았습니다."
 fi
 
+install_file() {
+  local target="${RELEASE_ROOT}/$1"
+  local temporary
+  temporary="$(mktemp "${target}.XXXXXX")"
+  if ! install -m "$2" "${staging_dir}/$1" "${temporary}" || ! mv -f -- "${temporary}" "${target}"; then
+    rm -f -- "${temporary}"
+    fail "파일을 설치하지 못했습니다: $1"
+  fi
+}
+
 stage="promote-runtime-files"
-mkdir -p \
-  "${RELEASE_ROOT}/apps/server" \
-  "${RELEASE_ROOT}/src/main/resources/db" \
-  "${RELEASE_ROOT}/loki" \
-  "${RELEASE_ROOT}/alloy" \
-  "${RELEASE_ROOT}/prometheus" \
-  "${RELEASE_ROOT}/alertmanager" \
-  "${RELEASE_ROOT}/grafana" \
-  "${RELEASE_ROOT}/systemd" \
-  "${RELEASE_ROOT}/scripts"
-cp "${staging_dir}/docker-compose.yml" "${RELEASE_ROOT}/docker-compose.yml.tmp.$$"
-mv -f "${RELEASE_ROOT}/docker-compose.yml.tmp.$$" "${RELEASE_ROOT}/docker-compose.yml"
+mkdir -p "${RELEASE_ROOT}/apps/server" "${RELEASE_ROOT}/scripts"
+install_file docker-compose.yml 0644
+install_file application-prod.yml 0644
 if [ -f "${staging_dir}/docker-compose.alerting.yml" ]; then
-  cp "${staging_dir}/docker-compose.alerting.yml" "${RELEASE_ROOT}/docker-compose.alerting.yml.tmp.$$"
-  mv -f "${RELEASE_ROOT}/docker-compose.alerting.yml.tmp.$$" "${RELEASE_ROOT}/docker-compose.alerting.yml"
+  install_file docker-compose.alerting.yml 0644
 fi
-cp "${staging_dir}/application-prod.yml" "${RELEASE_ROOT}/application-prod.yml.tmp.$$"
-mv -f "${RELEASE_ROOT}/application-prod.yml.tmp.$$" "${RELEASE_ROOT}/application-prod.yml"
-sync_directory "${staging_dir}/src/main/resources/db" "${RELEASE_ROOT}/src/main/resources/db"
-sync_directory "${staging_dir}/loki" "${RELEASE_ROOT}/loki"
-sync_directory "${staging_dir}/alloy" "${RELEASE_ROOT}/alloy"
-sync_directory "${staging_dir}/prometheus" "${RELEASE_ROOT}/prometheus"
-if [ -d "${staging_dir}/alertmanager" ]; then
-  sync_directory "${staging_dir}/alertmanager" "${RELEASE_ROOT}/alertmanager"
-fi
-sync_directory "${staging_dir}/grafana" "${RELEASE_ROOT}/grafana"
-sync_directory "${staging_dir}/systemd" "${RELEASE_ROOT}/systemd"
-cp "${staging_dir}/scripts/test-observability-smoke.sh" "${RELEASE_ROOT}/scripts/test-observability-smoke.sh.tmp.$$"
-chmod 0755 "${RELEASE_ROOT}/scripts/test-observability-smoke.sh.tmp.$$"
-mv -f "${RELEASE_ROOT}/scripts/test-observability-smoke.sh.tmp.$$" "${RELEASE_ROOT}/scripts/test-observability-smoke.sh"
-cp "${staging_dir}/scripts/compose-observability-diagnostics.sh" "${RELEASE_ROOT}/scripts/compose-observability-diagnostics.sh.tmp.$$"
-chmod 0755 "${RELEASE_ROOT}/scripts/compose-observability-diagnostics.sh.tmp.$$"
-mv -f "${RELEASE_ROOT}/scripts/compose-observability-diagnostics.sh.tmp.$$" "${RELEASE_ROOT}/scripts/compose-observability-diagnostics.sh"
-for backup_script in backup-server-export.sh backup-admin-audit.sh run-host-job.py check-storage-health.py backup-important-events.py; do
-  cp "${staging_dir}/scripts/${backup_script}" "${RELEASE_ROOT}/scripts/${backup_script}.tmp.$$"
-  chmod 0755 "${RELEASE_ROOT}/scripts/${backup_script}.tmp.$$"
-  mv -f "${RELEASE_ROOT}/scripts/${backup_script}.tmp.$$" "${RELEASE_ROOT}/scripts/${backup_script}"
+for directory in src/main/resources/db loki alloy prometheus grafana systemd alertmanager; do
+  if [ "${directory}" = alertmanager ] && [ ! -d "${staging_dir}/alertmanager" ]; then
+    continue
+  fi
+  mkdir -p "${RELEASE_ROOT}/${directory}"
+  sync_directory "${staging_dir}/${directory}" "${RELEASE_ROOT}/${directory}"
 done
-for alert_script in test-alert-receiver.py validate-alerting-config.sh validate-alerting-settings.py; do
-  if [ -f "${staging_dir}/scripts/${alert_script}" ]; then
-    cp "${staging_dir}/scripts/${alert_script}" "${RELEASE_ROOT}/scripts/${alert_script}.tmp.$$"
-    chmod 0755 "${RELEASE_ROOT}/scripts/${alert_script}.tmp.$$"
-    mv -f "${RELEASE_ROOT}/scripts/${alert_script}.tmp.$$" "${RELEASE_ROOT}/scripts/${alert_script}"
+for script in "${scripts[@]}"; do
+  install_file "scripts/${script}" 0755
+done
+for script in "${alert_scripts[@]}"; do
+  if [ -f "${staging_dir}/scripts/${script}" ]; then
+    install_file "scripts/${script}" 0755
   fi
 done
-cp "${staging_dir}/apps/server/.env" "${APP_ENV_FILE}.tmp.$$"
-chmod 0600 "${APP_ENV_FILE}.tmp.$$"
-mv -f "${APP_ENV_FILE}.tmp.$$" "${APP_ENV_FILE}"
+install_file apps/server/.env 0600
 
-runtime_env="${RELEASE_ROOT}/.compose-runtime.${sha}.$$"
-runtime_env_tmp="${runtime_env}.tmp.$$"
-cat >"${runtime_env_tmp}" <<EOF
-APP_IMAGE_NAME=${app_image_name}
-IMAGE_TAG=${sha}
-APP_BUILD_CONTEXT=${RELEASE_ROOT}
-APP_ENV_FILE=${APP_ENV_FILE}
-APP_PROD_CONFIG_PATH=${RELEASE_ROOT}/application-prod.yml
-EOF
-chmod 0600 "${runtime_env_tmp}"
-mv -f "${runtime_env_tmp}" "${runtime_env}"
-runtime_env_tmp=""
-compose=(docker compose --project-name sugang-helper --env-file "${RUNTIME_ENV}" --env-file "${runtime_env}" -f "${RELEASE_ROOT}/docker-compose.yml")
-if [ "${alerting_enabled}" = true ]; then
-  compose+=(-f "${RELEASE_ROOT}/docker-compose.alerting.yml")
-fi
-"${compose[@]}" --profile migration --profile observability config >/dev/null \
+stage="runtime-compose-validate"
+compose --profile migration --profile observability config >/dev/null \
   || fail "실행 환경의 Compose 설정을 검증하지 못했습니다."
 
 stage="observability-probe-tools"
-"${compose[@]}" --profile observability run --rm --no-deps observability-probe-tools \
+compose --profile observability run --rm --no-deps observability-probe-tools \
   || fail "모니터링 HTTP 점검을 준비하지 못했습니다."
 
 stage="infra-start"
 if [ "${alerting_enabled}" = true ]; then
-  "${compose[@]}" --profile observability up -d --force-recreate --no-deps --wait --wait-timeout 180 alertmanager \
+  compose --profile observability up -d --force-recreate --no-deps --wait --wait-timeout 180 alertmanager \
     || fail "Alertmanager를 시작하지 못했습니다."
 fi
-"${compose[@]}" --profile observability up -d --pull never --wait --wait-timeout 180 db \
+compose --profile observability up -d --pull never --wait --wait-timeout 180 db \
   || fail "MySQL을 시작하지 못했습니다."
-"${compose[@]}" --profile observability up -d --wait --wait-timeout 180 redis \
+compose --profile observability up -d --wait --wait-timeout 180 redis \
   || fail "Redis를 시작하지 못했습니다."
-"${compose[@]}" --profile observability up -d --force-recreate --no-deps --wait --wait-timeout 180 loki prometheus docker-log-proxy \
+compose --profile observability up -d --force-recreate --no-deps --wait --wait-timeout 180 loki prometheus docker-log-proxy \
   || fail "Loki, Prometheus 또는 Docker 로그 프록시를 시작하지 못했습니다."
-"${compose[@]}" --profile observability up -d --force-recreate --no-deps --wait --wait-timeout 180 alloy grafana \
+compose --profile observability up -d --force-recreate --no-deps --wait --wait-timeout 180 alloy grafana \
   || fail "Alloy 또는 Grafana를 시작하지 못했습니다."
 
 stage="edge-network"
@@ -363,12 +322,12 @@ if ! docker network inspect sugang-helper-runtime \
 fi
 
 stage="app-image-pull"
-"${compose[@]}" pull app || fail "앱 이미지를 내려받지 못했습니다."
+compose pull app || fail "앱 이미지를 내려받지 못했습니다."
 
 stage="stop-app"
-"${compose[@]}" stop app >/dev/null 2>&1 \
+compose stop app >/dev/null 2>&1 \
   || fail "앱을 중지하지 못했습니다. 마이그레이션을 시작하지 않았습니다."
-app_container_ids="$("${compose[@]}" ps --all --quiet app)" \
+app_container_ids="$(compose ps --all --quiet app)" \
   || fail "앱 컨테이너를 조회하지 못했습니다. 마이그레이션을 시작하지 않았습니다."
 while IFS= read -r app_container_id; do
   [ -n "${app_container_id}" ] || continue
@@ -384,11 +343,11 @@ done <<<"${app_container_ids}"
 app_quiesced=true
 
 stage="flyway-migrate"
-"${compose[@]}" --profile migration run --rm --no-deps migrate migrate \
+compose --profile migration run --rm --no-deps migrate migrate \
   || fail "Flyway 마이그레이션에 실패했습니다. 앱은 중지 상태입니다."
 
 stage="app-start"
-"${compose[@]}" up -d --no-deps --wait --wait-timeout 180 app \
+compose up -d --no-deps --wait --wait-timeout 180 app \
   || fail "앱 컨테이너를 시작하지 못했습니다."
 
 stage="readiness"

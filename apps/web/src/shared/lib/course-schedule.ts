@@ -47,7 +47,9 @@ function readTimeRange(value: string): TimeRange | null {
   const halfPeriods = HALF_PERIOD_RANGE.exec(value);
   const fullPeriods = FULL_PERIOD_RANGE.exec(value);
   const first = readHalfPeriod(halfPeriods?.[1] ?? (fullPeriods ? `${fullPeriods[1]}A` : value));
-  const last = readHalfPeriod(halfPeriods?.[2] ?? (fullPeriods ? `${fullPeriods[2] ?? fullPeriods[1]}B` : value));
+  const last = readHalfPeriod(
+    halfPeriods?.[2] ?? (fullPeriods ? `${fullPeriods[2] ?? fullPeriods[1]}B` : value),
+  );
   return first && last ? { start: first.start, end: last.end } : null;
 }
 
@@ -92,9 +94,8 @@ function formatPeriodSlot(slot: number): string {
 
 function formatPeriodRange({ start, end }: TimeRange): string | null {
   const firstSlot = (start - FIRST_PERIOD_START) / HALF_PERIOD_MINUTES;
-  const endSlot = end === LAST_PERIOD_END
-    ? (LAST_PERIOD + 1) * 2
-    : (end - FIRST_PERIOD_START) / HALF_PERIOD_MINUTES;
+  const endSlot =
+    end === LAST_PERIOD_END ? (LAST_PERIOD + 1) * 2 : (end - FIRST_PERIOD_START) / HALF_PERIOD_MINUTES;
 
   if (firstSlot < 0 || !Number.isInteger(firstSlot) || !Number.isInteger(endSlot)) return null;
 
@@ -106,11 +107,13 @@ function formatPeriodRange({ start, end }: TimeRange): string | null {
 
 export function getCourseSchedule(course: Pick<Course, "classTime" | "schedules">) {
   const rawTime = formatClassTime(course.classTime);
-  const structured = (course.schedules ?? []).map(({ dayOfWeek, startTime, endTime }) => ({
-    day: formatDayOfWeek(dayOfWeek),
-    start: readClock(startTime),
-    end: readClock(endTime),
-  })).filter(isValidRange);
+  const structured = (course.schedules ?? [])
+    .map(({ dayOfWeek, startTime, endTime }) => ({
+      day: formatDayOfWeek(dayOfWeek),
+      start: readClock(startTime),
+      end: readClock(endTime),
+    }))
+    .filter(isValidRange);
   const ranges = structured.length > 0 ? structured : readClassTime(rawTime).filter(isValidRange);
 
   return {

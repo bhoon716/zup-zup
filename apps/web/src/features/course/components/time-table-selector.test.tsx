@@ -40,7 +40,6 @@ describe("TimeTableSelector", () => {
   });
 
   it("사각형 드래그로 여러 칸을 한 번에 선택한다", () => {
-
     const originalElementFromPoint = document.elementFromPoint;
     document.elementFromPoint = vi.fn();
 
@@ -59,17 +58,17 @@ describe("TimeTableSelector", () => {
 
     expect(getByTestId("selected-count")).toHaveTextContent("4");
 
-    const selected = JSON.parse(
-      getByTestId("selected-json").textContent ?? "[]",
-    ) as ScheduleCondition[];
+    const selected = JSON.parse(getByTestId("selected-json").textContent ?? "[]") as ScheduleCondition[];
 
     expect(selected).toHaveLength(4);
-    expect(selected).toEqual(expect.arrayContaining([
-      { dayOfWeek: "월", startTime: "09:00:00", endTime: "10:00:00" },
-      { dayOfWeek: "월", startTime: "10:00:00", endTime: "11:00:00" },
-      { dayOfWeek: "화", startTime: "09:00:00", endTime: "10:00:00" },
-      { dayOfWeek: "화", startTime: "10:00:00", endTime: "11:00:00" },
-    ]));
+    expect(selected).toEqual(
+      expect.arrayContaining([
+        { dayOfWeek: "월", startTime: "09:00:00", endTime: "10:00:00" },
+        { dayOfWeek: "월", startTime: "10:00:00", endTime: "11:00:00" },
+        { dayOfWeek: "화", startTime: "09:00:00", endTime: "10:00:00" },
+        { dayOfWeek: "화", startTime: "10:00:00", endTime: "11:00:00" },
+      ]),
+    );
   });
 
   it("선택된 칸에서 시작한 사각형 드래그는 영역 전체를 해제한다", () => {
@@ -108,9 +107,7 @@ describe("TimeTableSelector", () => {
   });
 
   it("전체 해제 버튼을 누르면 모든 선택이 해제된다", () => {
-    const initial: ScheduleCondition[] = [
-      { dayOfWeek: "월", startTime: "09:00:00", endTime: "10:00:00" },
-    ];
+    const initial: ScheduleCondition[] = [{ dayOfWeek: "월", startTime: "09:00:00", endTime: "10:00:00" }];
     render(<SelectorHarness initial={initial} />);
     const deselectAll = screen.getByRole("button", { name: "전체 해제" });
     fireEvent.click(deselectAll);
