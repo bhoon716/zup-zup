@@ -19,19 +19,14 @@ type FeedbackCreateFormProps = {
   fileInputRef: RefObject<HTMLInputElement | null>;
 };
 
-const {
-  mockCompressImage,
-  mockCreateFeedback,
-  mockCreateObjectUrl,
-  mockPush,
-  mockRevokeObjectUrl,
-} = vi.hoisted(() => ({
-  mockCompressImage: vi.fn(),
-  mockCreateFeedback: vi.fn(),
-  mockCreateObjectUrl: vi.fn(),
-  mockPush: vi.fn(),
-  mockRevokeObjectUrl: vi.fn(),
-}));
+const { mockCompressImage, mockCreateFeedback, mockCreateObjectUrl, mockPush, mockRevokeObjectUrl } =
+  vi.hoisted(() => ({
+    mockCompressImage: vi.fn(),
+    mockCreateFeedback: vi.fn(),
+    mockCreateObjectUrl: vi.fn(),
+    mockPush: vi.fn(),
+    mockRevokeObjectUrl: vi.fn(),
+  }));
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: mockPush }),

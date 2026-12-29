@@ -13,7 +13,13 @@ interface HeaderUserActionsProps {
   children?: ReactNode;
 }
 
-export function HeaderUserActions({ isLoggedIn, isPending, onLogout, onLoginClick, children }: HeaderUserActionsProps) {
+export function HeaderUserActions({
+  isLoggedIn,
+  isPending,
+  onLogout,
+  onLoginClick,
+  children,
+}: HeaderUserActionsProps) {
   if (!isLoggedIn) {
     return (
       <Button asChild className="rounded-xl leading-5">
@@ -26,7 +32,12 @@ export function HeaderUserActions({ isLoggedIn, isPending, onLogout, onLoginClic
 
   return (
     <div className="flex items-center gap-2 xl:gap-3">
-      <Button asChild variant="ghost" size="icon-lg" className="rounded-[8px] text-muted-foreground hover:bg-primary/10 hover:text-primary xl:size-9">
+      <Button
+        asChild
+        variant="ghost"
+        size="icon-lg"
+        className="rounded-[8px] text-muted-foreground hover:bg-primary/10 hover:text-primary xl:size-9"
+      >
         <Link href="/profile" aria-label="설정" title="설정">
           <Settings aria-hidden="true" className="size-5 xl:size-4" />
         </Link>

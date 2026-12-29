@@ -64,27 +64,30 @@ describe("AdminFeedbackPage attachment preview", () => {
 
     mockUseFeedbacksForAdmin.mockReturnValue({
       data: {
-        content: [{
-          id: 10,
-          type: "BUG",
-          title: "이미지 첨부 문의",
-          status: "PENDING",
-          createdAt: "2026-07-13T00:00:00.000Z",
-          hasReplies: false,
-          deleted: false,
-          deletedAt: null,
-          authorLabel: "사용자",
-        }, {
-          id: 11,
-          type: "BUG",
-          title: "다른 첨부 문의",
-          status: "PENDING",
-          createdAt: "2026-07-13T00:00:00.000Z",
-          hasReplies: false,
-          deleted: false,
-          deletedAt: null,
-          authorLabel: "사용자",
-        }],
+        content: [
+          {
+            id: 10,
+            type: "BUG",
+            title: "이미지 첨부 문의",
+            status: "PENDING",
+            createdAt: "2026-07-13T00:00:00.000Z",
+            hasReplies: false,
+            deleted: false,
+            deletedAt: null,
+            authorLabel: "사용자",
+          },
+          {
+            id: 11,
+            type: "BUG",
+            title: "다른 첨부 문의",
+            status: "PENDING",
+            createdAt: "2026-07-13T00:00:00.000Z",
+            hasReplies: false,
+            deleted: false,
+            deletedAt: null,
+            authorLabel: "사용자",
+          },
+        ],
         totalElements: 2,
         totalPages: 3,
       },
@@ -137,8 +140,10 @@ describe("AdminFeedbackPage attachment preview", () => {
     });
 
     const dialog = await screen.findByRole("dialog", { name: "첨부파일 미리보기" });
-    expect(within(dialog).getByRole("img", { name: "첨부파일 1 미리보기" }))
-      .toHaveAttribute("src", "blob:authenticated-image");
+    expect(within(dialog).getByRole("img", { name: "첨부파일 1 미리보기" })).toHaveAttribute(
+      "src",
+      "blob:authenticated-image",
+    );
 
     const download = within(dialog).getByRole("link", { name: "다운로드" });
     expect(download).toHaveAttribute("href", "blob:authenticated-image");
@@ -228,8 +233,7 @@ describe("AdminFeedbackPage attachment preview", () => {
 
     fireEvent.click(screen.getByText("이미지 첨부 문의"));
 
-    expect(screen.getByPlaceholderText("답변을 입력하세요..."))
-      .toHaveClass("text-base", "md:text-[13px]");
+    expect(screen.getByPlaceholderText("답변을 입력하세요...")).toHaveClass("text-base", "md:text-[13px]");
   });
 
   it("페이지 번호로 이동한 뒤 검색하면 첫 페이지로 돌아가고 선택을 해제한다", async () => {

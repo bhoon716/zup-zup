@@ -21,20 +21,20 @@ describe("useCourses hooks", () => {
   it("강의 목록 응답을 화면용 필드로 정규화한다", async () => {
     const mockedSearchCourses = vi.mocked(courseApi.searchCourses);
     mockedSearchCourses.mockResolvedValue({
-        content: [
-          {
-            courseKey: "CSE-101",
-            subjectCode: "CSE101",
-            name: "자료구조",
-            classNumber: "01",
-            totalSeats: 40,
-            currentSeats: 33,
-            professorName: "김교수",
-          },
-        ],
-        last: true,
-        number: 0,
-      } as never);
+      content: [
+        {
+          courseKey: "CSE-101",
+          subjectCode: "CSE101",
+          name: "자료구조",
+          classNumber: "01",
+          totalSeats: 40,
+          currentSeats: 33,
+          professorName: "김교수",
+        },
+      ],
+      last: true,
+      number: 0,
+    } as never);
 
     const queryClient = createTestQueryClient();
     const wrapper = createQueryWrapper(queryClient);
@@ -54,15 +54,15 @@ describe("useCourses hooks", () => {
     const mockedSearchCourses = vi.mocked(courseApi.searchCourses);
     mockedSearchCourses
       .mockResolvedValueOnce({
-          content: [],
-          last: false,
-          number: 0,
-        } as never)
+        content: [],
+        last: false,
+        number: 0,
+      } as never)
       .mockResolvedValueOnce({
-          content: [],
-          last: true,
-          number: 1,
-        } as never);
+        content: [],
+        last: true,
+        number: 1,
+      } as never);
 
     const queryClient = createTestQueryClient();
     const wrapper = createQueryWrapper(queryClient);
@@ -81,7 +81,14 @@ describe("useCourses hooks", () => {
   it("같은 공개 검색에 바로 돌아오면 기존 결과를 재사용한다", async () => {
     const sort = { empty: true, sorted: false, unsorted: true };
     vi.mocked(courseApi.searchCourses).mockResolvedValue({
-      content: [], last: true, first: true, number: 0, size: 30, numberOfElements: 0, empty: true, sort,
+      content: [],
+      last: true,
+      first: true,
+      number: 0,
+      size: 30,
+      numberOfElements: 0,
+      empty: true,
+      sort,
       pageable: { pageNumber: 0, pageSize: 30, sort, offset: 0, paged: true, unpaged: false },
     });
     const wrapper = createQueryWrapper(createTestQueryClient());
@@ -96,20 +103,36 @@ describe("useCourses hooks", () => {
   });
 
   it("공개 강의 초기값을 사용해도 인증 후 개인 리뷰 여부를 새로 조회한다", async () => {
-    const course: Course = { courseKey: "CSE-201", subjectCode: "CSE201", classNumber: "02", name: "운영체제" };
+    const course: Course = {
+      courseKey: "CSE-201",
+      subjectCode: "CSE201",
+      classNumber: "02",
+      name: "운영체제",
+    };
     vi.mocked(courseApi.getCourseDetail).mockResolvedValue({ ...course, isReviewed: true });
     const client = createTestQueryClient();
     client.setDefaultOptions({ queries: { retry: false, staleTime: 60_000 } });
-    const { result } = renderHook(() => useCourseDetail(course.courseKey, { data: course, updatedAt: Date.now() }), {
-      wrapper: createQueryWrapper(client),
-    });
+    const { result } = renderHook(
+      () => useCourseDetail(course.courseKey, { data: course, updatedAt: Date.now() }),
+      {
+        wrapper: createQueryWrapper(client),
+      },
+    );
     expect(result.current.data?.isReviewed).toBe(false);
     expect(courseApi.getCourseDetail).not.toHaveBeenCalled();
 
-    act(() => useAuthStore.getState().setUser({
-      id: 7, name: "사용자", email: "course@example.invalid", role: "USER", onboardingCompleted: true,
-      emailEnabled: true, webPushEnabled: false, discordEnabled: false,
-    }));
+    act(() =>
+      useAuthStore.getState().setUser({
+        id: 7,
+        name: "사용자",
+        email: "course@example.invalid",
+        role: "USER",
+        onboardingCompleted: true,
+        emailEnabled: true,
+        webPushEnabled: false,
+        discordEnabled: false,
+      }),
+    );
 
     await waitFor(() => expect(result.current.data?.isReviewed).toBe(true));
     expect(courseApi.getCourseDetail).toHaveBeenCalledExactlyOnceWith(course.courseKey);
@@ -119,14 +142,14 @@ describe("useCourses hooks", () => {
   it("강의 상세 조회 결과를 동일한 규격으로 정규화한다", async () => {
     const mockedDetail = vi.mocked(courseApi.getCourseDetail);
     mockedDetail.mockResolvedValue({
-        courseKey: "CSE-201",
-        subjectCode: "CSE201",
-        name: "운영체제",
-        classNumber: "02",
-        totalSeats: 30,
-        currentSeats: 18,
-        professorName: "이교수",
-      } as never);
+      courseKey: "CSE-201",
+      subjectCode: "CSE201",
+      name: "운영체제",
+      classNumber: "02",
+      totalSeats: 30,
+      currentSeats: 18,
+      professorName: "이교수",
+    } as never);
 
     const queryClient = createTestQueryClient();
     const wrapper = createQueryWrapper(queryClient);

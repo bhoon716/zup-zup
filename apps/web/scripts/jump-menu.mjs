@@ -111,9 +111,9 @@ export function extractMenuRows(payload) {
 
 export function formatMenuRows(rows) {
   return rows
-    .map((row) => [row.menuId, row.menuKey, row.menuName, row.pageId || row.callPage]
-      .filter(Boolean)
-      .join(" | "))
+    .map((row) =>
+      [row.menuId, row.menuKey, row.menuName, row.pageId || row.callPage].filter(Boolean).join(" | "),
+    )
     .join("\n");
 }
 
@@ -321,7 +321,9 @@ async function runCli() {
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   runCli().catch((error) => {
-    process.stderr.write(`JUMP 메뉴를 조회하지 못했습니다: ${error instanceof Error ? error.message : String(error)}\n`);
+    process.stderr.write(
+      `JUMP 메뉴를 조회하지 못했습니다: ${error instanceof Error ? error.message : String(error)}\n`,
+    );
     process.exitCode = 1;
   });
 }

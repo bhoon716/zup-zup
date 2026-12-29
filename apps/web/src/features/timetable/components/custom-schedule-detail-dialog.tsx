@@ -1,13 +1,20 @@
 "use client";
 
-import type { RefObject } from 'react';
-import type { CustomScheduleResponse } from '@/shared/types/api';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/shared/ui/dialog';
-import { Button } from '@/shared/ui/button';
-import { MapPin, User, Trash2, Calendar } from 'lucide-react';
-import { mergeAdjacentSchedules } from '@/features/timetable/lib/timetable';
-import { useRemoveCustomSchedule } from '@/features/timetable/hooks/useTimetable';
-import { formatDayOfWeek } from '@/shared/lib/formatters';
+import type { RefObject } from "react";
+import type { CustomScheduleResponse } from "@/shared/types/api";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from "@/shared/ui/dialog";
+import { Button } from "@/shared/ui/button";
+import { MapPin, User, Trash2, Calendar } from "lucide-react";
+import { mergeAdjacentSchedules } from "@/features/timetable/lib/timetable";
+import { useRemoveCustomSchedule } from "@/features/timetable/hooks/useTimetable";
+import { formatDayOfWeek } from "@/shared/lib/formatters";
 
 interface CustomScheduleDetailDialogProps {
   schedule?: CustomScheduleResponse;
@@ -17,13 +24,19 @@ interface CustomScheduleDetailDialogProps {
   returnFocusRef: RefObject<HTMLButtonElement | null>;
 }
 
-export function CustomScheduleDetailDialog({ schedule, timetableId, open, onOpenChange, returnFocusRef }: CustomScheduleDetailDialogProps) {
+export function CustomScheduleDetailDialog({
+  schedule,
+  timetableId,
+  open,
+  onOpenChange,
+  returnFocusRef,
+}: CustomScheduleDetailDialogProps) {
   const removeCustomSchedule = useRemoveCustomSchedule();
 
   if (!schedule) return null;
 
   const handleDelete = async () => {
-    if (confirm('이 일정을 삭제하시겠습니까? (연결된 모든 시간대가 함께 삭제됩니다)')) {
+    if (confirm("이 일정을 삭제하시겠습니까? (연결된 모든 시간대가 함께 삭제됩니다)")) {
       await removeCustomSchedule.mutateAsync({
         timetableId,
         scheduleId: schedule.id,
@@ -45,15 +58,11 @@ export function CustomScheduleDetailDialog({ schedule, timetableId, open, onOpen
       >
         <div className="space-y-5 px-5 py-6 sm:px-7">
           <DialogHeader className="space-y-1 pr-7 text-left">
-            <div className="text-xs font-medium text-muted-foreground">
-              직접 추가 일정
-            </div>
+            <div className="text-xs font-medium text-muted-foreground">직접 추가 일정</div>
             <DialogTitle className="text-xl leading-snug font-semibold wrap-anywhere text-foreground">
               {schedule.title}
             </DialogTitle>
-            <DialogDescription className="sr-only">
-              커스텀 일정의 상세 정보입니다.
-            </DialogDescription>
+            <DialogDescription className="sr-only">커스텀 일정의 상세 정보입니다.</DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4">
@@ -75,9 +84,14 @@ export function CustomScheduleDetailDialog({ schedule, timetableId, open, onOpen
                   <span className="block text-xs font-medium text-muted-foreground">일정 시간</span>
                   <div className="space-y-1.5">
                     {mergeAdjacentSchedules(schedule.schedules).map((slot) => (
-                      <div key={slot.id} className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded-lg border border-border bg-muted px-2.5 py-2">
+                      <div
+                        key={slot.id}
+                        className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded-lg border border-border bg-muted px-2.5 py-2"
+                      >
                         <div className="flex items-center gap-2">
-                          <span className="text-xs font-medium text-primary">{formatDayOfWeek(slot.dayOfWeek)}</span>
+                          <span className="text-xs font-medium text-primary">
+                            {formatDayOfWeek(slot.dayOfWeek)}
+                          </span>
                           <span className="text-sm font-medium whitespace-nowrap tabular-nums text-foreground">
                             {slot.startTime.substring(0, 5)} - {slot.endTime.substring(0, 5)}
                           </span>

@@ -6,5 +6,6 @@ export const dashboardListStyles = {
   title: "min-w-0 text-sm font-bold text-gray-800 dark:text-gray-200",
   summary: "mt-2 text-xs text-slate-500 dark:text-slate-400",
   metadata: "shrink-0 text-[10px] font-medium text-gray-500 dark:text-gray-400",
-  empty: "rounded-2xl border border-dashed border-border bg-muted/50 px-4 py-8 text-center text-sm text-muted-foreground",
+  empty:
+    "rounded-2xl border border-dashed border-border bg-muted/50 px-4 py-8 text-center text-sm text-muted-foreground",
 } as const;

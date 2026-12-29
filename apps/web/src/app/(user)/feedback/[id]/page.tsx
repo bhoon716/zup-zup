@@ -6,7 +6,7 @@ import { ChevronLeft, ShieldAlert, Lightbulb, HelpCircle, Loader2 } from "lucide
 import { toast } from "sonner";
 import { FeedbackDetailView } from "@/features/feedback/components/feedback-detail-view";
 import { useFeedbackDetail, useDeleteFeedback } from "@/features/feedback/hooks/useFeedback";
-import { FeedbackType } from "@/shared/types/api";
+import type { FeedbackType } from "@/shared/types/api";
 import { Button } from "@/shared/ui/button";
 
 export default function FeedbackDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -14,14 +14,20 @@ export default function FeedbackDetailPage({ params }: { params: Promise<{ id: s
   const resolvedParams = use(params);
   const feedbackId = parseInt(resolvedParams.id, 10);
 
-  const { data: feedbackDetail, isLoading: isDetailLoading } = useFeedbackDetail(feedbackId, !isNaN(feedbackId));
+  const { data: feedbackDetail, isLoading: isDetailLoading } = useFeedbackDetail(
+    feedbackId,
+    !isNaN(feedbackId),
+  );
   const deleteFeedbackMutation = useDeleteFeedback();
 
   const getTypeIcon = (type: FeedbackType) => {
     switch (type) {
-      case "BUG": return <ShieldAlert className="w-4 h-4 text-red-500" />;
-      case "SUGGESTION": return <Lightbulb className="w-4 h-4 text-yellow-500" />;
-      default: return <HelpCircle className="w-4 h-4 text-gray-400" />;
+      case "BUG":
+        return <ShieldAlert className="w-4 h-4 text-red-500" />;
+      case "SUGGESTION":
+        return <Lightbulb className="w-4 h-4 text-yellow-500" />;
+      default:
+        return <HelpCircle className="w-4 h-4 text-gray-400" />;
     }
   };
 
@@ -42,9 +48,9 @@ export default function FeedbackDetailPage({ params }: { params: Promise<{ id: s
 
   return (
     <div className="container max-w-4xl py-8 px-4 md:px-8 mx-auto">
-      <Button 
-        variant="ghost" 
-        size="sm" 
+      <Button
+        variant="ghost"
+        size="sm"
         onClick={() => router.push("/feedback")}
         className="mb-6 -ml-3 gap-1 text-gray-500 hover:text-gray-900 dark:hover:text-gray-100"
       >

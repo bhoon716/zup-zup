@@ -14,10 +14,10 @@ export function escapeHtml(str: string): string {
 }
 
 const JBNU_CAMPUS_BOUNDS = {
-  minLat: 35.8380,
-  maxLat: 35.8580,
-  minLng: 127.1200,
-  maxLng: 127.1420,
+  minLat: 35.838,
+  maxLat: 35.858,
+  minLng: 127.12,
+  maxLng: 127.142,
 };
 
 const OFF_CAMPUS_KEYWORDS = ["익산", "고창", "남원", "새만금", "군산", "병원", "혁신도시"];
@@ -60,22 +60,14 @@ export interface KakaoMapApi {
       container: HTMLElement,
       options: { center: KakaoLatLngInstance; level: number },
     ) => KakaoMapInstance;
-    Marker: new (options: {
-      map: KakaoMapInstance;
-      position: KakaoLatLngInstance;
-    }) => KakaoMarkerInstance;
-    InfoWindow: new (options: {
-      content: string;
-    }) => KakaoInfoWindowInstance;
+    Marker: new (options: { map: KakaoMapInstance; position: KakaoLatLngInstance }) => KakaoMarkerInstance;
+    InfoWindow: new (options: { content: string }) => KakaoInfoWindowInstance;
     services: {
       Status: Record<KakaoSearchStatus, KakaoSearchStatus>;
       Places: new () => {
         keywordSearch(
           keyword: string,
-          callback: (
-            data: KakaoPlaceResult[],
-            status: KakaoSearchStatus,
-          ) => void,
+          callback: (data: KakaoPlaceResult[], status: KakaoSearchStatus) => void,
           options?: { location?: KakaoLatLngInstance; radius?: number; size?: number; page?: number },
         ): void;
       };
@@ -187,7 +179,6 @@ export async function renderKakaoMapByKeyword(params: {
         normalizedKeyword,
         (data, status) => {
           if (status !== kakao.maps.services.Status.OK || data.length === 0) {
-
             if (options?.location) {
               doSearch(undefined);
               return;
@@ -230,7 +221,9 @@ export async function renderKakaoMapByKeyword(params: {
 
           resolve({ status, place });
         },
-        options ? { location: options.location, radius: options.radius, size: 10, page: 1 } : { size: 10, page: 1 },
+        options
+          ? { location: options.location, radius: options.radius, size: 10, page: 1 }
+          : { size: 10, page: 1 },
       );
     };
 

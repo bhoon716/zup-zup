@@ -23,49 +23,67 @@ interface CourseDetailFiltersProps {
   setCondition: React.Dispatch<React.SetStateAction<CourseSearchCondition>>;
 }
 
-export function CourseDetailFilters({
-  condition,
-  setCondition,
-}: CourseDetailFiltersProps) {
+export function CourseDetailFilters({ condition, setCondition }: CourseDetailFiltersProps) {
+  const classificationOptions = React.useMemo(
+    () =>
+      CLASSIFICATION_GROUPS.flatMap((group) =>
+        group.items.map((item) => ({
+          label: `${group.label}: ${item}`,
+          value: item,
+        })),
+      ),
+    [],
+  );
 
-  const classificationOptions = React.useMemo(() => CLASSIFICATION_GROUPS.flatMap((group) =>
-    group.items.map((item) => ({
-      label: `${group.label}: ${item}`,
-      value: item,
-    })),
-  ), []);
+  const gradingOptions = React.useMemo(
+    () =>
+      GRADING_GROUPS.flatMap((group) =>
+        group.items.map((item) => ({
+          label: item,
+          value: item,
+        })),
+      ),
+    [],
+  );
 
-  const gradingOptions = React.useMemo(() =>
-    GRADING_GROUPS.flatMap((group) =>
-      group.items.map((item) => ({
-        label: item,
-        value: item,
+  const languageOptions = React.useMemo(
+    () =>
+      LANGUAGES.map((lang) => ({
+        label: lang,
+        value: lang,
       })),
-    ), []);
+    [],
+  );
 
-  const languageOptions = React.useMemo(() => LANGUAGES.map((lang) => ({
-    label: lang,
-    value: lang,
-  })), []);
+  const creditOptions = React.useMemo(
+    () =>
+      CREDITS.map((credit) => ({
+        label: `${credit}학점`,
+        value: credit,
+      })),
+    [],
+  );
 
-  const creditOptions = React.useMemo(() => CREDITS.map((credit) => ({
-    label: `${credit}학점`,
-    value: credit,
-  })), []);
+  const directionOptions = React.useMemo(
+    () =>
+      COURSE_DIRECTIONS.map((dir) => ({
+        label: dir,
+        value: dir,
+      })),
+    [],
+  );
 
-  const directionOptions = React.useMemo(() => COURSE_DIRECTIONS.map((dir) => ({
-    label: dir,
-    value: dir,
-  })), []);
-
-  const gradeOptions = React.useMemo(() => TARGET_GRADES.map((grade) => ({
-    label: grade === "GRADUATE" ? "대학원" : `${grade}학년`,
-    value: grade,
-  })), []);
+  const gradeOptions = React.useMemo(
+    () =>
+      TARGET_GRADES.map((grade) => ({
+        label: grade === "GRADUATE" ? "대학원" : `${grade}학년`,
+        value: grade,
+      })),
+    [],
+  );
 
   return (
     <div className="space-y-3">
-      {           }
       <div className="space-y-1.5">
         <Label className="text-xs font-medium text-muted-foreground">이수 구분</Label>
         <MultiSelectFilter
@@ -82,7 +100,6 @@ export function CourseDetailFilters({
         />
       </div>
 
-      {           }
       <div className="space-y-1.5">
         <Label className="text-xs font-medium text-muted-foreground">성적 평가</Label>
         <MultiSelectFilter
@@ -99,7 +116,6 @@ export function CourseDetailFilters({
         />
       </div>
 
-      {        }
       <div className="space-y-1.5">
         <Label className="text-xs font-medium text-muted-foreground">학점</Label>
         <MultiSelectFilter
@@ -116,7 +132,6 @@ export function CourseDetailFilters({
         />
       </div>
 
-      {           }
       <div className="space-y-1.5">
         <Label className="text-xs font-medium text-muted-foreground">강의 방식</Label>
         <MultiSelectFilter
@@ -133,7 +148,6 @@ export function CourseDetailFilters({
         />
       </div>
 
-      {           }
       <div className="space-y-1.5">
         <Label className="text-xs font-medium text-muted-foreground">대상 학년</Label>
         <MultiSelectFilter

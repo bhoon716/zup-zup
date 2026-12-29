@@ -182,7 +182,9 @@
   border: 1px solid #ffffff8c;
   border-radius: 6cqi;
   background: linear-gradient(135deg, #fbf8fd, #ebe3f1);
-  box-shadow: 0 0.3rem 0.9rem #3325412e, inset 0 1px #fff7;
+  box-shadow:
+    0 0.3rem 0.9rem #3325412e,
+    inset 0 1px #fff7;
   color: #271732;
 }
 
@@ -249,17 +251,48 @@
 }
 
 @keyframes first-arrival {
-  0%, 12% { opacity: 0; transform: translateY(calc(-100% - var(--notice-gap) + 1rem)) scale(0.94); }
-  24% { opacity: 1; transform: translateY(calc(-100% - var(--notice-gap) - 0.25rem)) scale(1.025); }
-  29% { transform: translateY(calc(-100% - var(--notice-gap) + 0.125rem)) scale(0.99); }
-  34%, 58% { transform: translateY(calc(-100% - var(--notice-gap))); }
-  74% { transform: translateY(0.2rem) scale(0.98); }
-  84%, 100% { opacity: 1; transform: none; }
+  0%,
+  12% {
+    opacity: 0;
+    transform: translateY(calc(-100% - var(--notice-gap) + 1rem)) scale(0.94);
+  }
+  24% {
+    opacity: 1;
+    transform: translateY(calc(-100% - var(--notice-gap) - 0.25rem)) scale(1.025);
+  }
+  29% {
+    transform: translateY(calc(-100% - var(--notice-gap) + 0.125rem)) scale(0.99);
+  }
+  34%,
+  58% {
+    transform: translateY(calc(-100% - var(--notice-gap)));
+  }
+  74% {
+    transform: translateY(0.2rem) scale(0.98);
+  }
+  84%,
+  100% {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 @keyframes latest-arrival {
-  0%, 60% { opacity: 0; transform: translateY(1.15rem) scale(0.92); }
-  75% { opacity: 1; transform: translateY(-0.375rem) scale(1.025); }
-  83% { transform: translateY(0.125rem) scale(0.995); }
-  90%, 100% { opacity: 1; transform: none; }
+  0%,
+  60% {
+    opacity: 0;
+    transform: translateY(1.15rem) scale(0.92);
+  }
+  75% {
+    opacity: 1;
+    transform: translateY(-0.375rem) scale(1.025);
+  }
+  83% {
+    transform: translateY(0.125rem) scale(0.995);
+  }
+  90%,
+  100% {
+    opacity: 1;
+    transform: none;
+  }
 }

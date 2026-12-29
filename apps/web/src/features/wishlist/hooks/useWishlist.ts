@@ -15,7 +15,11 @@ type SessionWishlistIntent = WishlistIntent & { sessionVersion: number };
 const isCurrentSession = ({ sessionVersion }: SessionWishlistIntent) =>
   useAuthStore.getState().sessionVersion === sessionVersion;
 
-export const useWishlist = (enabled = true, initialUser?: User | null, initialWishlist?: WishlistResponse[]) => {
+export const useWishlist = (
+  enabled = true,
+  initialUser?: User | null,
+  initialWishlist?: WishlistResponse[],
+) => {
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const sessionVersion = useAuthStore((state) => state.sessionVersion);
   const canFetch = initialUser !== undefined ? !!initialUser : isAuthenticated;
@@ -58,7 +62,9 @@ export const useSetWishlist = () => {
         if (saved === null) return current.filter((item) => !matches(item));
         const existingIndex = current.findIndex(matches);
         if (existingIndex === -1) return [saved, ...current];
-        return current.flatMap((item, index) => index === existingIndex ? [saved] : matches(item) ? [] : [item]);
+        return current.flatMap((item, index) =>
+          index === existingIndex ? [saved] : matches(item) ? [] : [item],
+        );
       });
       toast.success("좋아요 목록이 업데이트되었습니다.");
     },
@@ -87,8 +93,10 @@ export const useSetWishlist = () => {
     if (!pending) mutation.mutate({ ...intent, sessionVersion });
   };
 
-  const pendingWishlist = new Map(pendingIntents
-    .filter((intent) => intent.sessionVersion === sessionVersion)
-    .map(({ courseKey, wished }) => [courseKey, wished]));
+  const pendingWishlist = new Map(
+    pendingIntents
+      .filter((intent) => intent.sessionVersion === sessionVersion)
+      .map(({ courseKey, wished }) => [courseKey, wished]),
+  );
   return { ...mutation, mutate, pendingWishlist };
 };

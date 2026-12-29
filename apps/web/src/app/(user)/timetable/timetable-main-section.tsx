@@ -6,22 +6,7 @@ import { TimetableGrid } from "@/features/timetable/components/timetable-grid";
 import { TimetableSelect } from "@/features/timetable/components/timetable-select";
 import type { TimetablePageModel } from "./useTimetablePage";
 
-type TimetableMainSectionProps = Pick<
-  TimetablePageModel,
-  | "timetables"
-  | "isListLoading"
-  | "activeTimetableId"
-  | "timetableDetail"
-  | "isDetailLoading"
-  | "setSelectedTimetableId"
-  | "onCreateTimetable"
-  | "onDeleteTimetable"
-  | "onSetPrimaryTimetable"
-  | "isCreatingTimetable"
-  | "handleExportImage"
-> & {
-  onOpenCustomDialog: () => void;
-};
+type TimetableMainSectionProps = TimetablePageModel["main"];
 
 export function TimetableMainSection({
   timetables,
@@ -52,7 +37,10 @@ export function TimetableMainSection({
               <Download className="h-4 w-4" />
               이미지로 저장
             </Button>
-            <Button className="gap-1.5 has-[>svg]:px-2.5 sm:gap-2 sm:has-[>svg]:px-3" onClick={onOpenCustomDialog}>
+            <Button
+              className="gap-1.5 has-[>svg]:px-2.5 sm:gap-2 sm:has-[>svg]:px-3"
+              onClick={onOpenCustomDialog}
+            >
               <Plus className="h-4 w-4" />
               수업 직접 추가
             </Button>
@@ -90,9 +78,7 @@ export function TimetableMainSection({
         {!isListLoading && timetables.length === 0 && (
           <div className="flex flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-border px-3 py-8">
             <p className="text-sm text-muted-foreground">아직 생성된 시간표가 없습니다.</p>
-            <Button onClick={() => onCreateTimetable("기본 시간표")}>
-              첫 시간표 만들기
-            </Button>
+            <Button onClick={() => onCreateTimetable("기본 시간표")}>첫 시간표 만들기</Button>
           </div>
         )}
       </div>

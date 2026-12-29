@@ -1,28 +1,26 @@
-import { create } from 'zustand';
-import { persist, createJSONStorage } from 'zustand/middleware';
-import { CanceledError, isCancel } from 'axios';
-import * as userApi from '@/features/user/api/user.api';
-import type { User } from '@/shared/types/api';
-import { isUnauthenticated } from '@/shared/api/auth-error';
-import { resetSessionState } from '@/shared/api/client';
-import { reportClientError } from '@/shared/telemetry/client-error';
+import { create } from "zustand";
+import { persist, createJSONStorage } from "zustand/middleware";
+import { CanceledError, isCancel } from "axios";
+import * as userApi from "@/features/user/api/user.api";
+import type { User } from "@/shared/types/api";
+import { isUnauthenticated } from "@/shared/api/auth-error";
+import { resetSessionState } from "@/shared/api/client";
+import { reportClientError } from "@/shared/telemetry/client-error";
 
 const SESSION_CHECK_RETRY_DELAYS_MS = [250, 500] as const;
-const waitForSessionRetry = (delayMs: number) =>
-  new Promise<void>((resolve) => setTimeout(resolve, delayMs));
+const waitForSessionRetry = (delayMs: number) => new Promise<void>((resolve) => setTimeout(resolve, delayMs));
 
 let sessionCheckPromise: Promise<void> | null = null;
-let profileRequests: Record<'silent' | 'regular', Promise<User> | null> = { silent: null, regular: null };
+let profileRequests: Record<"silent" | "regular", Promise<User> | null> = { silent: null, regular: null };
 
 const getSafeStorage = (): Storage => {
-  if (typeof window !== 'undefined' && typeof window.localStorage !== 'undefined') {
+  if (typeof window !== "undefined" && typeof window.localStorage !== "undefined") {
     try {
-      const testKey = '__storage_test__';
+      const testKey = "__storage_test__";
       window.localStorage.setItem(testKey, testKey);
       window.localStorage.removeItem(testKey);
       return window.localStorage;
-    } catch {
-    }
+    } catch {}
   }
 
   const store = new Map<string, string>();
@@ -32,7 +30,9 @@ const getSafeStorage = (): Storage => {
     removeItem: (key) => store.delete(key),
     clear: () => store.clear(),
     key: (index) => Array.from(store.keys())[index] ?? null,
-    get length() { return store.size; }
+    get length() {
+      return store.size;
+    },
   };
 };
 
@@ -81,23 +81,25 @@ export const useAuthStore = create<AuthState>()(
         setUser: (user) => applyUser(user, true),
 
         refreshUser: (options = {}) => {
-          const mode = options.silentAuthFailure ? 'silent' : 'regular';
+          const mode = options.silentAuthFailure ? "silent" : "regular";
           if (profileRequests[mode]) return profileRequests[mode];
           const version = get().sessionVersion;
-          const request = userApi.getMyProfile(options)
+          const request = userApi
+            .getMyProfile(options)
             .then((user) => {
               if (version !== get().sessionVersion) {
                 const current = get();
                 if (current.isAuthenticated && current.user?.id === user?.id) return current.user;
-                throw new CanceledError('프로필을 갱신하기 전에 로그인 세션이 변경됐습니다.');
+                throw new CanceledError("프로필을 갱신하기 전에 로그인 세션이 변경됐습니다.");
               }
               applyUser(user, false);
               return user;
             })
             .catch((error: unknown) => {
-              if (version !== get().sessionVersion) throw new CanceledError('프로필을 갱신하기 전에 로그인 세션이 변경됐습니다.');
+              if (version !== get().sessionVersion)
+                throw new CanceledError("프로필을 갱신하기 전에 로그인 세션이 변경됐습니다.");
               if (isUnauthenticated(error)) get().setUser(null);
-              else if (mode === 'regular') set({ hasCheckedSession: true, isLoading: false });
+              else if (mode === "regular") set({ hasCheckedSession: true, isLoading: false });
               throw error;
             })
             .finally(() => {
@@ -122,7 +124,7 @@ export const useAuthStore = create<AuthState>()(
                 if (retryDelay === undefined) {
                   set({ isLoading: false, hasCheckedSession: true });
                   if (!isCancel(error) && !isUnauthenticated(error)) {
-                    reportClientError(error, { source: 'auth', operation: 'fetch-profile' });
+                    reportClientError(error, { source: "auth", operation: "fetch-profile" });
                   }
                   return;
                 }
@@ -148,12 +150,12 @@ export const useAuthStore = create<AuthState>()(
       };
     },
     {
-      name: 'auth-storage',
+      name: "auth-storage",
       storage: createJSONStorage(getSafeStorage),
       partialize: (state) => ({ user: state.user }),
       skipHydration: true,
       merge: (persistedState, currentState) => {
-        const restoredUser = (persistedState as Pick<AuthState, 'user'> | undefined)?.user ?? null;
+        const restoredUser = (persistedState as Pick<AuthState, "user"> | undefined)?.user ?? null;
         return {
           ...currentState,
           user: restoredUser,
@@ -163,8 +165,8 @@ export const useAuthStore = create<AuthState>()(
           lastProfileCheckAt: 0,
         };
       },
-    }
-  )
+    },
+  ),
 );
 
-if (typeof window !== 'undefined') useAuthStore.persist.rehydrate();
+if (typeof window !== "undefined") useAuthStore.persist.rehydrate();

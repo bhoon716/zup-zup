@@ -1,4 +1,4 @@
-import { CourseDayOfWeek, LectureLanguage } from "@/shared/types/api";
+import type { CourseDayOfWeek, LectureLanguage } from "@/shared/types/api";
 
 export const DEFAULT_CONDITION = {
   academicYear: "2026",

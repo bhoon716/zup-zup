@@ -2,8 +2,13 @@ import { expect, test, type Page } from "@playwright/test";
 
 const response = (data: unknown) => data;
 const profile = {
-  id: 71, email: "onboarding@example.invalid", name: "로컬 사용자", role: "USER",
-  emailEnabled: true, webPushEnabled: false, discordEnabled: false,
+  id: 71,
+  email: "onboarding@example.invalid",
+  name: "로컬 사용자",
+  role: "USER",
+  emailEnabled: true,
+  webPushEnabled: false,
+  discordEnabled: false,
   onboardingCompleted: false,
 };
 
@@ -14,47 +19,61 @@ async function captureEvents(page: Page, baseURL: string) {
   });
   await page.addInitScript(() => {
     window.gtag = (...args: unknown[]) => {
-      void (window as unknown as { captureLocalGa: (...args: unknown[]) => Promise<void> }).captureLocalGa(...args);
+      void (window as unknown as { captureLocalGa: (...args: unknown[]) => Promise<void> }).captureLocalGa(
+        ...args,
+      );
     };
     Reflect.deleteProperty(window, "PushManager");
   });
-  await page.route("**/*", route => new URL(route.request().url()).origin === new URL(baseURL).origin
-    ? route.continue() : route.abort());
+  await page.route("**/*", (route) =>
+    new URL(route.request().url()).origin === new URL(baseURL).origin ? route.continue() : route.abort(),
+  );
   return events;
 }
 
-test("온보딩 시작은 새로고침·뒤로가기·앞으로가기에서 중복되지 않고 이탈은 실패가 아니다", async ({ page, baseURL }) => {
+test("온보딩 시작은 새로고침·뒤로가기·앞으로가기에서 중복되지 않고 이탈은 실패가 아니다", async ({
+  page,
+  baseURL,
+}) => {
   const events = await captureEvents(page, baseURL!);
-  await page.route("**/api/**", route => {
+  await page.route("**/api/**", (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path === "/api/v1/users/me") return route.fulfill({ json: response(profile) });
     return route.fulfill({ json: response([]) });
   });
   await page.goto("/onboarding?discord=error&token=private");
   await expect(page.getByRole("button", { name: "설정 완료", exact: true })).toBeVisible();
-  await expect.poll(() => events.map(event => event[1])).toEqual(["onboarding_started"]);
+  await expect.poll(() => events.map((event) => event[1])).toEqual(["onboarding_started"]);
   await page.reload();
   await expect(page.getByRole("button", { name: "설정 완료", exact: true })).toBeVisible();
   await page.goto("/manifest.json");
   await page.goBack();
   await expect(page.getByRole("button", { name: "설정 완료", exact: true })).toBeVisible();
   await page.goForward();
-  expect(events.map(event => event[1])).toEqual(["onboarding_started"]);
+  expect(events.map((event) => event[1])).toEqual(["onboarding_started"]);
   expect(events[0][2]).toEqual({
-    send_to: "G-LOCALTEST", page_path: "/onboarding", page_location: `${baseURL}/onboarding`,
+    send_to: "G-LOCALTEST",
+    page_path: "/onboarding",
+    page_location: `${baseURL}/onboarding`,
   });
 });
 
-test("저장 대기·중복 제출·503 실패 후 재시도 성공을 구분하고 푸시 미지원은 실패로 세지 않는다", async ({ page, baseURL }) => {
+test("저장 대기·중복 제출·503 실패 후 재시도 성공을 구분하고 푸시 미지원은 실패로 세지 않는다", async ({
+  page,
+  baseURL,
+}) => {
   const events = await captureEvents(page, baseURL!);
   let completed = false;
   let saves = 0;
   let release!: () => void;
-  const gate = new Promise<void>(resolve => { release = resolve; });
-  await page.route("**/api/**", async route => {
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/api/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path === "/api/auth/csrf") return route.fulfill({ json: { token: "local-test-csrf" } });
-    if (path === "/api/v1/users/me") return route.fulfill({ json: response({ ...profile, onboardingCompleted: completed }) });
+    if (path === "/api/v1/users/me")
+      return route.fulfill({ json: response({ ...profile, onboardingCompleted: completed }) });
     if (path === "/api/v1/users/onboard") {
       saves++;
       if (saves === 1) {
@@ -62,34 +81,43 @@ test("저장 대기·중복 제출·503 실패 후 재시도 성공을 구분하
         return route.fulfill({ status: 503, json: { message: "로컬 저장 오류" } });
       }
       completed = true;
-      return route.fulfill({ json: response({ ...profile, ...route.request().postDataJSON(), onboardingCompleted: true }) });
+      return route.fulfill({
+        json: response({ ...profile, ...route.request().postDataJSON(), onboardingCompleted: true }),
+      });
     }
     return route.fulfill({ json: response([]) });
   });
   await page.goto("/onboarding?token=private");
   const complete = page.locator('form button[type="submit"]');
-  await expect.poll(() => events.map(event => event[1])).toEqual(["onboarding_started"]);
+  await expect.poll(() => events.map((event) => event[1])).toEqual(["onboarding_started"]);
   await page.getByRole("textbox", { name: "기기 별칭" }).fill("개인 기기 이름");
   await page.getByRole("switch", { name: "웹 푸시 (현재 기기)" }).click();
   await expect(page.getByText(/이 브라우저에서는 웹 푸시/)).toBeVisible();
   await complete.click();
   await expect.poll(() => saves).toBe(1);
   await expect(complete).toBeDisabled();
-  await complete.evaluate(button => button.closest("form")!.requestSubmit());
+  await complete.evaluate((button) => button.closest("form")!.requestSubmit());
   expect(saves).toBe(1);
-  expect(events.map(event => event[1])).toEqual(["onboarding_started"]);
+  expect(events.map((event) => event[1])).toEqual(["onboarding_started"]);
   release();
-  await expect.poll(() => events.map(event => event[1])).toEqual(["onboarding_started", "onboarding_failed"]);
+  await expect
+    .poll(() => events.map((event) => event[1]))
+    .toEqual(["onboarding_started", "onboarding_failed"]);
   await expect(complete).toBeEnabled();
   await complete.click();
   await expect(page).toHaveURL(/\/$/);
-  await expect.poll(() => events.map(event => event[1])).toEqual([
-    "onboarding_started", "onboarding_failed", "onboarding_completed",
-  ]);
+  await expect
+    .poll(() => events.map((event) => event[1]))
+    .toEqual(["onboarding_started", "onboarding_failed", "onboarding_completed"]);
   expect(saves).toBe(2);
-  expect(events.map(event => event[2])).toEqual([
+  expect(events.map((event) => event[2])).toEqual([
     { send_to: "G-LOCALTEST", page_path: "/onboarding", page_location: `${baseURL}/onboarding` },
-    { send_to: "G-LOCALTEST", page_path: "/onboarding", page_location: `${baseURL}/onboarding`, failure_reason: "server" },
+    {
+      send_to: "G-LOCALTEST",
+      page_path: "/onboarding",
+      page_location: `${baseURL}/onboarding`,
+      failure_reason: "server",
+    },
     { send_to: "G-LOCALTEST", page_path: "/onboarding", page_location: `${baseURL}/onboarding` },
   ]);
   await page.goto("/onboarding");

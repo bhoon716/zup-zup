@@ -36,7 +36,8 @@ export default function AdminSettingsPage() {
   const configuredSemester = configuredDraft?.semester ?? crawlTarget?.semester ?? "";
   const runYear = runDraft?.year ?? crawlTarget?.year ?? "";
   const runSemester = runDraft?.semester ?? crawlTarget?.semester ?? "";
-  const canSaveConfiguredTarget = /^\d{4}$/.test(configuredYear.trim()) && configuredSemester.trim().length > 0;
+  const canSaveConfiguredTarget =
+    /^\d{4}$/.test(configuredYear.trim()) && configuredSemester.trim().length > 0;
   const canRunCustomTarget = /^\d{4}$/.test(runYear.trim()) && runSemester.trim().length > 0;
 
   const handleRefresh = () => {
@@ -63,7 +64,9 @@ export default function AdminSettingsPage() {
           </div>
           <h2 className="text-xl font-bold text-slate-900 mb-2">연결 오류</h2>
           <p className="text-sm text-slate-500 mb-8 leading-relaxed">
-            설정 데이터를 불러오지 못했습니다.<br />서버 상태를 확인하거나 잠시 후 다시 시도해 주세요.
+            설정 데이터를 불러오지 못했습니다.
+            <br />
+            서버 상태를 확인하거나 잠시 후 다시 시도해 주세요.
           </p>
           <Button
             onClick={handleRefresh}

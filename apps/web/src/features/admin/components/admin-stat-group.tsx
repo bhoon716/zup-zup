@@ -14,9 +14,7 @@ export function AdminStatGroup({ title, icon: Icon, children }: AdminStatGroupPr
         <Icon aria-hidden="true" className="size-4 text-primary" />
         {title}
       </h2>
-      <dl className="grid gap-x-3 gap-y-4 min-[360px]:grid-cols-2">
-        {children}
-      </dl>
+      <dl className="grid gap-x-3 gap-y-4 min-[360px]:grid-cols-2">{children}</dl>
     </section>
   );
 }

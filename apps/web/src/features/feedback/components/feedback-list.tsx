@@ -1,12 +1,7 @@
 "use client";
 
 import { Loader2 } from "lucide-react";
-import {
-  FeedbackResponse,
-  FeedbackStatus,
-  FeedbackType,
-  PageResponse,
-} from "@/shared/types/api";
+import type { FeedbackResponse, FeedbackStatus, FeedbackType, PageResponse } from "@/shared/types/api";
 
 interface FeedbackListProps {
   isLoading: boolean;
@@ -35,9 +30,7 @@ export function FeedbackList({
 
   if (!feedbackList || feedbackList.content.length === 0) {
     return (
-      <div className="py-20 text-center text-gray-400 font-medium text-sm">
-        작성한 문의 내역이 없습니다.
-      </div>
+      <div className="py-20 text-center text-gray-400 font-medium text-sm">작성한 문의 내역이 없습니다.</div>
     );
   }
 
@@ -67,14 +60,11 @@ export function FeedbackList({
             </div>
 
             <div className="flex items-center gap-2">
-              <span className="md:hidden text-[10px] font-bold text-gray-400 uppercase">
-                유형:
-              </span>
+              <span className="md:hidden text-[10px] font-bold text-gray-400 uppercase">유형:</span>
               <div className="flex items-center gap-1.5 text-xs font-bold text-gray-600 dark:text-gray-400">
                 {getTypeIcon(item.type)}
                 <span className="text-[11px]">
-                  {item.type === "BUG" ? "버그" : 
-                   item.type === "SUGGESTION" ? "건의" : "기타"}
+                  {item.type === "BUG" ? "버그" : item.type === "SUGGESTION" ? "건의" : "기타"}
                 </span>
               </div>
             </div>
@@ -96,9 +86,7 @@ export function FeedbackList({
             </div>
 
             <div className="flex items-center md:justify-center gap-2">
-              <span className="md:hidden text-[10px] font-bold text-gray-400 uppercase">
-                상태:
-              </span>
+              <span className="md:hidden text-[10px] font-bold text-gray-400 uppercase">상태:</span>
               {getStatusBadge(item.status)}
             </div>
           </div>

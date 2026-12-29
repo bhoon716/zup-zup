@@ -8,8 +8,15 @@ import axios from "axios";
 import { AlertCircle, Loader2, MessageSquare, Plus, Star } from "lucide-react";
 import { toast } from "sonner";
 
+import { useVerifiedUser } from "@/features/auth/hooks/useVerifiedUser";
 import { useAuthStore } from "@/features/auth/store/useAuthStore";
-import { useCourseEmojis, useCreateReview, useReviews, useToggleCourseEmoji, useUpdateReview } from "@/features/review/hooks/useReviews";
+import {
+  useCourseEmojis,
+  useCreateReview,
+  useReviews,
+  useToggleCourseEmoji,
+  useUpdateReview,
+} from "@/features/review/hooks/useReviews";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/shared/ui/dialog";
@@ -43,12 +50,10 @@ export function CourseReviewSection({
   isReviewed,
   isProfessorUnassigned = false,
 }: CourseReviewSectionProps) {
-  const user = useAuthStore((state) => state.user);
-  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+  const verifiedUser = useVerifiedUser();
   const isUserLoading = useAuthStore(
-    (state) => (state.isLoading && !state.user) || Boolean(state.user && !state.isAuthenticated)
+    (state) => (state.isLoading && !state.user) || Boolean(state.user && !state.isAuthenticated),
   );
-  const verifiedUser = isAuthenticated ? user : null;
   const setLoginModalOpen = useAuthStore((state) => state.setLoginModalOpen);
   const { data: review, status: reviewStatus } = useReviews(reviewScopeKey, courseKey, !!verifiedUser);
   const myReview = verifiedUser ? review : null;
@@ -100,7 +105,7 @@ export function CourseReviewSection({
             }
             toast.error(errorMsg);
           },
-        }
+        },
       );
       return;
     }
@@ -120,7 +125,7 @@ export function CourseReviewSection({
           }
           toast.error(errorMsg);
         },
-      }
+      },
     );
   };
 
@@ -186,7 +191,7 @@ export function CourseReviewSection({
                         "h-5 w-5",
                         starNumber <= averageStars
                           ? "fill-yellow-400 text-yellow-400"
-                          : "text-gray-300 dark:text-gray-600"
+                          : "text-gray-300 dark:text-gray-600",
                       )}
                     />
                   );
@@ -194,7 +199,9 @@ export function CourseReviewSection({
               </div>
             </div>
             <div className="mt-2 flex flex-wrap items-baseline gap-x-2">
-              <span className="text-3xl font-black tracking-tight tabular-nums text-primary">{averageRatingText}</span>
+              <span className="text-3xl font-black tracking-tight tabular-nums text-primary">
+                {averageRatingText}
+              </span>
               <span className="text-sm text-gray-500 dark:text-gray-400">({averageReviewCount}개)</span>
             </div>
           </div>
@@ -227,14 +234,20 @@ export function CourseReviewSection({
                             "h-6 w-6 transition-colors",
                             star <= (hoverRating || currentRating)
                               ? "fill-yellow-400 text-yellow-400"
-                              : "text-gray-300 dark:text-gray-600"
+                              : "text-gray-300 dark:text-gray-600",
                           )}
                         />
                       </button>
                     ))}
                   </div>
-                  {currentRating > 0 && <span className="text-sm font-bold text-primary">{currentRating}점</span>}
-                  <Button type="submit" disabled={isSubmittingReview || !isReviewReady} className="ml-auto font-bold">
+                  {currentRating > 0 && (
+                    <span className="text-sm font-bold text-primary">{currentRating}점</span>
+                  )}
+                  <Button
+                    type="submit"
+                    disabled={isSubmittingReview || !isReviewReady}
+                    className="ml-auto font-bold"
+                  >
                     {isEditingReview ? "수정" : "등록"}
                   </Button>
                 </form>
@@ -252,7 +265,10 @@ export function CourseReviewSection({
             <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100">이모지 리뷰</h3>
             <p className="text-xs text-gray-500 dark:text-gray-400">이모지만 남길 수 있습니다.</p>
             {isProfessorUnassigned && (
-              <p className="mt-1 flex items-start gap-1.5 text-xs text-amber-700 dark:text-amber-300" role="status">
+              <p
+                className="mt-1 flex items-start gap-1.5 text-xs text-amber-700 dark:text-amber-300"
+                role="status"
+              >
                 <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 담당 교수가 지정되지 않아 이 강의의 이모지 반응만 표시합니다.
               </p>
@@ -274,7 +290,7 @@ export function CourseReviewSection({
                   "h-9 rounded-full border px-3 py-1 text-sm font-medium transition-all hover:scale-[1.01]",
                   item.isMine
                     ? "border-primary/40 bg-primary/20 text-primary dark:border-primary/50 dark:bg-primary/25 dark:text-primary-light shadow-sm"
-                    : "border-gray-200 bg-gray-50 text-gray-700 dark:border-gray-700 dark:bg-gray-900/40 dark:text-gray-300"
+                    : "border-gray-200 bg-gray-50 text-gray-700 dark:border-gray-700 dark:bg-gray-900/40 dark:text-gray-300",
                 )}
               >
                 <span>{item.emoji}</span>

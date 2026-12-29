@@ -1,10 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CanceledError } from "axios";
 import { useAuthStore } from "@/features/auth/store/useAuthStore";
-import { getInbox, updateInbox, type InboxSelection } from "../api/inbox.api";
+import { getInbox, updateInbox } from "../api/inbox.api";
+import type { InboxCommand, InboxSelection } from "../lib/inbox-schema";
 
 const inboxKey = (userId: number) => ["notification-inbox", userId] as const;
-const unreadSelection = { view: "INBOX", page: 0, read: "UNREAD", type: "ALL", keyword: "", sort: "NEWEST" } satisfies InboxSelection;
+const unreadSelection = {
+  view: "INBOX",
+  page: 0,
+  read: "UNREAD",
+  type: "ALL",
+  keyword: "",
+  sort: "NEWEST",
+} satisfies InboxSelection;
 const unreadRefreshIntervalMs = 60_000;
 
 export function useHasUnreadInbox(userId: number) {
@@ -35,7 +43,7 @@ export function useUpdateInbox(userId: number) {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (command: Parameters<typeof updateInbox>[0]) => {
+    mutationFn: (command: InboxCommand) => {
       const { isAuthenticated, user } = useAuthStore.getState();
       if (!isAuthenticated || user?.id !== userId) {
         throw new CanceledError("로그인 세션이 변경되었습니다.");

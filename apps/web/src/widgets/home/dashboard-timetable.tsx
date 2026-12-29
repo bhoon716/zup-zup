@@ -17,8 +17,13 @@ export function DashboardTimetable({ timetable }: { timetable: TimetableDetailRe
           대표 시간표
         </h3>
         <Link href="/timetable">
-          <Button variant="ghost" size="sm" className="text-xs font-bold text-primary hover:text-primary-dark hover:bg-primary/5 transition-colors group">
-            전체보기 <ExternalLink className="w-3.5 h-3.5 ml-1.5 group-hover:translate-x-0.5 transition-transform" />
+          <Button
+            variant="ghost"
+            size="sm"
+            className="text-xs font-bold text-primary hover:text-primary-dark hover:bg-primary/5 transition-colors group"
+          >
+            전체보기{" "}
+            <ExternalLink className="w-3.5 h-3.5 ml-1.5 group-hover:translate-x-0.5 transition-transform" />
           </Button>
         </Link>
       </div>
@@ -26,17 +31,16 @@ export function DashboardTimetable({ timetable }: { timetable: TimetableDetailRe
       <div className="flex-1 rounded-2xl sm:rounded-3xl border border-slate-100 overflow-hidden bg-white">
         {timetable ? (
           <div className="h-full overflow-auto custom-scrollbar bg-white">
-            <TimetableGrid 
-              timetable={timetable} 
-              className="w-full shadow-none rounded-none" 
-            />
+            <TimetableGrid timetable={timetable} className="w-full shadow-none rounded-none" />
           </div>
         ) : (
           <div className="flex flex-col items-center justify-center gap-3 py-10 text-slate-500">
             <Calendar className="w-12 h-12 opacity-20" />
             <p className="text-sm font-medium">등록된 시간표가 없습니다.</p>
             <Link href="/timetable">
-              <Button size="sm" variant="outline" className="rounded-xl">시간표 작성하러 가기</Button>
+              <Button size="sm" variant="outline" className="rounded-xl">
+                시간표 작성하러 가기
+              </Button>
             </Link>
           </div>
         )}

@@ -43,12 +43,12 @@ export function KakaoMapEmbed({ query, className }: KakaoMapEmbedProps) {
 
       const run = async () => {
         try {
-        const renderResult = await renderKakaoMapByKeyword({
-          container: mapContainerRef.current as HTMLElement,
-          appKey: mapJsKey,
-          keyword: query,
-          level: 4,
-        });
+          const renderResult = await renderKakaoMapByKeyword({
+            container: mapContainerRef.current as HTMLElement,
+            appKey: mapJsKey,
+            keyword: query,
+            level: 4,
+          });
 
           if (cancelled) {
             return;
@@ -67,7 +67,9 @@ export function KakaoMapEmbed({ query, className }: KakaoMapEmbedProps) {
           }
 
           const message = localizedErrorMessage(
-            error instanceof Error && error.message, "지도를 불러오는 중 오류가 발생했습니다.");
+            error instanceof Error && error.message,
+            "지도를 불러오는 중 오류가 발생했습니다.",
+          );
           setErrorMessage(message);
           setIsApiError(true);
         } finally {
@@ -107,12 +109,13 @@ export function KakaoMapEmbed({ query, className }: KakaoMapEmbedProps) {
             <p className="text-[11px] text-amber-600 font-medium">{errorMessage}</p>
             {isApiError && currentOrigin && (
               <p className="text-[10px] text-muted-foreground leading-relaxed">
-                카카오 콘솔 Web 도메인에 <span className="font-bold text-foreground">{currentOrigin}</span> 등록 여부를 확인해 주세요.
+                카카오 콘솔 Web 도메인에 <span className="font-bold text-foreground">{currentOrigin}</span>
+                {" 등록 여부를 확인해 주세요."}
               </p>
             )}
             {!isApiError && (
               <div className="flex items-center gap-2 pt-0.5">
-                <a 
+                <a
                   href={`https://map.kakao.com/link/search/${encodeURIComponent(query)}`}
                   target="_blank"
                   rel="noopener noreferrer"

@@ -9,23 +9,7 @@ import { formatClassTime, formatDayOfWeek } from "@/shared/lib/formatters";
 import { CreditStatsCard } from "@/features/timetable/components/credit-stats-card";
 import type { TimetablePageModel } from "./useTimetablePage";
 
-type TimetableSidebarSectionProps = Pick<
-  TimetablePageModel,
-  | "sidebarTab"
-  | "setSidebarTab"
-  | "totalCredits"
-  | "timetableCourses"
-  | "wishlist"
-  | "isWishlistLoading"
-  | "timetableDetail"
-  | "activeTimetableId"
-  | "handleSidebarCourseClick"
-  | "handleAddCourse"
-  | "handleRemoveCourse"
-  | "isRemovingCourse"
-  | "isAddingCourse"
-  | "pendingAddCourseKey"
->;
+type TimetableSidebarSectionProps = TimetablePageModel["sidebar"];
 
 export function TimetableSidebarSection({
   sidebarTab,
@@ -71,7 +55,9 @@ export function TimetableSidebarSection({
               aria-pressed={sidebarTab === "schedule"}
               className={cn(
                 "h-9 rounded-md px-3 text-sm font-medium transition-colors",
-                sidebarTab === "schedule" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"
+                sidebarTab === "schedule"
+                  ? "bg-primary text-primary-foreground"
+                  : "text-muted-foreground hover:text-foreground",
               )}
               onClick={() => setSidebarTab("schedule")}
             >
@@ -83,7 +69,9 @@ export function TimetableSidebarSection({
               aria-pressed={sidebarTab === "wishlist"}
               className={cn(
                 "h-9 rounded-md px-3 text-sm font-medium transition-colors",
-                sidebarTab === "wishlist" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"
+                sidebarTab === "wishlist"
+                  ? "bg-primary text-primary-foreground"
+                  : "text-muted-foreground hover:text-foreground",
               )}
               onClick={() => setSidebarTab("wishlist")}
             >
@@ -104,11 +92,16 @@ export function TimetableSidebarSection({
               >
                 <section aria-labelledby="timetable-courses-heading">
                   <div className="mb-2 flex items-center justify-between gap-2">
-                    <h2 id="timetable-courses-heading" className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
+                    <h2
+                      id="timetable-courses-heading"
+                      className="flex items-center gap-1.5 text-sm font-semibold text-foreground"
+                    >
                       <BookOpen className="size-4 text-primary" />
                       담은 강의
                     </h2>
-                    <span className="text-xs tabular-nums text-muted-foreground">{timetableCourses.length}개</span>
+                    <span className="text-xs tabular-nums text-muted-foreground">
+                      {timetableCourses.length}개
+                    </span>
                   </div>
                   <div className="space-y-2">
                     {timetableCourses.length === 0 ? (
@@ -134,7 +127,10 @@ export function TimetableSidebarSection({
                               <p className="mt-0.5 text-xs text-muted-foreground">{course.professor}</p>
                             </div>
                             <div className="flex shrink-0 items-center gap-1.5">
-                              <Badge variant="secondary" className="rounded-md bg-muted px-1.5 text-xs font-medium text-muted-foreground">
+                              <Badge
+                                variant="secondary"
+                                className="rounded-md bg-muted px-1.5 text-xs font-medium text-muted-foreground"
+                              >
                                 {course.credits}학점
                               </Badge>
                               <button
@@ -142,7 +138,12 @@ export function TimetableSidebarSection({
                                 aria-label={`${course.name} 시간표에서 삭제`}
                                 disabled={isRemovingCourse}
                                 className="grid size-8 place-items-center rounded-md text-muted-foreground transition-colors enabled:hover:bg-destructive/10 enabled:hover:text-destructive disabled:opacity-50"
-                                onClick={(event) => handleRemoveCourseClick(event, { courseKey: course.courseKey, courseName: course.name })}
+                                onClick={(event) =>
+                                  handleRemoveCourseClick(event, {
+                                    courseKey: course.courseKey,
+                                    courseName: course.name,
+                                  })
+                                }
                               >
                                 <Trash2 className="h-4 w-4" />
                               </button>
@@ -152,9 +153,11 @@ export function TimetableSidebarSection({
                             {(course.schedules ?? [])
                               .map(
                                 (schedule) =>
-                                  `${formatDayOfWeek(String(schedule.dayOfWeek))} ${schedule.startTime}-${schedule.endTime}`
+                                  `${formatDayOfWeek(String(schedule.dayOfWeek))} ${schedule.startTime}-${schedule.endTime}`,
                               )
-                              .join(", ") || formatClassTime(course.classTime) || "시간 정보 없음"}
+                              .join(", ") ||
+                              formatClassTime(course.classTime) ||
+                              "시간 정보 없음"}
                           </p>
                           <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
                             <span>{course.classroom || "강의실 미배정"}</span>
@@ -192,7 +195,9 @@ export function TimetableSidebarSection({
                 ) : (
                   <div className="space-y-2">
                     {wishlist.map((course) => {
-                      const isInTimetable = timetableDetail?.courses?.some((timetableCourse) => timetableCourse.courseKey === course.courseKey);
+                      const isInTimetable = timetableDetail?.courses?.some(
+                        (timetableCourse) => timetableCourse.courseKey === course.courseKey,
+                      );
                       const isPending = isAddingCourse && pendingAddCourseKey === course.courseKey;
 
                       return (
@@ -213,7 +218,10 @@ export function TimetableSidebarSection({
                               <p className="mt-0.5 text-xs text-muted-foreground">{course.professor}</p>
                             </div>
                             <div className="flex shrink-0 items-center gap-1.5">
-                              <Badge variant="secondary" className="rounded-md bg-muted px-1.5 text-xs font-medium text-muted-foreground">
+                              <Badge
+                                variant="secondary"
+                                className="rounded-md bg-muted px-1.5 text-xs font-medium text-muted-foreground"
+                              >
                                 {course.credits}학점
                               </Badge>
                               {isInTimetable ? (
@@ -237,7 +245,11 @@ export function TimetableSidebarSection({
                                     handleAddCourse(course.courseKey);
                                   }}
                                 >
-                                  {isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
+                                  {isPending ? (
+                                    <Loader2 className="h-4 w-4 animate-spin" />
+                                  ) : (
+                                    <Plus className="h-4 w-4" />
+                                  )}
                                 </button>
                               )}
                             </div>

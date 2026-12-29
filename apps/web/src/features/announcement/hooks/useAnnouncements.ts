@@ -1,6 +1,11 @@
+import { announcementsKey } from "@/shared/api/query-keys";
 import { useQuery } from "@tanstack/react-query";
 import * as announcementApi from "@/features/announcement/api/announcement.api";
-import type { AnnouncementDetailResponse, AnnouncementListItemResponse, AnnouncementSearchType } from "@/shared/types/api";
+import type {
+  AnnouncementDetailResponse,
+  AnnouncementListItemResponse,
+  AnnouncementSearchType,
+} from "@/shared/types/api";
 import type { PublicPageData } from "@/shared/lib/public-metadata";
 
 interface UseAnnouncementsParams {
@@ -17,7 +22,7 @@ export const useAnnouncements = (params: UseAnnouncementsParams = {}) => {
   const page = params.page ?? 0;
 
   return useQuery({
-    queryKey: ["announcements", { keyword, searchType, page }],
+    queryKey: [...announcementsKey, { keyword, searchType, page }],
     queryFn: async () => {
       const response = await announcementApi.getAnnouncements({ keyword, searchType, page });
       return response.content;
@@ -28,24 +33,26 @@ export const useAnnouncements = (params: UseAnnouncementsParams = {}) => {
   });
 };
 
-export const useAnnouncementPage = ({ keyword, searchType, page }: Required<
-  Pick<UseAnnouncementsParams, "keyword" | "searchType" | "page">
->) => {
+export const useAnnouncementPage = ({
+  keyword,
+  searchType,
+  page,
+}: Required<Pick<UseAnnouncementsParams, "keyword" | "searchType" | "page">>) => {
   const search = { keyword: keyword.trim(), searchType, page };
   return useQuery({
-    queryKey: ["announcements", "page", search],
+    queryKey: [...announcementsKey, "page", search],
     queryFn: () => announcementApi.getAnnouncements(search),
   });
 };
 
-export const useAnnouncement = (id: number, initialAnnouncement?: PublicPageData<AnnouncementDetailResponse> | null) => {
+export const useAnnouncement = (
+  id: number,
+  initialAnnouncement?: PublicPageData<AnnouncementDetailResponse> | null,
+) => {
   const seed = initialAnnouncement?.data.id === id ? initialAnnouncement : undefined;
   return useQuery({
-    queryKey: ["announcements", id],
-    queryFn: async () => {
-      const response = await announcementApi.getAnnouncement(id);
-      return response;
-    },
+    queryKey: [...announcementsKey, id],
+    queryFn: () => announcementApi.getAnnouncement(id),
     initialData: seed?.data,
     initialDataUpdatedAt: seed?.updatedAt,
     enabled: Number.isFinite(id) && id > 0,

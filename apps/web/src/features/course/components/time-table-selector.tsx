@@ -105,10 +105,7 @@ export function TimeTableSelector({ selected, onChange }: TimeTableSelectorProps
   const [dragState, setDragState] = useState<DragState | null>(null);
   const activePointerIdRef = useRef<number | null>(null);
 
-  const selectedKeySet = useMemo(
-    () => new Set(selected.map((s) => toScheduleKey(s))),
-    [selected],
-  );
+  const selectedKeySet = useMemo(() => new Set(selected.map((s) => toScheduleKey(s))), [selected]);
 
   const dragRectKeySet = useMemo(() => {
     if (!dragState) return new Set<string>();
@@ -132,21 +129,22 @@ export function TimeTableSelector({ selected, onChange }: TimeTableSelectorProps
     return previewSet;
   }, [dragState, dragRectKeySet, selectedKeySet]);
 
-  const startDrag = useCallback((day: CourseDayOfWeek, slot: number) => {
-    const dayIndex = DAYS.indexOf(day);
-    if (dayIndex < 0) return;
+  const startDrag = useCallback(
+    (day: CourseDayOfWeek, slot: number) => {
+      const dayIndex = DAYS.indexOf(day);
+      if (dayIndex < 0) return;
 
-    const mode: DragMode = selectedKeySet.has(toScheduleKey(toSchedule(day, slot)))
-      ? "deselect"
-      : "select";
+      const mode: DragMode = selectedKeySet.has(toScheduleKey(toSchedule(day, slot))) ? "deselect" : "select";
 
-    setDragState({
-      start: { dayIndex, slot },
-      currentCell: { dayIndex, slot },
-      mode,
-      snapshot: selected,
-    });
-  }, [selected, selectedKeySet]);
+      setDragState({
+        start: { dayIndex, slot },
+        currentCell: { dayIndex, slot },
+        mode,
+        snapshot: selected,
+      });
+    },
+    [selected, selectedKeySet],
+  );
 
   const updateDragCell = useCallback((day: CourseDayOfWeek, slot: number) => {
     const dayIndex = DAYS.indexOf(day);
@@ -159,14 +157,17 @@ export function TimeTableSelector({ selected, onChange }: TimeTableSelectorProps
     });
   }, []);
 
-  const finishDrag = useCallback((pointerId?: number) => {
-    if (pointerId !== undefined && activePointerIdRef.current !== pointerId) return;
-    if (!dragState) return;
+  const finishDrag = useCallback(
+    (pointerId?: number) => {
+      if (pointerId !== undefined && activePointerIdRef.current !== pointerId) return;
+      if (!dragState) return;
 
-    onChange(buildNextSchedulesFromDrag(dragState));
-    setDragState(null);
-    activePointerIdRef.current = null;
-  }, [dragState, onChange]);
+      onChange(buildNextSchedulesFromDrag(dragState));
+      setDragState(null);
+      activePointerIdRef.current = null;
+    },
+    [dragState, onChange],
+  );
 
   useEffect(() => {
     if (!dragState) return;
@@ -197,14 +198,17 @@ export function TimeTableSelector({ selected, onChange }: TimeTableSelectorProps
     updateDragCell(day, slot);
   };
 
-  const handlePointerDownCell = (event: PointerEvent<HTMLButtonElement>, day: CourseDayOfWeek, slot: number) => {
+  const handlePointerDownCell = (
+    event: PointerEvent<HTMLButtonElement>,
+    day: CourseDayOfWeek,
+    slot: number,
+  ) => {
     if (event.pointerType === "mouse" && event.button !== 0) return;
     activePointerIdRef.current = event.pointerId;
     startDrag(day, slot);
     try {
       event.currentTarget.setPointerCapture(event.pointerId);
-    } catch {
-    }
+    } catch {}
   };
 
   const handleToggleCell = (day: CourseDayOfWeek, slot: number) => {
@@ -256,7 +260,9 @@ export function TimeTableSelector({ selected, onChange }: TimeTableSelectorProps
 
       <div className="w-full">
         <div className={cn("mb-1 grid gap-1", GRID_COLUMNS_CLASS)}>
-          <div className="flex items-center justify-center text-[11px] font-medium text-muted-foreground">시간</div>
+          <div className="flex items-center justify-center text-[11px] font-medium text-muted-foreground">
+            시간
+          </div>
           {DAYS.map((day) => (
             <button
               key={day}
@@ -303,7 +309,9 @@ export function TimeTableSelector({ selected, onChange }: TimeTableSelectorProps
                         if (event.detail === 0) handleToggleCell(day, slot);
                       }}
                       onPointerDown={(e) => handlePointerDownCell(e, day, slot)}
-                      onPointerEnter={(e) => activePointerIdRef.current === e.pointerId && updateDragCell(day, slot)}
+                      onPointerEnter={(e) =>
+                        activePointerIdRef.current === e.pointerId && updateDragCell(day, slot)
+                      }
                     />
                   );
                 })}

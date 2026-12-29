@@ -7,7 +7,6 @@ self.addEventListener("activate", (event) => {
 });
 
 self.addEventListener("fetch", (event) => {
-
   event.respondWith(fetch(event.request));
 });
 
@@ -37,17 +36,17 @@ self.addEventListener("push", (event) => {
   event.waitUntil(
     Promise.all([
       self.registration.showNotification(data.title, options),
-      self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(clients => {
-        clients.forEach(client => {
+      self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clients) => {
+        clients.forEach((client) => {
           client.postMessage({
-            type: 'PUSH_NOTIFICATION',
+            type: "PUSH_NOTIFICATION",
             title: data.title,
             body: data.body,
-            url: data.url
+            url: data.url,
           });
         });
-      })
-    ])
+      }),
+    ]),
   );
 });
 
@@ -62,13 +61,17 @@ self.addEventListener("notificationclick", (event) => {
     const url = new URL(requestedUrl || "/", self.location.origin);
     const allowedExactPaths = ["/", "/search", "/notifications", "/timetable"];
     const allowedPathPrefixes = ["/courses/", "/announcements/"];
-    const isAllowedPath = allowedExactPaths.includes(url.pathname)
-      || allowedPathPrefixes.some((prefix) => url.pathname.startsWith(prefix)
-        && url.pathname.length > prefix.length);
+    const isAllowedPath =
+      allowedExactPaths.includes(url.pathname) ||
+      allowedPathPrefixes.some(
+        (prefix) => url.pathname.startsWith(prefix) && url.pathname.length > prefix.length,
+      );
 
-    if ((url.protocol === "http:" || url.protocol === "https:")
-      && url.origin === self.location.origin
-      && isAllowedPath) {
+    if (
+      (url.protocol === "http:" || url.protocol === "https:") &&
+      url.origin === self.location.origin &&
+      isAllowedPath
+    ) {
       urlToOpen = url.href;
     }
   } catch {

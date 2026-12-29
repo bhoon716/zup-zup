@@ -4,7 +4,12 @@ import { track } from "@vercel/analytics";
 
 const MAX_LABEL_LENGTH = 64;
 const TRANSPORT_CODES = new Set([
-  "ERR_NETWORK", "ECONNABORTED", "ETIMEDOUT", "ERR_CANCELED", "ERR_BAD_REQUEST", "ERR_BAD_RESPONSE",
+  "ERR_NETWORK",
+  "ECONNABORTED",
+  "ETIMEDOUT",
+  "ERR_CANCELED",
+  "ERR_BAD_REQUEST",
+  "ERR_BAD_RESPONSE",
 ]);
 const reportedErrors = new WeakSet<object>();
 
@@ -58,13 +63,22 @@ function serverErrorMetadata(error: unknown): ClientErrorEvent {
   const metadata: ClientErrorEvent = {};
   const correlationId = readObjectProperty(body, "correlationId");
   const code = readObjectProperty(body, "code");
-  if (typeof correlationId === "string" && correlationId.length > 0
-      && correlationId.length <= MAX_LABEL_LENGTH && /^[a-zA-Z0-9]/.test(correlationId)
-      && !/[^a-zA-Z0-9._-]/.test(correlationId)) {
+  if (
+    typeof correlationId === "string" &&
+    correlationId.length > 0 &&
+    correlationId.length <= MAX_LABEL_LENGTH &&
+    /^[a-zA-Z0-9]/.test(correlationId) &&
+    !/[^a-zA-Z0-9._-]/.test(correlationId)
+  ) {
     metadata.correlation_id = correlationId;
   }
-  if (typeof code === "string" && code.length > 0 && code.length <= 32
-      && /^[A-Z]/.test(code) && !/[^A-Z0-9_]/.test(code)) {
+  if (
+    typeof code === "string" &&
+    code.length > 0 &&
+    code.length <= 32 &&
+    /^[A-Z]/.test(code) &&
+    !/[^A-Z0-9_]/.test(code)
+  ) {
     metadata.error_code = code;
   }
   return metadata;
@@ -85,13 +99,10 @@ function statusCode(error: unknown) {
     return directStatus;
   }
 
-  const response = typeof error === "object" && error !== null
-    ? (error as Record<string, unknown>).response
-    : undefined;
+  const response =
+    typeof error === "object" && error !== null ? (error as Record<string, unknown>).response : undefined;
   const responseStatus = readErrorProperty(response, "status");
-  return typeof responseStatus === "number" && Number.isInteger(responseStatus)
-    ? responseStatus
-    : undefined;
+  return typeof responseStatus === "number" && Number.isInteger(responseStatus) ? responseStatus : undefined;
 }
 
 export function buildClientErrorEvent(error: unknown, context: ClientErrorContext): ClientErrorEvent {
@@ -163,6 +174,5 @@ export function reportClientError(error: unknown, context: ClientErrorContext) {
       analyticsWindow.dataLayer.push(["event", "exception", exceptionEvent]);
     }
     analyticsWindow.clarity?.("event", "client_error");
-  } catch {
-  }
+  } catch {}
 }

@@ -12,16 +12,21 @@ import type { Course } from "@/shared/types/api";
 
 export default function CourseDetailPage({
   initialPublicCourse,
-}: { initialPublicCourse?: PublicPageData<Course> | null }) {
+}: {
+  initialPublicCourse?: PublicPageData<Course> | null;
+}) {
   const params = useParams();
   const courseKey = decodeCourseKey(params.courseKey as string);
 
-  const { data: course, isLoading: isCourseLoading, error: courseError } = useCourseDetail(courseKey, initialPublicCourse);
+  const {
+    data: course,
+    isLoading: isCourseLoading,
+    error: courseError,
+  } = useCourseDetail(courseKey, initialPublicCourse);
 
   if (isCourseLoading) {
     return (
       <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
-
         <main className="container py-8 flex flex-col items-center justify-center min-h-[60vh]">
           <Loader2 className="w-10 h-10 animate-spin text-blue-600 mb-4" />
           <p className="text-muted-foreground">강좌 정보를 불러오는 중...</p>
@@ -33,7 +38,6 @@ export default function CourseDetailPage({
   if (courseError || !course) {
     return (
       <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
-
         <main className="container py-8">
           <div className="max-w-md mx-auto text-center space-y-4 py-12">
             <AlertCircle className="w-16 h-16 text-red-500 mx-auto" />
@@ -52,7 +56,6 @@ export default function CourseDetailPage({
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
-
       <main className="container py-8 space-y-6">
         <div className="flex items-center gap-4">
           <Link href="/search">
@@ -64,7 +67,7 @@ export default function CourseDetailPage({
         </div>
 
         <div className="bg-card border rounded-2xl p-0 overflow-hidden shadow-sm">
-            <CourseDetailContent course={course} unmaskPublicCourseInfo />
+          <CourseDetailContent course={course} unmaskPublicCourseInfo />
         </div>
       </main>
     </div>

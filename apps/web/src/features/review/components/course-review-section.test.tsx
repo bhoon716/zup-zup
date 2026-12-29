@@ -4,22 +4,23 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CourseReviewSection } from "./course-review-section";
 import * as reviewHooks from "@/features/review/hooks/useReviews";
 
-const { mockAuthState, mockCreateReview, mockUpdateReview, mockToggleEmoji, mockSetLoginModalOpen } = vi.hoisted(() => ({
-  mockAuthState: {
-    user: {
-      id: 1,
-      email: "user@test.com",
-      name: "테스트",
-      role: "USER",
-    } as null | { id: number; email: string; name: string; role: string },
-    isAuthenticated: true,
-    isLoading: false,
-  },
-  mockCreateReview: vi.fn(),
-  mockUpdateReview: vi.fn(),
-  mockToggleEmoji: vi.fn(),
-  mockSetLoginModalOpen: vi.fn(),
-}));
+const { mockAuthState, mockCreateReview, mockUpdateReview, mockToggleEmoji, mockSetLoginModalOpen } =
+  vi.hoisted(() => ({
+    mockAuthState: {
+      user: {
+        id: 1,
+        email: "user@test.com",
+        name: "테스트",
+        role: "USER",
+      } as null | { id: number; email: string; name: string; role: string },
+      isAuthenticated: true,
+      isLoading: false,
+    },
+    mockCreateReview: vi.fn(),
+    mockUpdateReview: vi.fn(),
+    mockToggleEmoji: vi.fn(),
+    mockSetLoginModalOpen: vi.fn(),
+  }));
 
 vi.mock("@/features/review/hooks/useReviews", () => ({
   useReviews: vi.fn(),
@@ -49,7 +50,7 @@ vi.mock("@/features/auth/store/useAuthStore", () => ({
       isAuthenticated: boolean;
       isLoading: boolean;
       setLoginModalOpen: (open: boolean) => void;
-    }) => unknown
+    }) => unknown,
   ) =>
     selector({
       ...mockAuthState,
@@ -107,7 +108,6 @@ describe("CourseReviewSection", () => {
       mutate: mockToggleEmoji,
       isPending: false,
     } as never);
-
   });
 
   it("이모지 추가 버튼을 누르면 선택 모달이 열리고 이모지를 고르면 토글 훅을 호출한다", async () => {
@@ -118,14 +118,17 @@ describe("CourseReviewSection", () => {
         averageRating={4.2}
         reviewCount={13}
         isReviewed={false}
-      />
+      />,
     );
 
     fireEvent.click(screen.getByRole("button", { name: "이모지 추가" }));
     expect(await screen.findByTestId("emoji-picker")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "🥹" }));
 
-    expect(mockToggleEmoji).toHaveBeenCalledWith("🥹", expect.objectContaining({ onSettled: expect.any(Function) }));
+    expect(mockToggleEmoji).toHaveBeenCalledWith(
+      "🥹",
+      expect.objectContaining({ onSettled: expect.any(Function) }),
+    );
   });
 
   it("내가 단 이모지 버튼을 다시 누르면 같은 이모지를 토글한다", () => {
@@ -136,12 +139,15 @@ describe("CourseReviewSection", () => {
         averageRating={4.2}
         reviewCount={13}
         isReviewed={false}
-      />
+      />,
     );
 
     fireEvent.click(screen.getByRole("button", { name: "👍 3개" }));
 
-    expect(mockToggleEmoji).toHaveBeenCalledWith("👍", expect.objectContaining({ onSettled: expect.any(Function) }));
+    expect(mockToggleEmoji).toHaveBeenCalledWith(
+      "👍",
+      expect.objectContaining({ onSettled: expect.any(Function) }),
+    );
   });
 
   it("같은 이모지를 연속으로 눌러도 중복 토글 요청은 보내지 않는다", () => {
@@ -152,7 +158,7 @@ describe("CourseReviewSection", () => {
         averageRating={4.2}
         reviewCount={13}
         isReviewed={false}
-      />
+      />,
     );
 
     const thumbButton = screen.getByRole("button", { name: "👍 3개" });
@@ -160,7 +166,10 @@ describe("CourseReviewSection", () => {
     fireEvent.click(thumbButton);
 
     expect(mockToggleEmoji).toHaveBeenCalledTimes(1);
-    expect(mockToggleEmoji).toHaveBeenCalledWith("👍", expect.objectContaining({ onSettled: expect.any(Function) }));
+    expect(mockToggleEmoji).toHaveBeenCalledWith(
+      "👍",
+      expect.objectContaining({ onSettled: expect.any(Function) }),
+    );
   });
 
   it("이모지 토글 대기 중에는 다른 이모지도 추가로 보내지 않는다", () => {
@@ -179,14 +188,17 @@ describe("CourseReviewSection", () => {
         averageRating={4.2}
         reviewCount={13}
         isReviewed={false}
-      />
+      />,
     );
 
     fireEvent.click(screen.getByRole("button", { name: "👍 3개" }));
     fireEvent.click(screen.getByRole("button", { name: "😂 2개" }));
 
     expect(mockToggleEmoji).toHaveBeenCalledTimes(1);
-    expect(mockToggleEmoji).toHaveBeenCalledWith("👍", expect.objectContaining({ onSettled: expect.any(Function) }));
+    expect(mockToggleEmoji).toHaveBeenCalledWith(
+      "👍",
+      expect.objectContaining({ onSettled: expect.any(Function) }),
+    );
   });
 
   it("비로그인 상태에서는 로그인 모달을 연다", () => {
@@ -199,7 +211,7 @@ describe("CourseReviewSection", () => {
         averageRating={4.2}
         reviewCount={13}
         isReviewed={false}
-      />
+      />,
     );
 
     fireEvent.click(screen.getByRole("button", { name: "이모지 추가" }));
@@ -217,7 +229,7 @@ describe("CourseReviewSection", () => {
         reviewScopeKey={REVIEW_SCOPE_KEY}
         averageRating={4.2}
         reviewCount={13}
-      />
+      />,
     );
 
     const addEmojiButton = screen.getByRole("button", { name: "이모지 추가" });
@@ -236,7 +248,7 @@ describe("CourseReviewSection", () => {
         reviewScopeKey={REVIEW_SCOPE_KEY}
         averageRating={4.2}
         reviewCount={13}
-      />
+      />,
     );
 
     fireEvent.click(screen.getByRole("button", { name: "이모지 추가" }));

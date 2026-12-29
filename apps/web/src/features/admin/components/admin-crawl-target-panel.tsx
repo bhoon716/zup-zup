@@ -6,7 +6,6 @@ import { Button } from "@/shared/ui/button";
 import { CRAWL_SEMESTER_OPTIONS, getCrawlYearOptions } from "@/features/admin/lib/crawl-semester-options";
 
 interface AdminCrawlTargetPanelProps {
-
   configuredYear: string;
 
   configuredSemester: string;
@@ -68,7 +67,10 @@ export function AdminCrawlTargetPanel({
       aria-labelledby="admin-crawl-target-heading"
       className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6"
     >
-      <h2 id="admin-crawl-target-heading" className="mb-4 flex items-center gap-2 text-lg font-bold text-slate-900">
+      <h2
+        id="admin-crawl-target-heading"
+        className="mb-4 flex items-center gap-2 text-lg font-bold text-slate-900"
+      >
         <Settings2 className="size-5 text-primary" />
         크롤링 대상 제어
       </h2>
@@ -114,7 +116,11 @@ export function AdminCrawlTargetPanel({
                 onClick={onSaveConfiguredTarget}
                 disabled={isConfiguredTargetLoading || isSavingConfiguredTarget || !canSaveConfiguredTarget}
               >
-                {isSavingConfiguredTarget ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
+                {isSavingConfiguredTarget ? (
+                  <Loader2 className="size-4 animate-spin" />
+                ) : (
+                  <Save className="size-4" />
+                )}
                 저장
               </Button>
               <Button
@@ -136,9 +142,7 @@ export function AdminCrawlTargetPanel({
 
         <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 sm:p-4">
           <h3 className="text-sm font-semibold text-slate-900">특정 대상 즉시 실행</h3>
-          <p className="mb-3 mt-1 text-sm text-slate-600">
-            선택한 연도와 학기의 강의를 한 번 수집합니다.
-          </p>
+          <p className="mb-3 mt-1 text-sm text-slate-600">선택한 연도와 학기의 강의를 한 번 수집합니다.</p>
           <div className="grid grid-cols-2 gap-2">
             <select
               aria-label="즉시 실행 대상 연도"
@@ -175,7 +179,11 @@ export function AdminCrawlTargetPanel({
               onClick={onRunCustomTarget}
               disabled={isRunningCustomTarget || !canRunCustomTarget}
             >
-              {isRunningCustomTarget ? <Loader2 className="size-4 animate-spin" /> : <Play className="size-4" />}
+              {isRunningCustomTarget ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : (
+                <Play className="size-4" />
+              )}
               지정 값으로 실행
             </Button>
           </div>

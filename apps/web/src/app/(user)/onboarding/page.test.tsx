@@ -8,18 +8,27 @@ import { trackOnboardingStarted } from "@/shared/analytics/onboarding-events";
 
 const createDeferred = <T,>() => {
   let resolve!: (value: T | PromiseLike<T>) => void;
-  const promise = new Promise<T>((resolvePromise) => { resolve = resolvePromise; });
+  const promise = new Promise<T>((resolvePromise) => {
+    resolve = resolvePromise;
+  });
   return { promise, resolve };
 };
-const { mockCompleteOnboarding, mockReplace, mockSubscribe, mockUnsubscribe, mockUseUser } = vi.hoisted(() => ({
-  mockCompleteOnboarding: vi.fn(), mockReplace: vi.fn(), mockSubscribe: vi.fn(),
-  mockUnsubscribe: vi.fn(), mockUseUser: vi.fn(),
-}));
+const { mockCompleteOnboarding, mockReplace, mockSubscribe, mockUnsubscribe, mockUseUser } = vi.hoisted(
+  () => ({
+    mockCompleteOnboarding: vi.fn(),
+    mockReplace: vi.fn(),
+    mockSubscribe: vi.fn(),
+    mockUnsubscribe: vi.fn(),
+    mockUseUser: vi.fn(),
+  }),
+);
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ replace: mockReplace }), useSearchParams: () => new URLSearchParams(),
+  useRouter: () => ({ replace: mockReplace }),
+  useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock("@/features/user/hooks/useUser", () => ({
-  useCompleteOnboarding: () => ({ isPending: false, mutate: mockCompleteOnboarding }), useUser: () => mockUseUser(),
+  useCompleteOnboarding: () => ({ isPending: false, mutate: mockCompleteOnboarding }),
+  useUser: () => mockUseUser(),
 }));
 vi.mock("@/features/user/hooks/useWebPush", () => ({
   useWebPush: () => ({ loading: false, subscribe: mockSubscribe, unsubscribe: mockUnsubscribe }),
@@ -43,19 +52,28 @@ const registerButton = () => screen.getByRole("button", { name: "현재 기기 �
 describe("OnboardingPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.stubGlobal("ResizeObserver", class { disconnect() {}
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        disconnect() {}
 
-    observe() {}
+        observe() {}
 
-    unobserve() {} });
+        unobserve() {}
+      },
+    );
     mockUseUser.mockReturnValue({
-      data: { id: 1, discordId: null, email: "user@example.com", onboardingCompleted: false }, isLoading: false,
+      data: { id: 1, discordId: null, email: "user@example.com", onboardingCompleted: false },
+      isLoading: false,
     });
     mockSubscribe.mockResolvedValue(true);
     mockUnsubscribe.mockResolvedValue(true);
-    mockCompleteOnboarding.mockImplementation((
-      _request: unknown, options: { onSuccess?: () => void; onSettled?: () => void },
-    ) => { options.onSuccess?.(); options.onSettled?.(); });
+    mockCompleteOnboarding.mockImplementation(
+      (_request: unknown, options: { onSuccess?: () => void; onSettled?: () => void }) => {
+        options.onSuccess?.();
+        options.onSettled?.();
+      },
+    );
   });
 
   it("로딩과 미인증 상태에서는 시작을 기록하지 않고 미완료 프로필이 준비되면 기록한다", () => {
@@ -65,7 +83,10 @@ describe("OnboardingPage", () => {
     mockUseUser.mockReturnValue({ data: null, isLoading: false });
     rerender(<OnboardingPage />);
     expect(trackOnboardingStarted).not.toHaveBeenCalled();
-    mockUseUser.mockReturnValue({ data: { id: 1, email: "user@example.com", onboardingCompleted: false }, isLoading: false });
+    mockUseUser.mockReturnValue({
+      data: { id: 1, email: "user@example.com", onboardingCompleted: false },
+      isLoading: false,
+    });
     rerender(<OnboardingPage />);
     expect(trackOnboardingStarted).toHaveBeenCalledWith(1);
   });
@@ -119,21 +140,26 @@ describe("OnboardingPage", () => {
     });
     expect(mockSubscribe).toHaveBeenCalledTimes(1);
     expect(mockCompleteOnboarding).not.toHaveBeenCalled();
-    await act(async () => { subscription.resolve(true); await subscription.promise; });
+    await act(async () => {
+      subscription.resolve(true);
+      await subscription.promise;
+    });
     expect(pushSwitch()).toBeChecked();
   });
 
   it("연결된 Discord는 유지하고 이메일과 푸시를 켜지 않는다", async () => {
     const user = userEvent.setup();
     mockUseUser.mockReturnValue({
-      data: { discordId: "linked", email: "user@example.com", onboardingCompleted: false }, isLoading: false,
+      data: { discordId: "linked", email: "user@example.com", onboardingCompleted: false },
+      isLoading: false,
     });
     render(<OnboardingPage />);
     await user.click(screen.getByRole("switch", { name: "이메일 알림" }));
     await user.click(completeButton());
     await waitFor(() => expect(mockCompleteOnboarding).toHaveBeenCalledTimes(1));
     expect(mockCompleteOnboarding).toHaveBeenCalledWith(
-      expect.objectContaining({ discordEnabled: true, emailEnabled: false, webPushEnabled: false }), expect.any(Object),
+      expect.objectContaining({ discordEnabled: true, emailEnabled: false, webPushEnabled: false }),
+      expect.any(Object),
     );
     expect(mockSubscribe).not.toHaveBeenCalled();
   });
@@ -181,12 +207,18 @@ describe("OnboardingPage", () => {
     await user.click(screen.getByRole("button", { name: "인증하기" }));
     expect(userApi.sendVerificationCode).toHaveBeenCalledExactlyOnceWith({ email: "other@example.com" });
     await user.type(screen.getByRole("textbox", { name: "인증 코드" }), "123456{Enter}");
-    expect(userApi.verifyEmail).toHaveBeenCalledExactlyOnceWith({ email: "other@example.com", code: "123456" });
+    expect(userApi.verifyEmail).toHaveBeenCalledExactlyOnceWith({
+      email: "other@example.com",
+      code: "123456",
+    });
     await waitFor(() => expect(screen.getByRole("img", { name: "인증된 이메일" })).toBeVisible());
 
     await user.click(screen.getByRole("button", { name: "알림 테스트" }));
     expect(userApi.sendOnboardingTestNotification).toHaveBeenCalledExactlyOnceWith({
-      notificationEmail: "other@example.com", emailEnabled: true, webPushEnabled: false, discordEnabled: false,
+      notificationEmail: "other@example.com",
+      emailEnabled: true,
+      webPushEnabled: false,
+      discordEnabled: false,
     });
     expect(screen.getByText("알림 테스트를 전송했습니다.")).toBeVisible();
     expect(screen.getByRole("button", { name: /알림 테스트 \(\d+초\)/ })).toBeDisabled();
@@ -205,7 +237,10 @@ describe("OnboardingPage", () => {
 
     await user.click(screen.getByRole("button", { name: "알림 테스트" }));
     expect(userApi.sendOnboardingTestNotification).toHaveBeenCalledExactlyOnceWith({
-      notificationEmail: "user@example.com", emailEnabled: false, webPushEnabled: true, discordEnabled: false,
+      notificationEmail: "user@example.com",
+      emailEnabled: false,
+      webPushEnabled: true,
+      discordEnabled: false,
     });
     expect(screen.getByText(/이메일은 인증 후 테스트할 수 있어요/)).toBeVisible();
   });
@@ -224,7 +259,8 @@ describe("OnboardingPage", () => {
     await waitFor(() => expect(pushSwitch()).toBeChecked());
 
     mockUseUser.mockReturnValue({
-      data: { id: 2, discordId: null, email: "second@example.com", onboardingCompleted: false }, isLoading: false,
+      data: { id: 2, discordId: null, email: "second@example.com", onboardingCompleted: false },
+      isLoading: false,
     });
     rerender(<OnboardingPage />);
 

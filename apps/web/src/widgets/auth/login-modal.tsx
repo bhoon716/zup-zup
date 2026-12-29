@@ -1,13 +1,7 @@
 "use client";
 
 import { useAuthStore } from "@/features/auth/store/useAuthStore";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/shared/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
 import { Button } from "@/shared/ui/button";
 import { Sparkles, AlertCircle, ExternalLink, Globe } from "lucide-react";
 import Link from "next/link";
@@ -39,7 +33,7 @@ export function LoginModal() {
             모든 기능을 이용하려면 로그인이 필요합니다.
           </DialogDescription>
         </DialogHeader>
-        
+
         <div className="flex flex-col gap-3 pb-6 px-2">
           {isInApp && (
             <div className="bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800/40 rounded-2xl p-4 mb-2">
@@ -49,17 +43,18 @@ export function LoginModal() {
               </div>
               <p className="text-[11px] text-amber-600/90 dark:text-amber-500/90 leading-normal font-medium">
                 인앱 브라우저에서는 로그인이 불가합니다. <br />
-                메뉴에서 <span className="font-bold underline">&quot;다른 브라우저로 열기&quot;</span>를 선택해 주세요.
+                메뉴에서 <span className="font-bold underline">&quot;다른 브라우저로 열기&quot;</span>를
+                선택해 주세요.
               </p>
             </div>
           )}
-          <Button 
+          <Button
             onClick={handleLogin}
             disabled={isInApp}
             size="lg"
             className={`w-full h-14 rounded-2xl font-bold shadow-sm transition-all flex items-center justify-center gap-3 active:scale-[0.98] ${
-              isInApp 
-                ? "bg-gray-100 text-muted-foreground border-none cursor-not-allowed opacity-70" 
+              isInApp
+                ? "bg-gray-100 text-muted-foreground border-none cursor-not-allowed opacity-70"
                 : "bg-white text-black border border-border/50 hover:bg-gray-50"
             }`}
           >
@@ -72,13 +67,21 @@ export function LoginModal() {
             </div>
             {isInApp ? "외부 브라우저에서 이용" : "Google 계정으로 계속하기"}
           </Button>
-          
+
           <p className="text-[10px] text-center text-muted-foreground pt-2">
-            로그인 시 <Link href="/terms" className="underline hover:text-primary">이용약관</Link> 및 <Link href="/privacy" className="underline hover:text-primary">개인정보 처리방침</Link>에 동의하게 됩니다.
+            {"로그인 시 "}
+            <Link href="/terms" className="underline hover:text-primary">
+              이용약관
+            </Link>{" "}
+            및{" "}
+            <Link href="/privacy" className="underline hover:text-primary">
+              개인정보 처리방침
+            </Link>
+            에 동의하게 됩니다.
           </p>
 
-          <Button 
-            variant="ghost" 
+          <Button
+            variant="ghost"
             onClick={() => setLoginModalOpen(false)}
             className="w-full h-12 rounded-xl text-muted-foreground font-semibold hover:bg-primary/5 hover:text-primary transition-all"
           >

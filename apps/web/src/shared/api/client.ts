@@ -39,12 +39,19 @@ const loadCsrfToken = () => {
   if (csrfPromise) return csrfPromise;
 
   const generation = sessionGeneration;
-  const pending = api.get<{ token: string }>("/api/auth/csrf", { sessionGeneration: generation } as SessionRequestConfig)
-    .then(response => {
+  const pending = api
+    .get<{ token: string }>("/api/auth/csrf", { sessionGeneration: generation } as SessionRequestConfig)
+    .then((response) => {
       if (generation !== sessionGeneration) throw new CanceledError(SESSION_CHANGED_MESSAGE);
       const token = response.data?.token;
       if (typeof token !== "string" || token.length === 0) {
-        throw new AxiosError("요청 보안 토큰이 누락됐습니다.", AxiosError.ERR_BAD_RESPONSE, response.config, response.request, response);
+        throw new AxiosError(
+          "요청 보안 토큰이 누락됐습니다.",
+          AxiosError.ERR_BAD_RESPONSE,
+          response.config,
+          response.request,
+          response,
+        );
       }
       if (csrfPromise === pending) csrfToken = token;
       return token;
@@ -56,15 +63,18 @@ const loadCsrfToken = () => {
   return pending;
 };
 
-api.interceptors.request.use(async config => {
+api.interceptors.request.use(async (config) => {
   const request = config as SessionRequestConfig;
   const generation = request.sessionGeneration ?? sessionGeneration;
   request.sessionGeneration = generation;
   if (generation !== sessionGeneration) throw new CanceledError(SESSION_CHANGED_MESSAGE, request);
   const method = (request.method || "GET").toUpperCase();
   const pathname = new URL(request.url || "", "http://request.local").pathname;
-  if (["GET", "HEAD", "OPTIONS"].includes(method)
-    || (method === "POST" && pathname === "/api/v1/courses/search")) return request;
+  if (
+    ["GET", "HEAD", "OPTIONS"].includes(method) ||
+    (method === "POST" && pathname === "/api/v1/courses/search")
+  )
+    return request;
 
   const token = await loadCsrfToken();
   if (generation !== sessionGeneration) throw new CanceledError(SESSION_CHANGED_MESSAGE, request);
@@ -73,14 +83,17 @@ api.interceptors.request.use(async config => {
 });
 
 api.interceptors.response.use(
-  response => response,
+  (response) => response,
   async (error: AxiosError<unknown>) => {
     const request = error.config as SessionRequestConfig | undefined;
     if (!request || request.sessionGeneration !== sessionGeneration) return Promise.reject(error);
     const errorResponse = error.response;
-    if (errorResponse?.status === 403 && errorResponse.data instanceof Blob
-      && errorResponse.data.type.split(";", 1)[0].trim().toLowerCase() === "application/json"
-      && errorResponse.data.size <= MAX_CSRF_ERROR_BODY_BYTES) {
+    if (
+      errorResponse?.status === 403 &&
+      errorResponse.data instanceof Blob &&
+      errorResponse.data.type.split(";", 1)[0].trim().toLowerCase() === "application/json" &&
+      errorResponse.data.size <= MAX_CSRF_ERROR_BODY_BYTES
+    ) {
       try {
         errorResponse.data = JSON.parse(await errorResponse.data.text());
       } catch {

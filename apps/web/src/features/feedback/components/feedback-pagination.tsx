@@ -4,7 +4,12 @@ import { Fragment } from "react";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
 
-export function FeedbackPagination({ page, totalPages, onChange, className }: {
+export function FeedbackPagination({
+  page,
+  totalPages,
+  onChange,
+  className,
+}: {
   page: number;
   totalPages: number;
   onChange: (page: number) => void;
@@ -15,13 +20,27 @@ export function FeedbackPagination({ page, totalPages, onChange, className }: {
     .sort((first, second) => first - second);
 
   return (
-    <nav aria-label="문의 목록 페이지" className={cn("flex flex-wrap items-center justify-center gap-1", className)}>
-      <Button type="button" variant="ghost" size="icon-sm" aria-label="이전 페이지" disabled={page === 0} onClick={() => onChange(page - 1)}>
+    <nav
+      aria-label="문의 목록 페이지"
+      className={cn("flex flex-wrap items-center justify-center gap-1", className)}
+    >
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-sm"
+        aria-label="이전 페이지"
+        disabled={page === 0}
+        onClick={() => onChange(page - 1)}
+      >
         <ChevronLeft aria-hidden="true" />
       </Button>
       {pages.map((number, index) => (
         <Fragment key={number}>
-          {index > 0 && number - pages[index - 1] > 1 && <span aria-hidden="true" className="text-xs text-muted-foreground">…</span>}
+          {index > 0 && number - pages[index - 1] > 1 && (
+            <span aria-hidden="true" className="text-xs text-muted-foreground">
+              …
+            </span>
+          )}
           <Button
             type="button"
             variant={number === page ? "default" : "ghost"}
@@ -34,7 +53,14 @@ export function FeedbackPagination({ page, totalPages, onChange, className }: {
           </Button>
         </Fragment>
       ))}
-      <Button type="button" variant="ghost" size="icon-sm" aria-label="다음 페이지" disabled={page + 1 >= totalPages} onClick={() => onChange(page + 1)}>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-sm"
+        aria-label="다음 페이지"
+        disabled={page + 1 >= totalPages}
+        onClick={() => onChange(page + 1)}
+      >
         <ChevronRight aria-hidden="true" />
       </Button>
     </nav>

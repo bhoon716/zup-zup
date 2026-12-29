@@ -9,7 +9,8 @@ import { createQueryWrapper, createTestQueryClient } from "@/test/query-client";
 import { trackOnboardingCompleted, trackOnboardingFailed } from "@/shared/analytics/onboarding-events";
 
 vi.mock("@/shared/analytics/onboarding-events", () => ({
-  trackOnboardingCompleted: vi.fn(), trackOnboardingFailed: vi.fn(),
+  trackOnboardingCompleted: vi.fn(),
+  trackOnboardingFailed: vi.fn(),
 }));
 
 vi.mock("@/features/user/api/user.api", () => ({
@@ -22,8 +23,14 @@ vi.mock("@/features/user/api/user.api", () => ({
 vi.mock("@/shared/telemetry/client-error", () => ({ reportClientError: vi.fn() }));
 
 const user = {
-  id: 1, name: "홍길동", email: "user@example.invalid", role: "USER" as const,
-  emailEnabled: true, webPushEnabled: false, discordEnabled: false, onboardingCompleted: true,
+  id: 1,
+  name: "홍길동",
+  email: "user@example.invalid",
+  role: "USER" as const,
+  emailEnabled: true,
+  webPushEnabled: false,
+  discordEnabled: false,
+  onboardingCompleted: true,
 };
 
 describe("useUser hook", () => {
@@ -41,7 +48,7 @@ describe("useUser hook", () => {
         headers: {},
         config: { headers: {} } as never,
         data: { message: "인증 필요" },
-      })
+      }),
     );
 
     const queryClient = createTestQueryClient();
@@ -60,7 +67,7 @@ describe("useUser hook", () => {
         headers: {},
         config: { headers: {} } as never,
         data: { message: "서버 오류" },
-      })
+      }),
     );
 
     const queryClient = createTestQueryClient();
@@ -88,7 +95,11 @@ describe("useUser hook", () => {
 
   it("버튼 제출과 재렌더만으로 완료를 기록하지 않고 언마운트 후에도 저장 성공을 한 번 기록한다", async () => {
     let resolve!: (value: never) => void;
-    vi.mocked(userApi.completeOnboarding).mockReturnValueOnce(new Promise((done) => { resolve = done; }));
+    vi.mocked(userApi.completeOnboarding).mockReturnValueOnce(
+      new Promise((done) => {
+        resolve = done;
+      }),
+    );
     const wrapper = createQueryWrapper(createTestQueryClient());
     const { result, rerender, unmount } = renderHook(() => useCompleteOnboarding(1), { wrapper });
     act(() => result.current.mutate({} as never));
@@ -105,7 +116,11 @@ describe("useUser hook", () => {
     const admin = { ...user, role: "ADMIN" };
     useAuthStore.setState({ user: admin as never, isAuthenticated: false, isLoading: false });
     let finish!: (value: never) => void;
-    vi.mocked(userApi.getMyProfile).mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+    vi.mocked(userApi.getMyProfile).mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
     const { result } = renderHook(() => useUser());
     expect(result.current.data).toBeNull();
     expect(result.current.isLoading).toBe(true);
@@ -116,7 +131,10 @@ describe("useUser hook", () => {
 
   it("여러 조회 소비자는 진행 중 요청과 5분 내 확인 결과를 공유한다", async () => {
     vi.mocked(userApi.getMyProfile).mockResolvedValue(user as never);
-    const first = renderHook(() => { useUser(); return useUser(); });
+    const first = renderHook(() => {
+      useUser();
+      return useUser();
+    });
     await waitFor(() => expect(first.result.current.data).toEqual(user));
     expect(userApi.getMyProfile).toHaveBeenCalledTimes(1);
     first.unmount();
@@ -132,7 +150,11 @@ describe("useUser hook", () => {
   it("로그아웃 뒤 늦은 온보딩 저장 응답은 사용자를 복구하지 않는다", async () => {
     useAuthStore.getState().setUser(user);
     let finish!: (value: never) => void;
-    vi.mocked(userApi.completeOnboarding).mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+    vi.mocked(userApi.completeOnboarding).mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
     const wrapper = createQueryWrapper(createTestQueryClient());
     const { result } = renderHook(() => useCompleteOnboarding(), { wrapper });
     act(() => result.current.mutate({} as never));
@@ -147,17 +169,22 @@ describe("useUser hook", () => {
   it("새 계정 확인 뒤 이전 계정의 온보딩 저장 응답은 무시한다", async () => {
     useAuthStore.getState().setUser(user);
     let finish!: (value: never) => void;
-    vi.mocked(userApi.completeOnboarding).mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+    vi.mocked(userApi.completeOnboarding).mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
     const wrapper = createQueryWrapper(createTestQueryClient());
     const { result } = renderHook(() => useCompleteOnboarding(), { wrapper });
     act(() => result.current.mutate({} as never));
     await waitFor(() => expect(userApi.completeOnboarding).toHaveBeenCalledTimes(1));
     const nextUser = { ...user, id: 2, name: "새 계정" };
     vi.mocked(userApi.getMyProfile).mockResolvedValueOnce(nextUser as never);
-    await act(async () => { await useAuthStore.getState().refreshUser(); });
+    await act(async () => {
+      await useAuthStore.getState().refreshUser();
+    });
     await act(async () => finish(user as never));
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(useAuthStore.getState().user).toEqual(nextUser);
   });
-
 });

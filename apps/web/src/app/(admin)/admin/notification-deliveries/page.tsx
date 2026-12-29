@@ -17,10 +17,7 @@ import {
   useAdminNotificationDelivery,
   useReplayAdminNotificationDelivery,
 } from "@/features/admin/hooks/useAdminNotificationDeliveries";
-import type {
-  AdminNotificationDeliveryResponse,
-  NotificationDeliveryChannel,
-} from "@/shared/types/api";
+import type { AdminNotificationDeliveryResponse, NotificationDeliveryChannel } from "@/shared/types/api";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 
@@ -58,9 +55,11 @@ function DeliveryStatusBadge({ delivery }: { delivery: AdminNotificationDelivery
   return (
     <Badge
       variant="outline"
-      className={delivery.status === "DLQ"
-        ? "border-red-200 bg-red-50 text-red-600"
-        : "border-slate-200 bg-slate-50 text-slate-600"}
+      className={
+        delivery.status === "DLQ"
+          ? "border-red-200 bg-red-50 text-red-600"
+          : "border-slate-200 bg-slate-50 text-slate-600"
+      }
     >
       {delivery.status}
     </Badge>
@@ -112,8 +111,7 @@ export default function AdminNotificationDeliveriesPage() {
     try {
       await replayMutation.mutateAsync({ id: selectedId, request: {} });
       setSelectedId(null);
-    } catch {
-    }
+    } catch {}
   };
 
   return (
@@ -164,19 +162,24 @@ export default function AdminNotificationDeliveriesPage() {
                     onClick={() => setSelectedId(delivery.id)}
                     aria-pressed={selectedId === delivery.id}
                     className={`w-full p-4 text-left transition-colors hover:bg-slate-50 ${
-                      selectedId === delivery.id ? "border-l-4 border-primary bg-primary/5" : "border-l-4 border-transparent"
+                      selectedId === delivery.id
+                        ? "border-l-4 border-primary bg-primary/5"
+                        : "border-l-4 border-transparent"
                     }`}
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
                         <p className="truncate text-sm font-bold text-slate-800">{delivery.courseName}</p>
                         <p className="mt-1 text-xs font-medium text-slate-400">
-                          {delivery.courseKey} · {CHANNEL_LABELS[delivery.channel]} · 시도 {delivery.attempts}회
+                          {delivery.courseKey} · {CHANNEL_LABELS[delivery.channel]} · 시도 {delivery.attempts}
+                          회
                         </p>
                       </div>
                       <DeliveryStatusBadge delivery={delivery} />
                     </div>
-                    <p className="mt-2 truncate text-[11px] text-red-500">실패 사유: {failureSummary(delivery)}</p>
+                    <p className="mt-2 truncate text-[11px] text-red-500">
+                      실패 사유: {failureSummary(delivery)}
+                    </p>
                   </button>
                 ))
               ) : (
@@ -241,7 +244,9 @@ export default function AdminNotificationDeliveriesPage() {
                     <div>
                       <div className="mb-2 flex items-center gap-2">
                         <DeliveryStatusBadge delivery={selectedDelivery} />
-                        <span className="text-xs font-medium text-slate-400">발송 작업 #{selectedDelivery.id}</span>
+                        <span className="text-xs font-medium text-slate-400">
+                          발송 작업 #{selectedDelivery.id}
+                        </span>
                       </div>
                       <h2 className="text-xl font-black text-slate-900">{selectedDelivery.courseName}</h2>
                       <p className="mt-1 text-sm font-medium text-slate-500">{selectedDelivery.courseKey}</p>
@@ -249,10 +254,16 @@ export default function AdminNotificationDeliveriesPage() {
                     <Button
                       type="button"
                       onClick={() => void handleReplay()}
-                      disabled={isDetailFetching || replayMutation.isPending || selectedDelivery.status !== "DLQ"}
+                      disabled={
+                        isDetailFetching || replayMutation.isPending || selectedDelivery.status !== "DLQ"
+                      }
                       className="gap-2 rounded-xl bg-primary text-xs font-bold text-white hover:bg-primary-dark"
                     >
-                      {replayMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <RotateCcw className="h-4 w-4" />}
+                      {replayMutation.isPending ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <RotateCcw className="h-4 w-4" />
+                      )}
                       선택한 발송 작업 재처리
                     </Button>
                   </div>
@@ -265,7 +276,9 @@ export default function AdminNotificationDeliveriesPage() {
                   </div>
                   <div>
                     <dt className="text-xs font-bold text-slate-400">채널</dt>
-                    <dd className="mt-1 font-semibold text-slate-700">{CHANNEL_LABELS[selectedDelivery.channel]}</dd>
+                    <dd className="mt-1 font-semibold text-slate-700">
+                      {CHANNEL_LABELS[selectedDelivery.channel]}
+                    </dd>
                   </div>
                   <div>
                     <dt className="text-xs font-bold text-slate-400">시도 횟수</dt>
@@ -273,7 +286,9 @@ export default function AdminNotificationDeliveriesPage() {
                   </div>
                   <div>
                     <dt className="text-xs font-bold text-slate-400">마지막 오류 코드</dt>
-                    <dd className="mt-1 font-mono text-sm font-semibold text-red-600">{selectedDelivery.lastError || "-"}</dd>
+                    <dd className="mt-1 font-mono text-sm font-semibold text-red-600">
+                      {selectedDelivery.lastError || "-"}
+                    </dd>
                   </div>
                   <div className="sm:col-span-2">
                     <dt className="text-xs font-bold text-slate-400">마지막 오류 사유</dt>
@@ -281,18 +296,23 @@ export default function AdminNotificationDeliveriesPage() {
                   </div>
                   <div>
                     <dt className="text-xs font-bold text-slate-400">DLQ 전환 시각</dt>
-                    <dd className="mt-1 font-semibold text-slate-700">{formatDateTime(selectedDelivery.deadLetteredAt)}</dd>
+                    <dd className="mt-1 font-semibold text-slate-700">
+                      {formatDateTime(selectedDelivery.deadLetteredAt)}
+                    </dd>
                   </div>
                   <div>
                     <dt className="text-xs font-bold text-slate-400">중복 제어</dt>
                     <dd className="mt-1 font-semibold text-slate-700">
-                      {selectedDelivery.idempotencyKeyRetained ? "idempotency key 유지" : "키 보존 상태 미확인"}
+                      {selectedDelivery.idempotencyKeyRetained
+                        ? "idempotency key 유지"
+                        : "키 보존 상태 미확인"}
                     </dd>
                   </div>
                 </dl>
 
                 <div className="mt-auto border-t border-slate-100 bg-slate-50/70 px-6 py-4 text-xs leading-relaxed text-slate-500">
-                  재처리 요청은 관리자 감사 로그에 기록됩니다. 수신자, 원본 idempotency key, provider 예외 원문은 이 화면에 표시하지 않습니다.
+                  재처리 요청은 관리자 감사 로그에 기록됩니다. 수신자, 원본 idempotency key, provider 예외
+                  원문은 이 화면에 표시하지 않습니다.
                 </div>
               </div>
             )}
