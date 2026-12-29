@@ -365,6 +365,7 @@ export function InboxList({ userId, view }: { userId: number; view: InboxView })
 
       {detailItem?.type === "SEAT_OPENED" && (
         <CourseDetailDialog
+          surface="notifications"
           course={{
             courseKey: detailItem.courseKey,
             name: detailItem.courseName,

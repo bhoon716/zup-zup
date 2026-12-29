@@ -339,10 +339,14 @@ class NotificationServiceTest {
         }
 
 
-        verify(notificationSender, times(3)).sendDelivery(any(NotificationTarget.class),
-                eq("[줍줍] Test Course (Test Professor) 빈자리가 생겼어요!"),
-                eq("과목명: Test Course (Test Professor)\\n과목코드: 12345-01\\n현재 빈자리가 1석 있어요."),
-                eq(NotificationDeliveryIdempotencyKey.providerKey(canonicalKey)), eq("/"));
+        String title = "[줍줍] Test Course (Test Professor) 빈자리가 생겼어요!";
+        String body = "과목명: Test Course (Test Professor)\\n과목코드: 12345-01\\n현재 빈자리가 1석 있어요.";
+        String key = NotificationDeliveryIdempotencyKey.providerKey(canonicalKey);
+        verify(notificationSender).sendDelivery(any(), eq(title), eq(body), eq(key), eq("/notifications?seat_alert=email"));
+        verify(notificationSender).sendDelivery(any(), eq(title), eq(body), eq(key), eq("/notifications?seat_alert=web_push"));
+        verify(notificationSender).sendDelivery(any(), eq(title),
+                eq(body + "\n\nhttps://www.zup-zup.com/notifications?seat_alert=discord"),
+                eq(key), eq("/notifications?seat_alert=discord"));
     }
 
     @Test
@@ -351,7 +355,7 @@ class NotificationServiceTest {
         prepareWebDevices();
         RuntimeException temporary = new RuntimeException("일시적 장애");
         doThrow(new CustomException(ErrorCode.WEB_PUSH_MISSING_KEYS), temporary).when(notificationSender)
-                .sendDelivery(any(), anyString(), anyString(), anyString(), eq("/"));
+                .sendDelivery(any(), anyString(), anyString(), anyString(), eq("/notifications?seat_alert=web_push"));
 
         var result = sendWebAlert();
 

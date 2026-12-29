@@ -51,16 +51,27 @@ public class NotificationService implements NotificationOperations {
         }
 
         NotificationMessage message = createSeatOpenedMessage(outbox);
+        String path = seatAlertPath(channel);
+        String body = channel == NotificationChannel.DISCORD
+                ? message.body() + "\n\nhttps://www.zup-zup.com" + path : message.body();
         List<SeatDeliveryAttempt.TargetFailure> failures = new ArrayList<>();
         for (NotificationTarget target : targets) {
             try {
-                sendDelivery(channel, target, message.title(), message.body(), idempotencyKey, "/");
+                sendDelivery(channel, target, message.title(), body, idempotencyKey, path);
             } catch (RuntimeException exception) {
                 failures.add(new SeatDeliveryAttempt.TargetFailure(target, exception));
             }
         }
         RuntimeException failure = channelFailure(channel, targets.size(), failures);
         return new SeatDeliveryAttempt(message.title(), message.body(), failures, failure, false);
+    }
+
+    private static String seatAlertPath(NotificationChannel channel) {
+        return switch (channel) {
+            case EMAIL -> "/notifications?seat_alert=email";
+            case DISCORD -> "/notifications?seat_alert=discord";
+            case WEB -> "/notifications?seat_alert=web_push";
+        };
     }
 
     private RuntimeException channelFailure(NotificationChannel channel, int targetCount,

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.tuple;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyMap;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
@@ -35,6 +36,8 @@ import org.springframework.mail.javamail.JavaMailSender;
 @ExtendWith(MockitoExtension.class)
 class EmailNotificationSenderTest {
 
+    private static final String RECIPIENT_EMAIL = "recipient@example.com";
+    private static final String HTML_CONTENT = "<html>HTML Content</html>";
     private static final String TEMPLATE_NAME = "notification";
 
     private EmailNotificationSender emailNotificationSender;
@@ -55,18 +58,33 @@ class EmailNotificationSenderTest {
     @DisplayName("이메일 발송 성공")
     void send_success() {
 
-        String to = "recipient@example.com";
+        String to = RECIPIENT_EMAIL;
         String title = "제목";
         String content = "내용";
         given(mailSender.createMimeMessage()).willReturn(mock(MimeMessage.class));
-        given(templateService.loadTemplate(eq(TEMPLATE_NAME), anyMap())).willReturn("<html>HTML Content</html>");
+        given(templateService.loadTemplate(eq(TEMPLATE_NAME), anyMap())).willReturn(HTML_CONTENT);
 
 
         emailNotificationSender.send(NotificationTarget.of(to), title, content);
 
 
         verify(mailSender, times(1)).send(any(MimeMessage.class));
-        verify(templateService, times(1)).loadTemplate(eq(TEMPLATE_NAME), anyMap());
+        verify(templateService).loadTemplate(eq(TEMPLATE_NAME), argThat(values ->
+                values.get("seatAlertLink").isEmpty()));
+    }
+
+    @Test
+    @DisplayName("빈자리 이메일에만 알림함 링크를 넣고 본문은 이스케이프한다")
+    void includesSeatAlertLink() {
+        given(mailSender.createMimeMessage()).willReturn(mock(MimeMessage.class));
+        given(templateService.loadTemplate(eq(TEMPLATE_NAME), anyMap())).willReturn(HTML_CONTENT);
+
+        emailNotificationSender.sendDelivery(NotificationTarget.of(RECIPIENT_EMAIL),
+                "제목", "<내용>", "key", "/notifications?seat_alert=email");
+
+        verify(templateService).loadTemplate(eq(TEMPLATE_NAME), argThat(values ->
+                values.get("seatAlertLink").contains("href=\"https://www.zup-zup.com/notifications?seat_alert=email\"")
+                        && values.get("message").equals("&lt;내용&gt;")));
     }
 
     @Test
@@ -82,12 +100,12 @@ class EmailNotificationSenderTest {
     void authenticationFailurePreservesRetryabilityAndHidesCredentials() {
 
         given(mailSender.createMimeMessage()).willReturn(mock(MimeMessage.class));
-        given(templateService.loadTemplate(eq(TEMPLATE_NAME), anyMap())).willReturn("<html>HTML Content</html>");
+        given(templateService.loadTemplate(eq(TEMPLATE_NAME), anyMap())).willReturn(HTML_CONTENT);
         Mockito.doThrow(new MailAuthenticationException("private-credential"))
                 .when(mailSender).send(any(MimeMessage.class));
 
 
-        assertThatThrownBy(() -> emailNotificationSender.send(NotificationTarget.of("recipient@example.com"), "제목", "내용"))
+        assertThatThrownBy(() -> emailNotificationSender.send(NotificationTarget.of(RECIPIENT_EMAIL), "제목", "내용"))
                 .isInstanceOfSatisfying(NotificationProviderException.class, failure -> {
                     assertThat(failure.getErrorCode()).isEqualTo(ErrorCode.EMAIL_SEND_ERROR);
                     assertThat(failure.isRetryable()).isTrue();
@@ -101,9 +119,9 @@ class EmailNotificationSenderTest {
     @DisplayName("이메일 발송 실패 로그와 예외에 수신자 원문을 남기지 않는다")
     void send_failureDoesNotLogOrExposeRecipient() {
 
-        String recipient = "recipient@example.com";
+        String recipient = RECIPIENT_EMAIL;
         given(mailSender.createMimeMessage()).willReturn(mock(MimeMessage.class));
-        given(templateService.loadTemplate(eq(TEMPLATE_NAME), anyMap())).willReturn("<html>HTML Content</html>");
+        given(templateService.loadTemplate(eq(TEMPLATE_NAME), anyMap())).willReturn(HTML_CONTENT);
         Mockito.doThrow(new RuntimeException("provider rejected " + recipient))
                 .when(mailSender).send(any(MimeMessage.class));
         Logger logger = (Logger) LoggerFactory.getLogger(EmailNotificationSender.class);

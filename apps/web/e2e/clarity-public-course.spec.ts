@@ -146,3 +146,39 @@ for (const [path, region] of [
     await expect(dialog.locator(unmasked)).toHaveCount(0);
   });
 }
+
+test("GA4는 실패 후 성공한 찜과 상세 열기를 한 번씩 기록하고 알림 유입 표시는 소비한다", async ({ page }) => {
+  test.skip(process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID !== "G-LOCALTEST");
+  const events = () =>
+    page.evaluate(() =>
+      window.dataLayer.filter((entry) => entry[0] === "event").map((entry) => [entry[1], entry[2]]),
+    );
+  const actions = async () => (await events()).map(([name]) => name).filter((name) => name !== "exception");
+  let attempts = 0;
+  await page.route("**/api/v1/wishlist/*", (route) => {
+    attempts++;
+    return attempts === 1
+      ? route.fulfill({ status: 400, json: { message: "찜 실패" } })
+      : route.fulfill({ json: { id: 1, courseKey: course.courseKey } });
+  });
+  await page.goto("/search");
+  const like = page.getByRole("button", { name: "공개 강의 PUBLIC-01 좋아요", exact: true });
+  await expect(like).toBeEnabled();
+  await like.click();
+  await expect.poll(() => attempts).toBe(1);
+  await expect(like).toBeEnabled();
+  await expect.poll(actions).toEqual(["page_view"]);
+  await like.click();
+  await expect.poll(actions).toEqual(["page_view", "wishlist_add_success"]);
+  await page.getByRole("button", { name: course.name, exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "강의 상세 정보" })).toBeVisible();
+  await expect.poll(actions).toEqual(["page_view", "wishlist_add_success", "course_detail_open"]);
+  expect(JSON.stringify(await events())).not.toMatch(/PUBLIC|담당 교수|mask-test/);
+  await page.goto("/notifications?seat_alert=email&token=secret");
+  await expect
+    .poll(async () => (await events()).filter(([name]) => name === "seat_alert_open"))
+    .toEqual([["seat_alert_open", expect.objectContaining({ channel: "email" })]]);
+  expect(JSON.stringify(await events())).not.toContain("secret");
+  await page.reload();
+  await expect.poll(actions).toEqual(["page_view"]);
+});

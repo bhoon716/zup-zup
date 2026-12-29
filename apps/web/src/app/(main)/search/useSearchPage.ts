@@ -1,5 +1,6 @@
 "use client";
 
+import { trackSearch } from "@/shared/analytics/course-events";
 import { useCallback, useMemo, useState } from "react";
 import { useCourses, useSearchDefaultSemester } from "@/features/course/hooks/useCourses";
 import { getDefaultCourseSortOrder } from "@/features/course/lib/course-sort";
@@ -72,11 +73,17 @@ export function useSearchPage() {
     void fetchNextPage({ cancelRefetch: false });
   }, [fetchNextPage]);
 
-  const handleSearch = useCallback((condition: CourseSearchCondition) => {
-    setUserCondition(condition);
-    setDraftCondition(condition);
-    setIsFilterExpanded(false);
-  }, []);
+  const handleSearch = useCallback(
+    (condition: CourseSearchCondition, source: "submit" | "reset" = "submit") => {
+      if (source === "submit") {
+        trackSearch(getActiveFilters(condition).activeFilters.length, !!condition.selectedSchedules?.length);
+      }
+      setUserCondition(condition);
+      setDraftCondition(condition);
+      setIsFilterExpanded(false);
+    },
+    [],
+  );
 
   const handleSortOptionChange = useCallback((value: CourseSortOption) => {
     setSortOption(value);
@@ -119,6 +126,7 @@ export function useSearchPage() {
   const tableProps = {
     ...personal,
     courses: allCourses,
+    surface: searchCondition.isWishedOnly ? ("wishlist" as const) : ("search" as const),
     unmaskPublicCourseInfo: !searchCondition.isWishedOnly && !searchCondition.selectedSchedules?.length,
     onLoadMore: isFetching ? undefined : loadMoreCourses,
     hasMore: hasNextPage,

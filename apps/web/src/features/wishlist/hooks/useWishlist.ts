@@ -1,3 +1,4 @@
+import { type SearchSurface, trackWishlist } from "@/shared/analytics/course-events";
 import { getApiErrorMessage } from "@/shared/api/error-message";
 import { useQuery, useMutation, useMutationState, useQueryClient } from "@tanstack/react-query";
 import * as wishlistApi from "@/features/wishlist/api/wishlist.api";
@@ -32,7 +33,7 @@ export const useWishlist = (
   });
 };
 
-export const useSetWishlist = () => {
+export const useSetWishlist = (surface: SearchSurface = "search") => {
   const queryClient = useQueryClient();
   const sessionVersion = useAuthStore((state) => state.sessionVersion);
   const mutation = useMutation({
@@ -48,6 +49,7 @@ export const useSetWishlist = () => {
     },
     onSuccess: async (saved, intent) => {
       if (!isCurrentSession(intent)) return;
+      trackWishlist(intent.wished, surface);
       const key = wishlistKey(intent.sessionVersion);
       await queryClient.cancelQueries({ queryKey: key, exact: true });
       if (!isCurrentSession(intent)) return;

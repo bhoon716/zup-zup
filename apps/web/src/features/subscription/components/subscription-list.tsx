@@ -153,6 +153,7 @@ export function SubscriptionList({ user }: { user: User }) {
       </ul>
 
       <CourseDetailDialog
+        surface="subscriptions"
         course={selectedCourse}
         returnFocusRef={detailTrigger}
         open={isDialogOpen}

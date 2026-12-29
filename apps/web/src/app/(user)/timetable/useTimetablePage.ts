@@ -112,6 +112,7 @@ export const useTimetablePage = () => {
       onOpenChange: setCustomDialogOpen,
     },
     courseDialog: {
+      surface: sidebarTab === "wishlist" ? ("wishlist" as const) : ("timetable" as const),
       course: selectedSidebarCourse,
       open: sidebarCourseDialogOpen,
       onOpenChange: setSidebarCourseDialogOpen,
