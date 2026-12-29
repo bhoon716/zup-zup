@@ -1,5 +1,6 @@
 package bhoon.sugang_helper.support.feedback.controller;
 
+import bhoon.sugang_helper.common.api.response.PageResponse;
 import bhoon.sugang_helper.common.api.web.PageableGuard;
 import bhoon.sugang_helper.support.feedback.dto.request.AdminFeedbackAttachmentDownloadRequest;
 import bhoon.sugang_helper.support.feedback.dto.request.AdminFeedbackSearch;
@@ -15,7 +16,6 @@ import bhoon.sugang_helper.support.feedback.service.AdminFeedbackService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.Resource;
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -39,16 +39,16 @@ public class AdminFeedbackController {
     private final AdminFeedbackService adminFeedbackService;
 
     @GetMapping
-    public ResponseEntity<Page<AdminFeedbackResponse>> getAllFeedbacks(
+    public ResponseEntity<PageResponse<AdminFeedbackResponse>> getAllFeedbacks(
             @RequestParam(required = false) String deletion,
             @RequestParam(defaultValue = "NEWEST") AdminFeedbackOrder order,
             @RequestParam(required = false) String keyword,
             @RequestParam(defaultValue = "TITLE_CONTENT") AdminFeedbackSearchType searchType,
             Pageable pageable) {
         Pageable fixedPageable = PageableGuard.fixedSize(pageable);
-        return ResponseEntity.ok(adminFeedbackService.getFeedbacksForAdmin(
+        return ResponseEntity.ok(PageResponse.from(adminFeedbackService.getFeedbacksForAdmin(
                 fixedPageable, AdminFeedbackDeletionFilter.from(deletion), order,
-                new AdminFeedbackSearch(keyword, searchType)));
+                new AdminFeedbackSearch(keyword, searchType))));
     }
 
     @GetMapping("/{feedbackId}")

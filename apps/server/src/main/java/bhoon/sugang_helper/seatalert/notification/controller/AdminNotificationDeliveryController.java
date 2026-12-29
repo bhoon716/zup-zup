@@ -1,11 +1,11 @@
 package bhoon.sugang_helper.seatalert.notification.controller;
 
+import bhoon.sugang_helper.common.api.response.PageResponse;
 import bhoon.sugang_helper.common.api.web.PageableGuard;
 import bhoon.sugang_helper.seatalert.notification.dto.request.NotificationDeliveryReplayRequest;
 import bhoon.sugang_helper.seatalert.notification.dto.response.AdminNotificationDeliveryResponse;
 import bhoon.sugang_helper.seatalert.notification.service.AdminNotificationDeliveryService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -27,10 +27,10 @@ public class AdminNotificationDeliveryController {
     private final AdminNotificationDeliveryService notificationDeliveryService;
 
     @GetMapping("/dlq")
-    public ResponseEntity<Page<AdminNotificationDeliveryResponse>> getDeadLetters(
+    public ResponseEntity<PageResponse<AdminNotificationDeliveryResponse>> getDeadLetters(
             Pageable pageable) {
         Pageable fixedPageable = PageableGuard.fixedSize(pageable, DLQ_PAGE_SIZE);
-        return ResponseEntity.ok(notificationDeliveryService.getDeadLetters(fixedPageable));
+        return ResponseEntity.ok(PageResponse.from(notificationDeliveryService.getDeadLetters(fixedPageable)));
     }
 
     @GetMapping("/{deliveryId}")

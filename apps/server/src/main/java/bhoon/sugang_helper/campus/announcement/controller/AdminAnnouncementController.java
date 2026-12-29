@@ -1,5 +1,6 @@
 package bhoon.sugang_helper.campus.announcement.controller;
 
+import bhoon.sugang_helper.common.api.response.PageResponse;
 import bhoon.sugang_helper.campus.announcement.dto.request.AnnouncementRequest;
 import bhoon.sugang_helper.campus.announcement.dto.response.AnnouncementDetailResponse;
 import bhoon.sugang_helper.campus.announcement.service.AnnouncementService;
@@ -31,11 +32,11 @@ public class AdminAnnouncementController {
     private final AnnouncementService announcementService;
 
     @GetMapping
-    public ResponseEntity<Page<AnnouncementDetailResponse>> getAnnouncements(
+    public ResponseEntity<PageResponse<AnnouncementDetailResponse>> getAnnouncements(
             Pageable pageable) {
         Pageable fixedPageable = PageRequest.of(pageable.getPageNumber(), ANNOUNCEMENTS_PER_PAGE);
         Page<AnnouncementDetailResponse> response = announcementService.getAdminAnnouncements(fixedPageable);
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(PageResponse.from(response));
     }
 
     @PostMapping

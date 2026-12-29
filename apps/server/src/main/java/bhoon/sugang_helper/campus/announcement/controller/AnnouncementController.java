@@ -1,5 +1,6 @@
 package bhoon.sugang_helper.campus.announcement.controller;
 
+import bhoon.sugang_helper.common.api.response.PageResponse;
 import bhoon.sugang_helper.campus.announcement.dto.response.AnnouncementDetailResponse;
 import bhoon.sugang_helper.campus.announcement.dto.response.AnnouncementListResponse;
 import bhoon.sugang_helper.campus.announcement.enums.AnnouncementSearchType;
@@ -25,13 +26,13 @@ public class AnnouncementController {
     private final AnnouncementService announcementService;
 
     @GetMapping
-    public ResponseEntity<Page<AnnouncementListResponse>> getAnnouncements(
+    public ResponseEntity<PageResponse<AnnouncementListResponse>> getAnnouncements(
             @RequestParam(required = false) String keyword,
             @RequestParam(defaultValue = "TITLE_CONTENT") AnnouncementSearchType searchType,
             Pageable pageable) {
         Pageable fixedPageable = PageRequest.of(pageable.getPageNumber(), ANNOUNCEMENTS_PER_PAGE, pageable.getSort());
         Page<AnnouncementListResponse> response = announcementService.getPublicAnnouncements(keyword, searchType, fixedPageable);
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(PageResponse.from(response));
     }
 
     @GetMapping("/{id}")

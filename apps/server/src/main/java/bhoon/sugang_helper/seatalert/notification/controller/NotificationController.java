@@ -1,5 +1,6 @@
 package bhoon.sugang_helper.seatalert.notification.controller;
 
+import bhoon.sugang_helper.common.api.response.SliceResponse;
 import bhoon.sugang_helper.common.api.web.PageableGuard;
 import bhoon.sugang_helper.seatalert.notification.dto.response.NotificationHistoryResponse;
 import bhoon.sugang_helper.seatalert.notification.service.NotificationHistoryQueryService;
@@ -19,12 +20,12 @@ public class NotificationController {
     private final NotificationHistoryQueryService notificationHistoryQuery;
 
     @GetMapping("/history")
-    public ResponseEntity<Slice<NotificationHistoryResponse>> getMyNotificationHistory(
+    public ResponseEntity<SliceResponse<NotificationHistoryResponse>> getMyNotificationHistory(
             Pageable pageable) {
         Pageable fixedPageable = PageableGuard.fixedSize(pageable);
         Slice<NotificationHistoryResponse> histories = notificationHistoryQuery
                 .findForCurrentUser(fixedPageable)
                 .map(NotificationHistoryResponse::from);
-        return ResponseEntity.ok(histories);
+        return ResponseEntity.ok(SliceResponse.from(histories));
     }
 }

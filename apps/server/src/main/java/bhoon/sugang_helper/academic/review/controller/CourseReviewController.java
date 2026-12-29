@@ -1,5 +1,6 @@
 package bhoon.sugang_helper.academic.review.controller;
 
+import bhoon.sugang_helper.common.api.response.PageResponse;
 import bhoon.sugang_helper.academic.review.dto.request.ReviewCreateRequest;
 import bhoon.sugang_helper.academic.review.dto.request.ReviewUpdateRequest;
 import bhoon.sugang_helper.academic.review.dto.response.ReviewResponse;
@@ -39,7 +40,7 @@ public class CourseReviewController {
     }
 
     @GetMapping("/{courseKey}/reviews")
-    public ResponseEntity<Page<ReviewResponse>> getReviews(
+    public ResponseEntity<PageResponse<ReviewResponse>> getReviews(
             @PathVariable String courseKey,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "createdAt,desc") String[] sort) {
@@ -60,7 +61,7 @@ public class CourseReviewController {
                 PageRequest.of(page, PageableGuard.PAGE_SIZE, Sort.by(direction, sortProperty)));
 
         Page<ReviewResponse> responsePage = reviewService.getReviews(courseKey, pageRequest);
-        return ResponseEntity.ok(responsePage);
+        return ResponseEntity.ok(PageResponse.from(responsePage));
     }
 
     @PutMapping("/reviews/{reviewId}")

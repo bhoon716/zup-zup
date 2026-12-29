@@ -1,5 +1,6 @@
 package bhoon.sugang_helper.support.feedback.controller;
 
+import bhoon.sugang_helper.common.api.response.PageResponse;
 import bhoon.sugang_helper.common.api.web.ClientIp;
 import bhoon.sugang_helper.common.api.web.PageableGuard;
 import bhoon.sugang_helper.support.feedback.dto.result.FeedbackAttachmentDownload;
@@ -12,7 +13,6 @@ import jakarta.validation.Valid;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.Resource;
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -51,12 +51,12 @@ public class FeedbackController {
     }
 
     @GetMapping("/me")
-    public ResponseEntity<Page<FeedbackResponse>> getMyFeedbacks(
+    public ResponseEntity<PageResponse<FeedbackResponse>> getMyFeedbacks(
             @PageableDefault(sort = {"createdAt", "id"}, direction = Sort.Direction.DESC) Pageable pageable) {
         Pageable fixedPageable = PageableGuard.requireBounded(
                 PageRequest.of(pageable.getPageNumber(), FEEDBACKS_PER_PAGE, pageable.getSort()));
 
-        return ResponseEntity.ok(feedbackService.getMyFeedbacksForCurrentUser(fixedPageable));
+        return ResponseEntity.ok(PageResponse.from(feedbackService.getMyFeedbacksForCurrentUser(fixedPageable)));
     }
 
     @GetMapping("/{feedbackId}")

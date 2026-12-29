@@ -1,5 +1,6 @@
 package bhoon.sugang_helper.seatalert.notification.controller;
 
+import bhoon.sugang_helper.common.api.response.PageResponse;
 import bhoon.sugang_helper.common.api.web.PageableGuard;
 import bhoon.sugang_helper.seatalert.notification.dto.response.SeatInboxItemResponse;
 import bhoon.sugang_helper.seatalert.notification.enums.InboxNotificationType;
@@ -10,7 +11,6 @@ import bhoon.sugang_helper.seatalert.notification.service.SeatInboxService;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.Page;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -29,7 +29,7 @@ public class SeatInboxController {
     private final SeatInboxService seatInboxService;
 
     @GetMapping
-    public Page<SeatInboxItemResponse> getInbox(
+    public PageResponse<SeatInboxItemResponse> getInbox(
             @RequestParam(defaultValue = "0") @Min(0) @Max(MAX_INBOX_PAGE) int page,
             @RequestParam(defaultValue = "INBOX") SeatInboxView view,
             @RequestParam(required = false) SeatInboxReadFilter read,
@@ -37,7 +37,7 @@ public class SeatInboxController {
             @RequestParam(required = false) String courseName,
             @RequestParam(required = false) String keyword,
             @RequestParam(defaultValue = "NEWEST") SeatInboxSort sort) {
-        return seatInboxService.getInbox(view, read, type, courseName, keyword, sort, page);
+        return PageResponse.from(seatInboxService.getInbox(view, read, type, courseName, keyword, sort, page));
     }
 
     @PatchMapping("/{id}/read")
