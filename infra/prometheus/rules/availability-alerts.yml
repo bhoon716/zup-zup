@@ -32,9 +32,9 @@ groups:
         annotations:
           summary: "공개 HTTPS 검사 결과를 확인할 수 없습니다."
           description: "검사 시각이 90초 초과 미갱신·미래·누락됐거나 검사 결과 또는 수집기가 비정상입니다. 서비스 장애 여부는 미확인입니다."
-          threshold: "검사 결과 무효 1분 지속"
+          threshold: "수집 실패·누락, 검사 시각 90초 초과·무효 또는 결과 무효, 1분 지속"
           first_action: "호스트 probe.timer/service, textfile 및 Alloy host-jobs 수집 상태를 확인하세요."
-          observed_value: "미확인 (필수 측정값 또는 상태 증거 누락·실패)"
+          observed_value: "호스트 지표 수집 {{ $s := printf `up{job=\"host-jobs\",instance=%q}` $labels.instance }}{{ $n := query (printf \"((%s == 0) or (%s == 1))\" $s $s) }}{{ if eq (len $n) 1 }}{{ if eq (value (first $n)) 1.0 }}정상(1){{ else }}실패(0){{ end }}{{ else }}미확인{{ end }} · 마지막 검사 후 {{ $s := printf `zupzup_host_probe_last_run_timestamp_seconds{job=\"host-jobs\",instance=%q}` $labels.instance }}{{ $n := query (printf \"(time() - %s) and (%s > 0) and (%s <= time())\" $s $s $s) }}{{ if eq (len $n) 1 }}{{ printf \"%.1f\" (value (first $n)) }}초{{ else }}미확인{{ end }} · web 마지막 결과 {{ $s := printf `zupzup_https_probe_success{job=\"host-jobs\",instance=%q,endpoint=\"web\"}` $labels.instance }}{{ $n := query (printf \"((%s == 0) or (%s == 1))\" $s $s) }}{{ if eq (len $n) 1 }}{{ if eq (value (first $n)) 1.0 }}정상(1){{ else }}실패(0){{ end }}{{ else }}미확인{{ end }} · api 마지막 결과 {{ $s := printf `zupzup_https_probe_success{job=\"host-jobs\",instance=%q,endpoint=\"api\"}` $labels.instance }}{{ $n := query (printf \"((%s == 0) or (%s == 1))\" $s $s) }}{{ if eq (len $n) 1 }}{{ if eq (value (first $n)) 1.0 }}정상(1){{ else }}실패(0){{ end }}{{ else }}미확인{{ end }}"
       - alert: ApiErrorBurst
         expr: |
           (sum by(job) (increase(http_server_requests_seconds_count{job="sugang-helper-app",status=~"5.."}[5m])) >= 3)
@@ -67,9 +67,9 @@ groups:
         annotations:
           summary: "호스트 파일시스템 용량 또는 inode 검사 결과를 확인할 수 없습니다."
           description: "저장 공간 검사 실패 또는 지표 누락입니다. 실제 디스크가 가득 찼다는 뜻은 아닙니다."
-          threshold: "저장 공간 검사 실패·누락 1분 지속"
+          threshold: "저장 공간 검사 실패·누락·무효 1분 지속"
           first_action: "호스트에서 df -h 및 df -i, probe 실행 상태를 확인하세요."
-          observed_value: "미확인 (필수 측정값 또는 상태 증거 누락·실패)"
+          observed_value: "저장 공간 검사 {{ $s := printf `zupzup_host_storage_probe_success{job=\"host-jobs\",instance=%q}` $labels.instance }}{{ $n := query (printf \"((%s == 0) or (%s == 1))\" $s $s) }}{{ if eq (len $n) 1 }}{{ if eq (value (first $n)) 1.0 }}정상(1){{ else }}실패(0){{ end }}{{ else }}미확인{{ end }} · root 사용률 {{ $s := printf `zupzup_host_filesystem_used_percent{job=\"host-jobs\",instance=%q,filesystem=\"root\"}` $labels.instance }}{{ $n := query (printf \"((%s >= 0) <= 100) < +Inf\" $s) }}{{ if eq (len $n) 1 }}{{ printf \"%.1f\" (value (first $n)) }}%{{ else }}미확인{{ end }} · root 여유 {{ $s := printf `zupzup_host_filesystem_available_bytes{job=\"host-jobs\",instance=%q,filesystem=\"root\"}` $labels.instance }}{{ $n := query (printf \"((%s >= 0) >= 0) < +Inf\" $s) }}{{ if eq (len $n) 1 }}{{ printf \"%.0f\" (value (first $n)) }}B{{ else }}미확인{{ end }} · root inode {{ $s := printf `zupzup_host_filesystem_inode_used_percent{job=\"host-jobs\",instance=%q,filesystem=\"root\"}` $labels.instance }}{{ $n := query (printf \"((%s >= 0) <= 100) < +Inf\" $s) }}{{ if eq (len $n) 1 }}{{ printf \"%.1f\" (value (first $n)) }}%{{ else }}미확인{{ end }}"
       - record: zupzup:filesystem:critical
         expr: |
           (
@@ -88,7 +88,7 @@ groups:
           description: "데이터 기록·DB·백업 작업에 영향이 생길 수 있습니다."
           threshold: "사용률 ≥90% 또는 여유 <10GiB 또는 inode ≥90%, 5분 지속"
           first_action: "df -h 및 df -i, Docker·DB·로그 증가 원인을 확인하세요. 원본·백업을 임의 삭제하지 마세요."
-          observed_value: "디스크 사용률 {{ with query (printf \"zupzup_host_filesystem_used_percent{job=%q,instance=%q,filesystem=%q}\" $labels.job $labels.instance $labels.filesystem) }}{{ printf \"%.1f\" (value (first .)) }}%{{ else }}미확인{{ end }} · 여유 {{ with query (printf \"zupzup_host_filesystem_available_bytes{job=%q,instance=%q,filesystem=%q}\" $labels.job $labels.instance $labels.filesystem) }}{{ printf \"%.0f\" (value (first .)) }}B{{ else }}미확인{{ end }} · inode {{ with query (printf \"zupzup_host_filesystem_inode_used_percent{job=%q,instance=%q,filesystem=%q}\" $labels.job $labels.instance $labels.filesystem) }}{{ printf \"%.1f\" (value (first .)) }}%{{ else }}미확인{{ end }}"
+          observed_value: "디스크 사용률 {{ $s := printf `zupzup_host_filesystem_used_percent{job=\"host-jobs\",instance=%q,filesystem=%q}` $labels.instance $labels.filesystem }}{{ $n := query (printf \"((%s >= 0) <= 100) < +Inf\" $s) }}{{ if eq (len $n) 1 }}{{ printf \"%.1f\" (value (first $n)) }}%{{ else }}미확인{{ end }} · 여유 {{ $s := printf `zupzup_host_filesystem_available_bytes{job=\"host-jobs\",instance=%q,filesystem=%q}` $labels.instance $labels.filesystem }}{{ $n := query (printf \"((%s >= 0) >= 0) < +Inf\" $s) }}{{ if eq (len $n) 1 }}{{ printf \"%.0f\" (value (first $n)) }}B{{ else }}미확인{{ end }} · inode {{ $s := printf `zupzup_host_filesystem_inode_used_percent{job=\"host-jobs\",instance=%q,filesystem=%q}` $labels.instance $labels.filesystem }}{{ $n := query (printf \"((%s >= 0) <= 100) < +Inf\" $s) }}{{ if eq (len $n) 1 }}{{ printf \"%.1f\" (value (first $n)) }}%{{ else }}미확인{{ end }}"
       - alert: HostStorageWarning
         expr: |
           (
@@ -107,4 +107,4 @@ groups:
           description: "지속적으로 사용량이 증가하는지 확인해야 합니다."
           threshold: "사용률 ≥80% 또는 여유 <18GiB 또는 inode ≥80%, 10분 지속"
           first_action: "df -h 및 df -i, 로그와 DB 용량 추이를 확인하세요. 원본·백업을 임의 삭제하지 마세요."
-          observed_value: "디스크 사용률 {{ with query (printf \"zupzup_host_filesystem_used_percent{job=%q,instance=%q,filesystem=%q}\" $labels.job $labels.instance $labels.filesystem) }}{{ printf \"%.1f\" (value (first .)) }}%{{ else }}미확인{{ end }} · 여유 {{ with query (printf \"zupzup_host_filesystem_available_bytes{job=%q,instance=%q,filesystem=%q}\" $labels.job $labels.instance $labels.filesystem) }}{{ printf \"%.0f\" (value (first .)) }}B{{ else }}미확인{{ end }} · inode {{ with query (printf \"zupzup_host_filesystem_inode_used_percent{job=%q,instance=%q,filesystem=%q}\" $labels.job $labels.instance $labels.filesystem) }}{{ printf \"%.1f\" (value (first .)) }}%{{ else }}미확인{{ end }}"
+          observed_value: "디스크 사용률 {{ $s := printf `zupzup_host_filesystem_used_percent{job=\"host-jobs\",instance=%q,filesystem=%q}` $labels.instance $labels.filesystem }}{{ $n := query (printf \"((%s >= 0) <= 100) < +Inf\" $s) }}{{ if eq (len $n) 1 }}{{ printf \"%.1f\" (value (first $n)) }}%{{ else }}미확인{{ end }} · 여유 {{ $s := printf `zupzup_host_filesystem_available_bytes{job=\"host-jobs\",instance=%q,filesystem=%q}` $labels.instance $labels.filesystem }}{{ $n := query (printf \"((%s >= 0) >= 0) < +Inf\" $s) }}{{ if eq (len $n) 1 }}{{ printf \"%.0f\" (value (first $n)) }}B{{ else }}미확인{{ end }} · inode {{ $s := printf `zupzup_host_filesystem_inode_used_percent{job=\"host-jobs\",instance=%q,filesystem=%q}` $labels.instance $labels.filesystem }}{{ $n := query (printf \"((%s >= 0) <= 100) < +Inf\" $s) }}{{ if eq (len $n) 1 }}{{ printf \"%.1f\" (value (first $n)) }}%{{ else }}미확인{{ end }}"

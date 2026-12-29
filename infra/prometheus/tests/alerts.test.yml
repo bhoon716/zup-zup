@@ -126,8 +126,8 @@ tests:
               summary: "알림 대기열 점검이 실패했거나 3분 이상 갱신되지 않았습니다."
               description: "알림 대기 상태를 확인할 수 없습니다. 실제 지연 여부는 미확인입니다."
               first_action: "알림 대기열 DB 검사와 마지막 검사 시각을 확인하세요."
-              observed_value: "미확인 (필수 측정값 또는 상태 증거 누락·실패)"
-              threshold: "점검 실패·누락 또는 180초 초과, 2분"
+              observed_value: "대기열 마지막 검사 성공 후 599.0초 · 대기열 검사 미확인"
+              threshold: "점검 실패·누락·무효 또는 180초 초과, 2분"
   - name: "OutboxMonitor missing"
     interval: 1m
     input_series:
@@ -144,8 +144,8 @@ tests:
               summary: "알림 대기열 점검이 실패했거나 3분 이상 갱신되지 않았습니다."
               description: "알림 대기 상태를 확인할 수 없습니다. 실제 지연 여부는 미확인입니다."
               first_action: "알림 대기열 DB 검사와 마지막 검사 시각을 확인하세요."
-              observed_value: "미확인 (필수 측정값 또는 상태 증거 누락·실패)"
-              threshold: "점검 실패·누락 또는 180초 초과, 2분"
+              observed_value: "대기열 마지막 검사 성공 후 미확인 · 대기열 검사 미확인"
+              threshold: "점검 실패·누락·무효 또는 180초 초과, 2분"
   - name: "OutboxMonitor healthy"
     interval: 1m
     input_series:
@@ -179,8 +179,8 @@ tests:
               summary: "알림 대기열 점검이 실패했거나 3분 이상 갱신되지 않았습니다."
               description: "알림 대기 상태를 확인할 수 없습니다. 실제 지연 여부는 미확인입니다."
               first_action: "알림 대기열 DB 검사와 마지막 검사 시각을 확인하세요."
-              observed_value: "미확인 (필수 측정값 또는 상태 증거 누락·실패)"
-              threshold: "점검 실패·누락 또는 180초 초과, 2분"
+              observed_value: "대기열 마지막 검사 성공 후 0.0초 · 대기열 검사 실패(0)"
+              threshold: "점검 실패·누락·무효 또는 180초 초과, 2분"
   - name: "OutboxMonitor app down suppresses"
     interval: 1m
     input_series:
@@ -208,8 +208,8 @@ tests:
               summary: "강의 최신성을 확인할 수 없습니다. 점검 실패·미수집 또는 성공 기록 누락입니다."
               description: "강의 수집 최신성이 미확인입니다."
               first_action: "강의 수집·검사 기록과 마지막 성공 시각을 확인하세요."
-              observed_value: "미확인 (필수 측정값 또는 상태 증거 누락·실패)"
-              threshold: "점검 실패·누락 또는 180초 초과, 2분"
+              observed_value: "최신성 마지막 검사 성공 후 599.0초 · 최신성 검사 미확인 · 마지막 강의 수집 성공 후 미확인"
+              threshold: "검사 실패·누락·180초 초과 또는 수집 성공 시각 누락·무효, 2분"
   - name: "CrawlerFreshnessCheck failed"
     interval: 1m
     input_series:
@@ -230,8 +230,8 @@ tests:
               summary: "강의 최신성을 확인할 수 없습니다. 점검 실패·미수집 또는 성공 기록 누락입니다."
               description: "강의 수집 최신성이 미확인입니다."
               first_action: "강의 수집·검사 기록과 마지막 성공 시각을 확인하세요."
-              observed_value: "미확인 (필수 측정값 또는 상태 증거 누락·실패)"
-              threshold: "점검 실패·누락 또는 180초 초과, 2분"
+              observed_value: "최신성 마지막 검사 성공 후 0.0초 · 최신성 검사 실패(0) · 마지막 강의 수집 성공 후 미확인"
+              threshold: "검사 실패·누락·180초 초과 또는 수집 성공 시각 누락·무효, 2분"
   - name: "rule evaluation errors"
     interval: 1m
     input_series:
@@ -499,8 +499,8 @@ tests:
               summary: "강의 최신성을 확인할 수 없습니다. 점검 실패·미수집 또는 성공 기록 누락입니다."
               description: "강의 수집 최신성이 미확인입니다."
               first_action: "강의 수집·검사 기록과 마지막 성공 시각을 확인하세요."
-              observed_value: "미확인 (필수 측정값 또는 상태 증거 누락·실패)"
-              threshold: "점검 실패·누락 또는 180초 초과, 2분"
+              observed_value: "최신성 마지막 검사 성공 후 0.0초 · 최신성 검사 정상(1) · 마지막 강의 수집 성공 후 미확인"
+              threshold: "검사 실패·누락·180초 초과 또는 수집 성공 시각 누락·무효, 2분"
       - eval_time: 35m
         alertname: CrawlerDataStale
         exp_alerts: []
@@ -529,8 +529,8 @@ tests:
               summary: "강의 최신성을 확인할 수 없습니다. 점검 실패·미수집 또는 성공 기록 누락입니다."
               description: "강의 수집 최신성이 미확인입니다."
               first_action: "강의 수집·검사 기록과 마지막 성공 시각을 확인하세요."
-              observed_value: "미확인 (필수 측정값 또는 상태 증거 누락·실패)"
-              threshold: "점검 실패·누락 또는 180초 초과, 2분"
+              observed_value: "최신성 마지막 검사 성공 후 0.0초 · 최신성 검사 정상(1) · 마지막 강의 수집 성공 후 미확인"
+              threshold: "검사 실패·누락·180초 초과 또는 수집 성공 시각 누락·무효, 2분"
       - eval_time: 35m
         alertname: CrawlerDataStale
         exp_alerts: []
@@ -559,8 +559,8 @@ tests:
               summary: "강의 최신성을 확인할 수 없습니다. 점검 실패·미수집 또는 성공 기록 누락입니다."
               description: "강의 수집 최신성이 미확인입니다."
               first_action: "강의 수집·검사 기록과 마지막 성공 시각을 확인하세요."
-              observed_value: "미확인 (필수 측정값 또는 상태 증거 누락·실패)"
-              threshold: "점검 실패·누락 또는 180초 초과, 2분"
+              observed_value: "최신성 마지막 검사 성공 후 0.0초 · 최신성 검사 실패(0) · 마지막 강의 수집 성공 후 2099.0초"
+              threshold: "검사 실패·누락·180초 초과 또는 수집 성공 시각 누락·무효, 2분"
       - eval_time: 35m
         alertname: CrawlerDataStale
         exp_alerts: []
@@ -630,7 +630,7 @@ tests:
               summary: "알림 지연·실패 지표를 확인할 수 없습니다. 필수 지표가 없거나 유효하지 않습니다."
               description: "알림 지연·실패 상태의 일부 또는 전체를 확인할 수 없습니다."
               first_action: "앱 메트릭과 대기열 검사 상태를 확인하세요."
-              observed_value: "미확인 (필수 측정값 또는 상태 증거 누락·실패)"
+              observed_value: "대기열 검사 유효 · 대기열 지표 미확인 · 제공자·DLQ 지표 유효"
               threshold: "필수 지표 누락·비정상 2분"
       - eval_time: 8m
         alertname: NotificationTelemetryUnavailable
@@ -642,7 +642,7 @@ tests:
               summary: "알림 지연·실패 지표를 확인할 수 없습니다. 필수 지표가 없거나 유효하지 않습니다."
               description: "알림 지연·실패 상태의 일부 또는 전체를 확인할 수 없습니다."
               first_action: "앱 메트릭과 대기열 검사 상태를 확인하세요."
-              observed_value: "미확인 (필수 측정값 또는 상태 증거 누락·실패)"
+              observed_value: "대기열 검사 유효 · 대기열 지표 미확인 · 제공자·DLQ 지표 유효"
               threshold: "필수 지표 누락·비정상 2분"
       - eval_time: 15m
         alertname: NotificationTelemetryUnavailable
@@ -657,7 +657,7 @@ tests:
               summary: "알림 지연·실패 지표를 확인할 수 없습니다. 필수 지표가 없거나 유효하지 않습니다."
               description: "알림 지연·실패 상태의 일부 또는 전체를 확인할 수 없습니다."
               first_action: "앱 메트릭과 대기열 검사 상태를 확인하세요."
-              observed_value: "미확인 (필수 측정값 또는 상태 증거 누락·실패)"
+              observed_value: "대기열 검사 유효 · 대기열 지표 유효 · 제공자·DLQ 지표 미확인"
               threshold: "필수 지표 누락·비정상 2분"
       - eval_time: 23m
         alertname: NotificationTelemetryUnavailable

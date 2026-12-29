@@ -53,7 +53,7 @@ groups:
         annotations:
           summary: "호스트 저장 공간 점검의 최근 성공이 확인되지 않습니다."
           observed_value: "{{$s := printf `sugang_host_job_last_success_timestamp_seconds{job=\"host-jobs\",instance=%q,task=%q}` $labels.instance $labels.task }}{{ $ages := query (printf \"(time() - %s) and (%s > 0) and (%s <= time())\" $s $s $s) }}{{ if eq (len $ages) 1 }}마지막 성공 후 {{ printf \"%.1f\" (value (first $ages)) }}초{{ else }}미확인 (성공 시각 누락·무효){{ end }}"
-          threshold: "마지막 성공 >900초 또는 누락·무효, 2분"
+          threshold: "마지막 성공 >900초 또는 누락·0 이하·60초 넘는 미래 시각, 2분"
           first_action: "디스크 용량·inode 여유 → 저장 공간 점검 로그와 성공 시각 확인. 백업·원본 데이터 임의 삭제 금지."
           description: "저장 공간 점검 상태가 오래되어 디스크·inode 여유와 파일·DB 기록 가능 여부를 확인해야 합니다."
       - alert: HostBackupStale
@@ -64,7 +64,7 @@ groups:
         annotations:
           summary: "DB·감사·업로드 내보내기의 최근 성공이 확인되지 않습니다."
           observed_value: "{{$s := printf `sugang_host_job_last_success_timestamp_seconds{job=\"host-jobs\",instance=%q,task=%q}` $labels.instance $labels.task }}{{ $ages := query (printf \"(time() - %s) and (%s > 0) and (%s <= time())\" $s $s $s) }}{{ if eq (len $ages) 1 }}마지막 성공 후 {{ printf \"%.1f\" (value (first $ages)) }}초{{ else }}미확인 (성공 시각 누락·무효){{ end }}"
-          threshold: "마지막 성공 >93600초 또는 누락·무효, 2분"
+          threshold: "마지막 성공 >93600초 또는 누락·0 이하·60초 넘는 미래 시각, 2분"
           first_action: "백업 작업 로그 → 마지막 성공 시각 → 백업 파일·체크섬 확인. 기존 사본은 보존하세요."
           description: "최신 복구용 사본을 확보하지 못했을 수 있습니다. 기존 백업이 사라졌다는 뜻은 아닙니다."
       - alert: HostEventBackupStale
@@ -75,7 +75,7 @@ groups:
         annotations:
           summary: "중요 사건 로그 내보내기의 최근 성공이 확인되지 않습니다."
           observed_value: "{{$s := printf `sugang_host_job_last_success_timestamp_seconds{job=\"host-jobs\",instance=%q,task=%q}` $labels.instance $labels.task }}{{ $ages := query (printf \"(time() - %s) and (%s > 0) and (%s <= time())\" $s $s $s) }}{{ if eq (len $ages) 1 }}마지막 성공 후 {{ printf \"%.1f\" (value (first $ages)) }}초{{ else }}미확인 (성공 시각 누락·무효){{ end }}"
-          threshold: "마지막 성공 >900초 또는 누락·무효, 2분"
+          threshold: "마지막 성공 >900초 또는 누락·0 이하·60초 넘는 미래 시각, 2분"
           first_action: "로그 내보내기 오류 → 마지막 성공 시각 → 저장 공간 확인."
           description: "중요 사건 로그의 장기 보관이 지연될 수 있습니다."
       - alert: HostJobExecutionStuck
@@ -86,6 +86,6 @@ groups:
         annotations:
           summary: "호스트 주기 작업이 제한 시간 안에 끝나지 않았습니다."
           observed_value: "{{ printf \"%.1f\" $value }}초"
-          threshold: "작업별 제한 60/960/270초 초과, 2분"
+          threshold: "{{ if eq $labels.task \"storage\" }}60{{ else if eq $labels.task \"backup\" }}960{{ else if eq $labels.task \"event_backup\" }}270{{ else }}작업별 제한{{ end }}초 초과, 2분"
           first_action: "{{ if eq $labels.task \"backup\" }}systemd 상태 → 백업 작업 로그 → 마지막 성공 및 체크섬 확인. 기존 사본은 보존하세요.{{ else if eq $labels.task \"event_backup\" }}systemd 상태 → 로그 내보내기 오류 → 마지막 성공 시각과 저장 공간 확인.{{ else if eq $labels.task \"storage\" }}systemd 상태 → 디스크 용량·inode 여유와 점검 로그 확인. 백업·원본 데이터 임의 삭제 금지.{{ else }}해당 작업의 systemd 상태와 로그를 확인하세요.{{ end }}"
           description: "{{ if eq $labels.task \"backup\" }}최신 복구용 사본 생성이 지연될 수 있습니다. 기존 백업이 사라졌다는 뜻은 아닙니다.{{ else if eq $labels.task \"event_backup\" }}중요 사건 로그의 장기 보관이 지연될 수 있습니다.{{ else if eq $labels.task \"storage\" }}저장 공간 점검 지연으로 파일·DB 기록이나 백업 상태의 확인이 늦어질 수 있습니다.{{ else }}호스트 작업 지연의 실제 영향은 미확인입니다.{{ end }}"

@@ -145,7 +145,7 @@ tests:
               description: "저장 공간 점검 상태가 오래되어 디스크·inode 여유와 파일·DB 기록 가능 여부를 확인해야 합니다."
               first_action: "디스크 용량·inode 여유 → 저장 공간 점검 로그와 성공 시각 확인. 백업·원본 데이터 임의 삭제 금지."
               observed_value: "미확인 (성공 시각 누락·무효)"
-              threshold: "마지막 성공 >900초 또는 누락·무효, 2분"
+              threshold: "마지막 성공 >900초 또는 누락·0 이하·60초 넘는 미래 시각, 2분"
   - name: "storage stale success"
     interval: "1m"
     input_series:
@@ -166,7 +166,7 @@ tests:
               description: "저장 공간 점검 상태가 오래되어 디스크·inode 여유와 파일·DB 기록 가능 여부를 확인해야 합니다."
               first_action: "디스크 용량·inode 여유 → 저장 공간 점검 로그와 성공 시각 확인. 백업·원본 데이터 임의 삭제 금지."
               observed_value: "마지막 성공 후 1199.0초"
-              threshold: "마지막 성공 >900초 또는 누락·무효, 2분"
+              threshold: "마지막 성공 >900초 또는 누락·0 이하·60초 넘는 미래 시각, 2분"
   - name: "storage future clock"
     interval: "1m"
     input_series:
@@ -187,7 +187,7 @@ tests:
               description: "저장 공간 점검 상태가 오래되어 디스크·inode 여유와 파일·DB 기록 가능 여부를 확인해야 합니다."
               first_action: "디스크 용량·inode 여유 → 저장 공간 점검 로그와 성공 시각 확인. 백업·원본 데이터 임의 삭제 금지."
               observed_value: "미확인 (성공 시각 누락·무효)"
-              threshold: "마지막 성공 >900초 또는 누락·무효, 2분"
+              threshold: "마지막 성공 >900초 또는 누락·0 이하·60초 넘는 미래 시각, 2분"
   - name: "storage target unavailable suppresses freshness"
     interval: "1m"
     input_series:
@@ -268,7 +268,7 @@ tests:
               description: "저장 공간 점검 지연으로 파일·DB 기록이나 백업 상태의 확인이 늦어질 수 있습니다."
               first_action: "systemd 상태 → 디스크 용량·inode 여유와 점검 로그 확인. 백업·원본 데이터 임의 삭제 금지."
               observed_value: "1199.0초"
-              threshold: "작업별 제한 60/960/270초 초과, 2분"
+              threshold: "60초 초과, 2분"
   - name: "event_backup stale success"
     interval: "1m"
     input_series:
@@ -289,7 +289,7 @@ tests:
               description: "중요 사건 로그의 장기 보관이 지연될 수 있습니다."
               first_action: "로그 내보내기 오류 → 마지막 성공 시각 → 저장 공간 확인."
               observed_value: "마지막 성공 후 1199.0초"
-              threshold: "마지막 성공 >900초 또는 누락·무효, 2분"
+              threshold: "마지막 성공 >900초 또는 누락·0 이하·60초 넘는 미래 시각, 2분"
   - name: "event_backup failure"
     interval: "1m"
     input_series:
@@ -335,7 +335,7 @@ tests:
               description: "중요 사건 로그의 장기 보관이 지연될 수 있습니다."
               first_action: "systemd 상태 → 로그 내보내기 오류 → 마지막 성공 시각과 저장 공간 확인."
               observed_value: "1199.0초"
-              threshold: "작업별 제한 60/960/270초 초과, 2분"
+              threshold: "270초 초과, 2분"
   - name: "backup stale success"
     interval: "1m"
     input_series:
@@ -356,7 +356,7 @@ tests:
               description: "최신 복구용 사본을 확보하지 못했을 수 있습니다. 기존 백업이 사라졌다는 뜻은 아닙니다."
               first_action: "백업 작업 로그 → 마지막 성공 시각 → 백업 파일·체크섬 확인. 기존 사본은 보존하세요."
               observed_value: "마지막 성공 후 97199.0초"
-              threshold: "마지막 성공 >93600초 또는 누락·무효, 2분"
+              threshold: "마지막 성공 >93600초 또는 누락·0 이하·60초 넘는 미래 시각, 2분"
   - name: "backup failure"
     interval: "1m"
     input_series:
@@ -402,4 +402,4 @@ tests:
               description: "최신 복구용 사본 생성이 지연될 수 있습니다. 기존 백업이 사라졌다는 뜻은 아닙니다."
               first_action: "systemd 상태 → 백업 작업 로그 → 마지막 성공 및 체크섬 확인. 기존 사본은 보존하세요."
               observed_value: "1199.0초"
-              threshold: "작업별 제한 60/960/270초 초과, 2분"
+              threshold: "960초 초과, 2분"

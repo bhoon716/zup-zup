@@ -84,9 +84,9 @@ tests:
             exp_annotations:
               summary: "공개 HTTPS 검사 결과를 확인할 수 없습니다."
               description: "검사 시각이 90초 초과 미갱신·미래·누락됐거나 검사 결과 또는 수집기가 비정상입니다. 서비스 장애 여부는 미확인입니다."
-              threshold: "검사 결과 무효 1분 지속"
+              threshold: "수집 실패·누락, 검사 시각 90초 초과·무효 또는 결과 무효, 1분 지속"
               first_action: "호스트 probe.timer/service, textfile 및 Alloy host-jobs 수집 상태를 확인하세요."
-              observed_value: "미확인 (필수 측정값 또는 상태 증거 누락·실패)"
+              observed_value: "호스트 지표 수집 정상(1) · 마지막 검사 후 165.0초 · web 마지막 결과 정상(1) · api 마지막 결과 실패(0)"
       - eval_time: 12m
         alertname: HostStorageCritical
         exp_alerts: []
@@ -117,9 +117,9 @@ tests:
             exp_annotations:
               description: "검사 시각이 90초 초과 미갱신·미래·누락됐거나 검사 결과 또는 수집기가 비정상입니다. 서비스 장애 여부는 미확인입니다."
               first_action: "호스트 probe.timer/service, textfile 및 Alloy host-jobs 수집 상태를 확인하세요."
-              observed_value: "미확인 (필수 측정값 또는 상태 증거 누락·실패)"
+              observed_value: "호스트 지표 수집 정상(1) · 마지막 검사 후 미확인 · web 마지막 결과 정상(1) · api 마지막 결과 정상(1)"
               summary: "공개 HTTPS 검사 결과를 확인할 수 없습니다."
-              threshold: "검사 결과 무효 1분 지속"
+              threshold: "수집 실패·누락, 검사 시각 90초 초과·무효 또는 결과 무효, 1분 지속"
       - eval_time: 3m
         alertname: PublicHttpsUnavailable
         exp_alerts: []
@@ -145,9 +145,9 @@ tests:
             exp_annotations:
               description: "검사 시각이 90초 초과 미갱신·미래·누락됐거나 검사 결과 또는 수집기가 비정상입니다. 서비스 장애 여부는 미확인입니다."
               first_action: "호스트 probe.timer/service, textfile 및 Alloy host-jobs 수집 상태를 확인하세요."
-              observed_value: "미확인 (필수 측정값 또는 상태 증거 누락·실패)"
+              observed_value: "호스트 지표 수집 정상(1) · 마지막 검사 후 0.0초 · web 마지막 결과 정상(1) · api 마지막 결과 미확인"
               summary: "공개 HTTPS 검사 결과를 확인할 수 없습니다."
-              threshold: "검사 결과 무효 1분 지속"
+              threshold: "수집 실패·누락, 검사 시각 90초 초과·무효 또는 결과 무효, 1분 지속"
       - eval_time: 3m
         alertname: PublicHttpsUnavailable
         exp_alerts: []
@@ -164,9 +164,9 @@ tests:
             exp_annotations:
               summary: "공개 HTTPS 검사 결과를 확인할 수 없습니다."
               description: "검사 시각이 90초 초과 미갱신·미래·누락됐거나 검사 결과 또는 수집기가 비정상입니다. 서비스 장애 여부는 미확인입니다."
-              threshold: "검사 결과 무효 1분 지속"
+              threshold: "수집 실패·누락, 검사 시각 90초 초과·무효 또는 결과 무효, 1분 지속"
               first_action: "호스트 probe.timer/service, textfile 및 Alloy host-jobs 수집 상태를 확인하세요."
-              observed_value: "미확인 (필수 측정값 또는 상태 증거 누락·실패)"
+              observed_value: "호스트 지표 수집 미확인 · 마지막 검사 후 미확인 · web 마지막 결과 미확인 · api 마지막 결과 미확인"
       - eval_time: 3m
         alertname: PublicHttpsUnavailable
         exp_alerts: []
@@ -194,9 +194,9 @@ tests:
             exp_annotations:
               summary: "호스트 파일시스템 용량 또는 inode 검사 결과를 확인할 수 없습니다."
               description: "저장 공간 검사 실패 또는 지표 누락입니다. 실제 디스크가 가득 찼다는 뜻은 아닙니다."
-              threshold: "저장 공간 검사 실패·누락 1분 지속"
+              threshold: "저장 공간 검사 실패·누락·무효 1분 지속"
               first_action: "호스트에서 df -h 및 df -i, probe 실행 상태를 확인하세요."
-              observed_value: "미확인 (필수 측정값 또는 상태 증거 누락·실패)"
+              observed_value: "저장 공간 검사 실패(0) · root 사용률 미확인 · root 여유 미확인 · root inode 미확인"
       - eval_time: 10m
         alertname: HostStorageWarning
         exp_alerts: []
@@ -448,9 +448,9 @@ tests:
             exp_annotations:
               description: "저장 공간 검사 실패 또는 지표 누락입니다. 실제 디스크가 가득 찼다는 뜻은 아닙니다."
               first_action: "호스트에서 df -h 및 df -i, probe 실행 상태를 확인하세요."
-              observed_value: "미확인 (필수 측정값 또는 상태 증거 누락·실패)"
+              observed_value: "저장 공간 검사 정상(1) · root 사용률 미확인 · root 여유 미확인 · root inode 미확인"
               summary: "호스트 파일시스템 용량 또는 inode 검사 결과를 확인할 수 없습니다."
-              threshold: "저장 공간 검사 실패·누락 1분 지속"
+              threshold: "저장 공간 검사 실패·누락·무효 1분 지속"
       - eval_time: 10m15s
         alertname: HostStorageWarning
         exp_alerts: []

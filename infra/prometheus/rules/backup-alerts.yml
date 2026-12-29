@@ -25,9 +25,9 @@ groups:
         annotations:
           summary: "백업 상태를 확인할 수 없습니다."
           description: "검사 기록 또는 필수 지표가 없거나 유효하지 않거나 5분 이상 갱신되지 않았습니다. 백업 성공 여부는 미확인입니다."
-          threshold: "백업 검사 지표 무효 2분 지속"
+          threshold: "백업 검사 실패·누락·300초 초과·미래 또는 필수 작업 지표 무효, 2분 지속"
           first_action: "백업 상태 검사 timer/service와 systemd 기록을 확인하세요."
-          observed_value: "미확인 (필수 측정값 또는 상태 증거 누락·실패)"
+          observed_value: "호스트 지표 수집 {{ $s := printf `up{job=\"host-jobs\",instance=%q}` $labels.instance }}{{ $n := query (printf \"((%s == 0) or (%s == 1))\" $s $s) }}{{ if eq (len $n) 1 }}{{ if eq (value (first $n)) 1.0 }}정상(1){{ else }}실패(0){{ end }}{{ else }}미확인{{ end }} · 마지막 백업 검사 후 {{ $s := printf `zupzup_backup_monitor_last_run_timestamp_seconds{job=\"host-jobs\",instance=%q}` $labels.instance }}{{ $n := query (printf \"(time() - %s) and (%s > 0) and (%s <= time())\" $s $s $s) }}{{ if eq (len $n) 1 }}{{ printf \"%.1f\" (value (first $n)) }}초{{ else }}미확인{{ end }} · 백업 검사 {{ $s := printf `zupzup_backup_monitor_success{job=\"host-jobs\",instance=%q}` $labels.instance }}{{ $n := query (printf \"((%s == 0) or (%s == 1))\" $s $s) }}{{ if eq (len $n) 1 }}{{ if eq (value (first $n)) 1.0 }}정상(1){{ else }}실패(0){{ end }}{{ else }}미확인{{ end }} · 필수 작업 지표 {{ with query (printf `zupzup:backup_monitor:fresh{job=\"host-jobs\",instance=%q}` $labels.instance) }}유효{{ else }}미확인{{ end }}"
       - alert: BackupDeadlineMissed
         expr: |
           (zupzup_backup_job_last_success_timestamp_seconds{job="host-jobs"}
@@ -41,7 +41,7 @@ groups:
           description: "예약 시각 이후 1시간 내에 검증된 성공이 없습니다. 기존 백업이 사라졌다는 뜻은 아닙니다."
           threshold: "예약 시각 + 1시간, 1분 지속"
           first_action: "해당 백업 실행 결과와 생성 파일 또는 원격 검증 기록을 확인하세요. 기존 백업은 보존하세요."
-          observed_value: "{{ if gt $value 0.0 }}마지막 검증 성공 {{ humanizeTimestamp $value }}{{ else }}검증 성공 시각 미확인{{ end }}"
+          observed_value: "{{ if gt $value 0.0 }}마지막 검증 성공 {{ humanizeTimestamp $value }}{{ else }}검증 성공 시각 미확인{{ end }} · 기준 회차 시작 {{ $n := query (printf `(zupzup_backup_job_expected_start_timestamp_seconds{job=\"host-jobs\",instance=%q,task=%q} > 0) < +Inf` $labels.instance $labels.task) }}{{ if eq (len $n) 1 }}{{ humanizeTimestamp (value (first $n)) }}{{ else }}미확인{{ end }}"
       - alert: BackupExecutionFailed
         expr: |
           (zupzup_backup_job_last_result_success{job="host-jobs"} == 0)
@@ -70,7 +70,7 @@ groups:
           description: "실행 시작 이후 서비스 제한 시간과 2분의 검사 여유를 초과했습니다."
           threshold: "작업 제한 시간 + 2분, 1분 지속"
           first_action: "systemd 실행 상태와 백업 로그를 확인하세요. 실행 중인 파일을 삭제하지 마세요."
-          observed_value: "{{ printf \"%.1f\" $value }}초"
+          observed_value: "실행 경과 {{ printf \"%.1f\" $value }}초 · 작업 제한 {{ $n := query (printf `(zupzup_backup_job_timeout_seconds{job=\"host-jobs\",instance=%q,task=%q} > 0) < +Inf` $labels.instance $labels.task) }}{{ if eq (len $n) 1 }}{{ printf \"%.0f\" (value (first $n)) }}초 (+120초 여유){{ else }}미확인{{ end }}"
       - record: zupzup:backup_bucket:fresh
         expr: |
           (time() - zupzup_backup_bucket_measured_timestamp_seconds{job="host-jobs"} <= 93600)
@@ -87,9 +87,9 @@ groups:
         annotations:
           summary: "OCI 백업 저장소 사용량을 확인할 수 없습니다."
           description: "최근 26시간 안에 검증된 사용량 기록이 없거나 지표가 누락되었습니다."
-          threshold: "사용량 확인 불가 2분 지속"
+          threshold: "용량 기록 26시간 초과·누락·무효 또는 사용량 음수·누락·18GB 한도 불일치, 2분 지속"
           first_action: "OCI 업로드 및 중요 로그 백업의 용량 확인 기록을 점검하세요."
-          observed_value: "미확인 (필수 측정값 또는 상태 증거 누락·실패)"
+          observed_value: "마지막 용량 기록 후 {{ $s := printf `zupzup_backup_bucket_measured_timestamp_seconds{job=\"host-jobs\",instance=%q}` $labels.instance }}{{ $n := query (printf \"(time() - %s) and (%s > 0) and (%s <= time())\" $s $s $s) }}{{ if eq (len $n) 1 }}{{ printf \"%.1f\" (value (first $n)) }}초{{ else }}미확인{{ end }} · 기록 사용량 {{ $s := printf `zupzup_backup_bucket_used_bytes{job=\"host-jobs\",instance=%q}` $labels.instance }}{{ $n := query (printf \"(%s >= 0) < +Inf\" $s) }}{{ if eq (len $n) 1 }}{{ printf \"%.0f\" (value (first $n)) }}B{{ else }}미확인{{ end }} · 기록 한도 {{ $s := printf `zupzup_backup_bucket_capacity_bytes{job=\"host-jobs\",instance=%q}` $labels.instance }}{{ $n := query (printf \"(%s > 0) < +Inf\" $s) }}{{ if eq (len $n) 1 }}{{ printf \"%.0f\" (value (first $n)) }}B{{ else }}미확인{{ end }}"
       - alert: BackupBucketUsageWarning
         expr: |
           (zupzup_backup_bucket_used_bytes{job="host-jobs"} / zupzup_backup_bucket_capacity_bytes{job="host-jobs"} >= 0.7)
