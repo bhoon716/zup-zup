@@ -81,6 +81,7 @@ class ModulithEventIntegrationTest {
 
     private static final String MY_PROFILE = "/api/v1/users/me";
     private static final String INBOX = "/api/v1/notifications/inbox";
+    private static final String SEAT_ALERT_EMAIL_PATH = "/notifications?seat_alert=email";
     private static final String ADMIN_ANNOUNCEMENTS = "/api/v1/admin/announcements";
     private static final String ADMIN_FEEDBACKS = "/api/v1/admin/feedbacks";
     private static final String REPLY_NOTIFICATION_TITLE = "문의에 답변이 등록되었습니다";
@@ -560,7 +561,7 @@ class ModulithEventIntegrationTest {
         given(emailSender.supports(NotificationChannel.EMAIL)).willReturn(true);
         doThrow(new NotificationProviderException(ErrorCode.EMAIL_SEND_ERROR, true,
                 "isolated-provider-failure", 503, null))
-                .when(emailSender).sendDelivery(any(), anyString(), anyString(), anyString(), eq("/"));
+                .when(emailSender).sendDelivery(any(), anyString(), anyString(), anyString(), eq(SEAT_ALERT_EMAIL_PATH));
 
         assertThat(http.post("/enable-email").statusCode()).isEqualTo(200);
         assertThat(http.post("/crawl").statusCode()).isEqualTo(200);
@@ -569,7 +570,7 @@ class ModulithEventIntegrationTest {
 
         assertThat(response.statusCode()).isEqualTo(200);
         assertThat(mapper.readTree(response.body()).path("claimed").asInt()).isEqualTo(1);
-        verify(emailSender).sendDelivery(any(), anyString(), anyString(), anyString(), eq("/"));
+        verify(emailSender).sendDelivery(any(), anyString(), anyString(), anyString(), eq(SEAT_ALERT_EMAIL_PATH));
         JsonNode state = state();
         assertThat(state.path("current").asInt()).isEqualTo(59);
         assertThat(state.path("history").asInt()).isEqualTo(1);
