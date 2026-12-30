@@ -22,7 +22,8 @@ final class JbnuCourseScheduleParser {
     private static final Pattern HALF_PERIOD_PATTERN = Pattern.compile("^(\\d{1,2})-?([ABab])$");
     private static final Pattern HALF_PERIOD_RANGE_PATTERN = Pattern.compile(
             "^(\\d{1,2})([ABab])\\s*[-~]\\s*(\\d{1,2})([ABab])$");
-    private static final Pattern PERIOD_RANGE_PATTERN = Pattern.compile("^(\\d{1,2})\\s*[-~]\\s*(\\d{1,2})$");
+    private static final Pattern FULL_PERIOD_PATTERN = Pattern.compile(
+            "^(\\d{1,2})(?:\\s*[-~]\\s*(\\d{1,2}))?$");
     private static final Pattern CLOCK_RANGE_PATTERN = Pattern.compile(
             "^(\\d{1,2}:\\d{2})\\s*[-~]\\s*(\\d{1,2}:\\d{2})$");
 
@@ -70,10 +71,11 @@ final class JbnuCourseScheduleParser {
                     Integer.parseInt(halfPeriodRange.group(3)), halfPeriodRange.group(4));
         }
 
-        Matcher periodRange = PERIOD_RANGE_PATTERN.matcher(token);
-        if (periodRange.matches()) {
-            return periodTimeRange(Integer.parseInt(periodRange.group(1)), FIRST_HALF,
-                    Integer.parseInt(periodRange.group(2)), SECOND_HALF);
+        Matcher fullPeriod = FULL_PERIOD_PATTERN.matcher(token);
+        if (fullPeriod.matches()) {
+            int startSlot = Integer.parseInt(fullPeriod.group(1));
+            int endSlot = fullPeriod.group(2) == null ? startSlot : Integer.parseInt(fullPeriod.group(2));
+            return periodTimeRange(startSlot, FIRST_HALF, endSlot, SECOND_HALF);
         }
 
         Matcher clockRange = CLOCK_RANGE_PATTERN.matcher(token);

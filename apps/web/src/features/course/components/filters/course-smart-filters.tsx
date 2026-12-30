@@ -169,11 +169,11 @@ export function CourseSmartFilters({
 
       <div className="space-y-2">
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Label className="text-sm font-medium">공강 시간표 설정</Label>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Label className="whitespace-nowrap text-sm font-medium">공강 시간표</Label>
             {condition.selectedSchedules && condition.selectedSchedules.length > 0 && (
-              <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary">
-                {condition.selectedSchedules.length}개 선택됨
+              <span className="whitespace-nowrap rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary">
+                {condition.selectedSchedules.length}칸 선택
               </span>
             )}
           </div>
