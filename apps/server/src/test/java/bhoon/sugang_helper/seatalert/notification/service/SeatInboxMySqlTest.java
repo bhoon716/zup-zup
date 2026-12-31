@@ -16,11 +16,15 @@ import bhoon.sugang_helper.academic.api.catalog.TrackedSemesterQuery;
 import bhoon.sugang_helper.common.api.notifications.NotificationProperties;
 import bhoon.sugang_helper.common.config.TestContainerFixtures;
 import bhoon.sugang_helper.identity.auth.service.SessionInvalidator;
+import bhoon.sugang_helper.identity.user.dto.command.RegisterDeviceCommand;
+import bhoon.sugang_helper.identity.user.dto.command.UpdateSettingsCommand;
 import bhoon.sugang_helper.identity.user.entity.User;
 import bhoon.sugang_helper.identity.user.enums.Role;
 import bhoon.sugang_helper.identity.user.repository.UserRepository;
 import bhoon.sugang_helper.identity.user.service.EmailVerificationService;
+import bhoon.sugang_helper.identity.user.service.UserDeviceService;
 import bhoon.sugang_helper.identity.user.service.UserIdentityQueryService;
+import bhoon.sugang_helper.identity.user.service.WebPushEndpointValidator;
 import bhoon.sugang_helper.identity.user.service.UserNotificationQueryService;
 import bhoon.sugang_helper.identity.user.service.UserService;
 import bhoon.sugang_helper.seatalert.api.NotificationChannel;
@@ -81,13 +85,15 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({SeatInboxService.class, SeatNotificationOutboxProcessor.class, SeatNotificationDeliveryStateService.class,
         NotificationChannelPolicy.class, UserIdentityQueryService.class, UserNotificationQueryService.class,
-        UserService.class, SubscriptionQueryService.class, SubscriptionAccountLifecycleService.class,
+        UserService.class, UserDeviceService.class, WebPushEndpointValidator.class,
+        SubscriptionQueryService.class, SubscriptionAccountLifecycleService.class,
         SubscriptionService.class, SeatInboxMySqlTest.TestConfig.class})
 @MockitoBean(types = {NotificationService.class, InboxWebPushNotices.class,
     SessionInvalidator.class, EmailVerificationService.class, CourseCatalog.class, TrackedSemesterQuery.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 class SeatInboxMySqlTest {
 
+    private static final String WEB_OWNER = "web-waiting@example.invalid";
     private static final String CANCEL_OWNER = "cancel-inbox-owner@example.invalid";
     private static final String STARTED_OWNER = "started-inbox-owner@example.invalid";
     private static final String RECLAIM_OWNER = "reclaim-inbox-owner@example.invalid";
@@ -107,6 +113,8 @@ class SeatInboxMySqlTest {
     @Autowired private UserRepository users;
 
     @Autowired private UserService userService;
+
+    @Autowired private UserDeviceService deviceService;
 
     @Autowired private SubscriptionRepository subscriptions;
 
@@ -133,6 +141,41 @@ class SeatInboxMySqlTest {
     @DynamicPropertySource
     static void dataSource(DynamicPropertyRegistry properties) {
         TestContainerFixtures.registerMySql(properties, MYSQL);
+    }
+
+    @Test
+    @WithMockUser(username = WEB_OWNER)
+    @DisplayName("외부 채널과 관계없이 알림함에 남기며 기기 삭제와 재등록으로 과거 알림을 보내지 않는다")
+    void webDeviceRemovalAndRegistration() {
+        String courseKey = "web-device-course";
+        Long owner = subscribe(WEB_OWNER, courseKey);
+        userService.updateSettings(new UpdateSettingsCommand(null, false, false, false));
+        Long disabled = saveOutbox(courseKey, "외부 채널 꺼짐");
+        processor.materializePendingOutboxes();
+        userService.updateSettings(new UpdateSettingsCommand(null, false, true, false));
+        Long missing = saveOutbox(courseKey, "기기 없음");
+        processor.materializePendingOutboxes();
+        var registration = new RegisterDeviceCommand(
+                "https://fcm.googleapis.com/fcm/send/fixture-registration", "public-key", "auth", "브라우저");
+
+        deviceService.registerDevice(registration);
+        Long pending = saveOutbox(courseKey, "발송 전 삭제");
+        processor.materializePendingOutboxes();
+        assertThat(status(deliveryId(pending, owner))).isEqualTo("PENDING");
+        deviceService.unregisterDevice(registration.token());
+        Long delayed = saveOutbox(courseKey, "작업 생성 지연");
+        deviceService.registerDevice(registration);
+        processor.materializePendingOutboxes();
+        Long current = saveOutbox(courseKey, "재등록 후 발생");
+        processor.materializePendingOutboxes();
+
+        assertThat(jdbc.queryForList("select outbox_id from seat_notification_deliveries where user_id = ?",
+                Long.class, owner)).containsExactly(current);
+        assertThat(jdbc.queryForList("select outbox_id from seat_inbox_items where user_id = ?", Long.class, owner))
+                .containsExactlyInAnyOrder(disabled, missing, pending, delayed, current);
+        for (Long event : List.of(disabled, missing, pending, delayed)) {
+            assertThat(outboxes.findById(event).orElseThrow().getStatus().name()).isEqualTo("COMPLETED");
+        }
     }
 
     @Test
@@ -288,7 +331,7 @@ class SeatInboxMySqlTest {
         Long id = deliveryId(event, owner);
         SeatNotificationDeliveryClaim claim = deliveryStateService.claimReadyDeliveries(100).stream()
                 .filter(candidate -> candidate.deliveryId().equals(id)).findFirst().orElseThrow();
-        when(notificationService.attemptSeatOpening(anyLong(), any(NotificationChannel.class), any(), anyString()))
+        when(notificationService.attemptSeatOpening(anyLong(), any(NotificationChannel.class), any(), anyString(), anyLong()))
                 .thenAnswer(invocation -> {
                     assertThat(jdbc.queryForObject("select attempt_started from seat_notification_deliveries where id = ?",
                             Boolean.class, id)).isTrue();
@@ -464,7 +507,7 @@ class SeatInboxMySqlTest {
 
         @Bean
         NotificationProperties notificationProperties() {
-            return new NotificationProperties(true, false, false);
+            return new NotificationProperties(true, false, true);
         }
 
         @Bean

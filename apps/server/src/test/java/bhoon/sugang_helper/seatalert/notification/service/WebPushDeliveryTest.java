@@ -15,6 +15,9 @@ import bhoon.sugang_helper.common.redis.RedisService;
 import bhoon.sugang_helper.identity.api.notifications.NotificationDevice;
 import bhoon.sugang_helper.identity.api.notifications.NotificationRecipient;
 import bhoon.sugang_helper.identity.api.notifications.WebPushSubscriptionManagement;
+import bhoon.sugang_helper.identity.events.UserWithdrawnEvent;
+import bhoon.sugang_helper.identity.events.WebPushDeviceRemovedEvent;
+import bhoon.sugang_helper.identity.events.WebPushDisabledEvent;
 import bhoon.sugang_helper.identity.user.service.UserNotificationQueryService;
 import bhoon.sugang_helper.seatalert.api.NotificationChannel;
 import bhoon.sugang_helper.seatalert.notification.client.NotificationProviderResilience;
@@ -135,41 +138,143 @@ class WebPushDeliveryTest {
 
 
         assertThat(attemptedTargets).containsExactly(FIRST, SECOND);
-        assertDelivery(SeatNotificationDeliveryStatus.SENT, SeatNotificationOutboxStatus.COMPLETED, 0);
+        assertThat(deliveries.findAll()).extracting(SeatNotificationDelivery::getStatus)
+                .containsExactlyInAnyOrder(SeatNotificationDeliveryStatus.SENT, SeatNotificationDeliveryStatus.CANCELLED);
+        assertOutbox(SeatNotificationOutboxStatus.COMPLETED);
         assertSuccessfulHistory();
         NotificationDevice device = device(expired);
-        verify(notices).recordFailure(1L, "seat:" + delivery().getId() + ":" + device.id(),
+        verify(notices).recordFailure(1L, "seat:" + delivery(expired).getId() + ":" + device.id(),
                 COURSE_KEY, "Course", NotificationChannel.WEB, device.alias());
         verify(notices, never()).recordReregistration(any(), any(), any(), any());
         assertThat(deliveryStateService.claimReadyDeliveries(1)).isEmpty();
     }
 
     @Test
-    @DisplayName("모든 구독이 만료되면 기존 영구 실패 정산을 유지한다")
-    void allExpiredSubscriptionsKeepTheExistingPermanentFailureSettlement() {
-
+    @DisplayName("모든 구독이 만료되면 무효 주소로 재시도하지 않고 발송을 종료한다")
+    void allExpiredSubscriptionsEndDelivery() {
         stubSender(target -> {
             throw invalidSubscription();
         });
 
-
         processReadyDelivery();
-
 
         assertThat(attemptedTargets).containsExactly(FIRST, SECOND);
         assertThat(devices).isEmpty();
-        verify(notices).recordReregistration(1L, "web:expired:" + device(SECOND).id(), COURSE_KEY, "Course");
-        assertDelivery(SeatNotificationDeliveryStatus.DLQ, SeatNotificationOutboxStatus.DLQ, 1);
-        assertThat(delivery().getLastError()).isEqualTo(ErrorCode.WEB_PUSH_INVALID_SUBSCRIPTION.getCode());
+        assertThat(deliveries.findAll()).extracting(SeatNotificationDelivery::getStatus)
+                .containsExactlyInAnyOrder(SeatNotificationDeliveryStatus.CANCELLED, SeatNotificationDeliveryStatus.CANCELLED);
+        assertOutbox(SeatNotificationOutboxStatus.COMPLETED);
         assertThat(histories.findAll()).isEmpty();
         assertThat(deliveryStateService.claimReadyDeliveries(1)).isEmpty();
     }
 
-    @ParameterizedTest
-    @DisplayName("일시적 오류는 발송 전체의 재시도와 같은 멱등 키를 유지한다")
-    @ValueSource(ints = {0, 1})
-    void temporaryFailureKeepsWholeDeliveryRetryAndTheSameIdempotencyKey(int failedTargetIndex) {
+    @Test
+    @DisplayName("선점한 기기를 삭제하면 해당 작업만 제거하고 다른 기기로 보낸다")
+    void removesOnlyDeletedDevice() {
+        processor.materializePendingOutboxes();
+        var claims = deliveryStateService.claimReadyDeliveries(2);
+        stubSender(target -> { });
 
+        deliveryStateService.onWebPushDeviceRemoved(new WebPushDeviceRemovedEvent(1L, device(FIRST).id()));
+        claims.forEach(processor::processDelivery);
+
+        assertThat(deliveries.findAll()).extracting(SeatNotificationDelivery::getDeviceId)
+                .containsExactly(device(SECOND).id());
+        assertThat(attemptedTargets).containsExactly(SECOND);
+        assertSuccessfulHistory();
+        assertOutbox(SeatNotificationOutboxStatus.COMPLETED);
+    }
+
+    @Test
+    @DisplayName("발송 직전에 사라진 기기는 성공으로 기록하거나 다시 시도하지 않는다")
+    void skipsMissingDevice() {
+        devices.removeLast();
+        processor.materializePendingOutboxes();
+        devices.clear();
+
+        processReadyDelivery();
+
+        assertThat(delivery(FIRST).getStatus()).isEqualTo(SeatNotificationDeliveryStatus.CANCELLED);
+        assertThat(histories.findAll()).isEmpty();
+        verify(notices, never()).recordReregistration(any(), any(), any(), any());
+        assertOutbox(SeatNotificationOutboxStatus.COMPLETED);
+    }
+
+    @Test
+    @DisplayName("이전 구독 만료 응답은 갱신된 키를 삭제하거나 과거 알림을 재발송하지 않는다")
+    void refreshDuringSendKeepsNewSubscription() {
+        devices.removeLast();
+        stubSender(target -> {
+            devices.set(0, new NotificationDevice(device(FIRST).id(), 1L, FIRST, "new-key", "new-auth", "브라우저"));
+            throw invalidSubscription();
+        });
+
+        processReadyDelivery();
+
+        assertThat(devices).hasSize(1);
+        assertThat(deliveryStateService.claimReadyDeliveries(1)).isEmpty();
+        assertOutbox(SeatNotificationOutboxStatus.COMPLETED);
+    }
+
+    @Test
+    @DisplayName("기기가 없으면 이메일과 디스코드만 발송하고 기기 등록을 안내하지 않는다")
+    void sendsOtherChannelsWithoutDevice() {
+        devices.clear();
+        var user = new NotificationRecipient(1L, false, "user@example.com", null, true, true, true, "discord");
+        when(users.findActiveByIdsForShare(List.of(1L))).thenReturn(List.of(user));
+        when(users.findById(1L)).thenReturn(Optional.of(user));
+        when(sender.supports(any())).thenReturn(true);
+        stubSender(target -> { });
+
+        processReadyDelivery();
+
+        assertThat(attemptedTargets).containsExactlyInAnyOrder("user@example.com", "discord");
+        verify(notices, never()).recordReregistration(any(), any(), any(), any());
+        assertOutbox(SeatNotificationOutboxStatus.COMPLETED);
+    }
+
+    @Test
+    @DisplayName("탈퇴 시 웹 푸시 작업을 취소한다")
+    void withdrawalCancelsDelivery() {
+        devices.removeLast();
+        processor.materializePendingOutboxes();
+
+        deliveryStateService.onUserWithdrawn(new UserWithdrawnEvent(1L));
+
+        assertThat(delivery(FIRST).getStatus()).isEqualTo(SeatNotificationDeliveryStatus.CANCELLED);
+        assertOutbox(SeatNotificationOutboxStatus.COMPLETED);
+    }
+
+    @Test
+    @DisplayName("재시도 대기 중 기기를 삭제하면 예약 작업도 제거한다")
+    void removesRetry() {
+        devices.removeLast();
+        stubSender(target -> {
+            throw new IllegalStateException();
+        });
+        processReadyDelivery();
+        assertThat(delivery(FIRST).getAttempts()).isEqualTo(1);
+
+        deliveryStateService.onWebPushDeviceRemoved(new WebPushDeviceRemovedEvent(1L, device(FIRST).id()));
+
+        assertThat(deliveries.findAll()).isEmpty();
+        assertOutbox(SeatNotificationOutboxStatus.COMPLETED);
+    }
+
+    @Test
+    @DisplayName("웹 푸시를 끄면 대기 중인 기기별 작업을 취소한다")
+    void disabledWebCancelsDelivery() {
+        processor.materializePendingOutboxes();
+
+        deliveryStateService.onWebPushDisabled(new WebPushDisabledEvent(1L));
+
+        assertThat(deliveryStateService.claimReadyDeliveries(1)).isEmpty();
+        assertOutbox(SeatNotificationOutboxStatus.COMPLETED);
+    }
+
+    @ParameterizedTest
+    @DisplayName("일시 실패한 기기만 같은 멱등 키로 다시 발송한다")
+    @ValueSource(ints = {0, 1})
+    void retriesOnlyFailedDevice(int failedTargetIndex) {
         String failed = TARGETS.get(failedTargetIndex);
         stubSender(target -> {
             if (target.equals(failed)) {
@@ -178,38 +283,68 @@ class WebPushDeliveryTest {
             }
         });
 
-
         processReadyDelivery();
 
-
-        assertDelivery(SeatNotificationDeliveryStatus.PENDING, SeatNotificationOutboxStatus.PROCESSING, 1);
-        assertThat(histories.findAll()).isEmpty();
         assertThat(attemptedTargets).containsExactlyElementsOf(TARGETS);
-
-
-        String key = delivery().getIdempotencyKey();
-        SeatNotificationDelivery ready = delivery();
-        List<String> allAttemptTargets = new ArrayList<>(TARGETS);
-        allAttemptTargets.addAll(TARGETS);
-
-        ReflectionTestUtils.setField(ready, "nextAttemptAt", LocalDateTime.now().minusSeconds(1));
-        deliveries.saveAndFlush(ready);
+        assertThat(delivery(failed).getStatus()).isEqualTo(SeatNotificationDeliveryStatus.PENDING);
+        assertSuccessfulHistory();
+        assertOutbox(SeatNotificationOutboxStatus.PROCESSING);
+        makeReady(failed);
         stubSender(target -> { });
 
-
         processReadyDelivery();
 
-
-        assertThat(attemptedTargets).containsExactlyElementsOf(allAttemptTargets);
-        assertThat(attemptedKeys).containsOnly(NotificationDeliveryIdempotencyKey.providerKey(key));
-        assertDelivery(SeatNotificationDeliveryStatus.SENT, SeatNotificationOutboxStatus.COMPLETED, 1);
-        assertSuccessfulHistory();
+        assertThat(attemptedTargets).containsExactly(FIRST, SECOND, failed);
+        assertThat(attemptedKeys.get(2)).isEqualTo(attemptedKeys.get(failedTargetIndex));
+        assertThat(attemptedKeys.get(0)).isNotEqualTo(attemptedKeys.get(1));
+        assertThat(histories.findAll()).hasSize(2);
+        assertOutbox(SeatNotificationOutboxStatus.COMPLETED);
     }
 
     @Test
-    @DisplayName("그 밖의 웹 푸시 영구 오류는 무시하지 않는다")
-    void otherPermanentWebPushErrorsAreNotIgnored() {
+    @DisplayName("기본 재시도 간격은 1분이며 최초 포함 열 번째 실패에만 최종 실패한다")
+    void retriesTenTimes() {
+        devices.removeLast();
+        stubSender(target -> {
+            throw new IllegalStateException();
+        });
 
+        for (int i = 1; i <= 10; i++) {
+            LocalDateTime before = LocalDateTime.now();
+            processReadyDelivery();
+
+            SeatNotificationDelivery delivery = delivery(FIRST);
+            assertThat(delivery.getAttempts()).isEqualTo(i);
+            if (i < 10) {
+                assertThat(delivery.getNextAttemptAt())
+                        .isBetween(before.plusSeconds(59), LocalDateTime.now().plusSeconds(61));
+                assertThat(delivery.getStatus()).isEqualTo(SeatNotificationDeliveryStatus.PENDING);
+                makeReady(FIRST);
+            }
+        }
+        assertOutbox(SeatNotificationOutboxStatus.DLQ);
+        assertThat(attemptedTargets).hasSize(10);
+    }
+
+    @Test
+    @DisplayName("제공자가 더 긴 대기를 요구하면 해당 기기의 예약 시각만 늦춘다")
+    void honorsRetryAfter() {
+        stubSender(target -> {
+            throw new NotificationProviderException(ErrorCode.WEB_PUSH_SEND_ERROR,
+                    true, "LIMIT", 429, FIRST.equals(target) ? 180L : 1L, null);
+        });
+
+        LocalDateTime before = LocalDateTime.now();
+        processReadyDelivery();
+
+        assertThat(delivery(FIRST).getNextAttemptAt()).isAfter(before.plusSeconds(179));
+        assertThat(delivery(SECOND).getNextAttemptAt())
+                .isBetween(before.plusSeconds(59), LocalDateTime.now().plusSeconds(61));
+    }
+
+    @Test
+    @DisplayName("영구 오류가 발생한 기기만 즉시 최종 실패한다")
+    void otherPermanentWebPushErrorsAreNotIgnored() {
         stubSender(target -> {
             if (target.equals(SECOND)) {
                 throw new NotificationProviderException(ErrorCode.WEB_PUSH_MISSING_KEYS,
@@ -219,10 +354,16 @@ class WebPushDeliveryTest {
 
         processReadyDelivery();
 
+        assertThat(delivery(SECOND).getStatus()).isEqualTo(SeatNotificationDeliveryStatus.DLQ);
+        assertThat(delivery(FIRST).getStatus()).isEqualTo(SeatNotificationDeliveryStatus.SENT);
+        assertSuccessfulHistory();
+        assertOutbox(SeatNotificationOutboxStatus.DLQ);
+    }
 
-        assertThat(attemptedTargets).containsExactly(FIRST, SECOND);
-        assertDelivery(SeatNotificationDeliveryStatus.DLQ, SeatNotificationOutboxStatus.DLQ, 1);
-        assertThat(histories.findAll()).isEmpty();
+    private void makeReady(String target) {
+        SeatNotificationDelivery delivery = delivery(target);
+        ReflectionTestUtils.setField(delivery, "nextAttemptAt", LocalDateTime.now().minusSeconds(1));
+        deliveries.saveAndFlush(delivery);
     }
 
     private void stubSender(Consumer<String> send) {
@@ -237,20 +378,18 @@ class WebPushDeliveryTest {
 
     private void processReadyDelivery() {
         processor.materializePendingOutboxes();
-        var claims = deliveryStateService.claimReadyDeliveries(1);
-        assertThat(claims).hasSize(1);
-        processor.processDelivery(claims.getFirst());
+        var claims = deliveryStateService.claimReadyDeliveries(10);
+        assertThat(claims).isNotEmpty();
+        claims.forEach(processor::processDelivery);
     }
 
-    private SeatNotificationDelivery delivery() {
-        assertThat(deliveries.findAll()).hasSize(1);
-        return deliveries.findAll().getFirst();
+    private SeatNotificationDelivery delivery(String target) {
+        return deliveries.findAll().stream()
+                .filter(delivery -> device(target).id().equals(delivery.getDeviceId()))
+                .findFirst().orElseThrow();
     }
 
-    private void assertDelivery(SeatNotificationDeliveryStatus deliveryStatus,
-                                SeatNotificationOutboxStatus outboxStatus, int attempts) {
-        assertThat(delivery().getStatus()).isEqualTo(deliveryStatus);
-        assertThat(delivery().getAttempts()).isEqualTo(attempts);
+    private void assertOutbox(SeatNotificationOutboxStatus outboxStatus) {
         assertThat(outboxes.findById(outbox.getId())).get()
                 .extracting(SeatNotificationOutbox::getStatus).isEqualTo(outboxStatus);
     }

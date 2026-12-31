@@ -3,6 +3,9 @@ package bhoon.sugang_helper.seatalert.notification.service;
 import bhoon.sugang_helper.identity.api.notifications.NotificationDevice;
 import bhoon.sugang_helper.identity.api.notifications.NotificationRecipient;
 import bhoon.sugang_helper.identity.api.notifications.NotificationRecipients;
+import bhoon.sugang_helper.identity.events.UserWithdrawnEvent;
+import bhoon.sugang_helper.identity.events.WebPushDeviceRemovedEvent;
+import bhoon.sugang_helper.identity.events.WebPushDisabledEvent;
 import bhoon.sugang_helper.seatalert.api.NotificationChannel;
 import bhoon.sugang_helper.seatalert.notification.dto.result.SeatNotificationDeliveryClaim;
 import bhoon.sugang_helper.seatalert.notification.dto.result.SeatNotificationDeliveryDispatch;
@@ -26,6 +29,7 @@ import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.hibernate.Hibernate;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.event.EventListener;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -41,7 +45,6 @@ public class SeatNotificationDeliveryStateService {
     private final MeterRegistry meterRegistry;
     private final NotificationHistoryRepository histories;
     private final NotificationRecipients recipients;
-    private final NotificationChannelPolicy policy;
     private final InboxWebPushNotices notices;
 
     @Value("${app.notification.outbox.batch-size:50}")
@@ -101,37 +104,98 @@ public class SeatNotificationDeliveryStateService {
                 .forEach(this::updateOutboxTerminalStatus);
     }
 
+    @EventListener
+    @Transactional
+    public void onWebPushDeviceRemoved(WebPushDeviceRemovedEvent event) {
+        List<SeatNotificationDelivery> active = deliveryRepository.findByUserIdAndChannelAndDeviceIdAndStatusInOrderById(
+                event.userId(), NotificationChannel.WEB, event.deviceId(), SeatNotificationDeliveryStatus.ACTIVE_STATUSES);
+        for (SeatNotificationDelivery delivery : active) {
+            if (delivery.isAttemptStarted()) {
+                delivery.cancel(LocalDateTime.now());
+            } else {
+                deliveryRepository.delete(delivery);
+            }
+        }
+        active.stream().map(delivery -> delivery.getOutbox().getId()).distinct().sorted()
+                .forEach(this::updateOutboxTerminalStatus);
+    }
+
+    @EventListener
+    @Transactional
+    public void onUserWithdrawn(UserWithdrawnEvent event) {
+        cancelWebDeliveries(event.userId());
+    }
+
+    @EventListener
+    @Transactional
+    public void onWebPushDisabled(WebPushDisabledEvent event) {
+        cancelWebDeliveries(event.userId());
+    }
+
+    private void cancelWebDeliveries(Long userId) {
+        List<SeatNotificationDelivery> active = activeWebDeliveries(userId);
+        LocalDateTime now = LocalDateTime.now();
+        active.forEach(delivery -> delivery.cancel(now));
+        active.stream().map(delivery -> delivery.getOutbox().getId()).distinct().sorted()
+                .forEach(this::updateOutboxTerminalStatus);
+    }
+
+    private List<SeatNotificationDelivery> activeWebDeliveries(Long userId) {
+        return deliveryRepository.findByUserIdAndChannelAndStatusInOrderById(
+                userId, NotificationChannel.WEB, SeatNotificationDeliveryStatus.ACTIVE_STATUSES);
+    }
+
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public SeatNotificationDeliveryFailureResult settleAttempt(SeatNotificationDeliveryClaim claim, Long userId,
                                                                 SeatDeliveryAttempt attempt, String failureCode,
                                                                 int maximumAttempts) {
-        Optional<NotificationRecipient> active = attempt.failures().isEmpty() && !attempt.missingWebTarget()
+        Optional<NotificationRecipient> active = attempt.failures().isEmpty()
                 ? Optional.empty() : recipients.findActiveByIdForUpdate(userId);
         Optional<SeatNotificationDelivery> claimedDelivery = findClaimedForSettlement(claim);
         if (claimedDelivery.isEmpty()) {
             return SeatNotificationDeliveryFailureResult.stale();
         }
         SeatNotificationDelivery delivery = claimedDelivery.get();
-        boolean deadLettered = false;
         boolean cancelled = delivery.getStatus() == SeatNotificationDeliveryStatus.CANCELLED;
+        boolean unavailable = attempt.missingWebTarget() || isExpiredDevice(delivery, attempt);
+        boolean deadLettered = false;
         if (cancelled) {
             delivery.settleCancelledAttempt(claim.claimToken(), failureCode);
-        } else if (attempt.channelFailure() == null) {
-            delivery.markSent();
+        } else if (unavailable) {
+            delivery.skipAttempt(LocalDateTime.now());
         } else {
-            LocalDateTime now = LocalDateTime.now();
-            deadLettered = delivery.markFailure(failureCode, maximumAttempts, now,
-                    now.plusSeconds(NotificationDeliveryRetry.backoffSeconds(delivery.getAttempts() + 1)));
+            deadLettered = settleDelivery(delivery, attempt, failureCode, maximumAttempts);
         }
         if (attempt.sent()) {
             saveHistory(delivery, attempt);
         }
+        if (active.isPresent()) {
+            recordNotices(delivery, attempt, active.get(), deadLettered);
+        }
         if (!cancelled) {
             updateOutboxTerminalStatus(delivery.getOutbox().getId());
         }
-        boolean terminalFailure = deadLettered;
-        active.ifPresent(user -> recordNotices(delivery, attempt, user, terminalFailure));
-        return new SeatNotificationDeliveryFailureResult(true, terminalFailure, delivery.getAttempts(), cancelled);
+        return new SeatNotificationDeliveryFailureResult(true, deadLettered, delivery.getAttempts(), cancelled);
+    }
+
+    private boolean settleDelivery(SeatNotificationDelivery delivery, SeatDeliveryAttempt attempt,
+                                   String failureCode, int maximumAttempts) {
+        if (attempt.sent()) {
+            delivery.markSent();
+            return false;
+        }
+        LocalDateTime now = LocalDateTime.now();
+        if (attempt.channelFailure() == null) {
+            delivery.skipAttempt(now);
+            return false;
+        }
+        return delivery.markFailure(failureCode, maximumAttempts, now,
+                NotificationDeliveryRetry.retryAt(now, attempt.channelFailure()));
+    }
+
+    private boolean isExpiredDevice(SeatNotificationDelivery delivery, SeatDeliveryAttempt attempt) {
+        return delivery.getChannel() == NotificationChannel.WEB
+                && InboxWebPushNotices.isInvalidSubscription(attempt.channelFailure());
     }
 
     private void saveHistory(SeatNotificationDelivery delivery, SeatDeliveryAttempt attempt) {
@@ -148,9 +212,6 @@ public class SeatNotificationDeliveryStateService {
                                NotificationRecipient user, boolean deadLettered) {
         SeatNotificationOutbox outbox = delivery.getOutbox();
         NotificationChannel channel = delivery.getChannel();
-        if (attempt.missingWebTarget() && policy.isChannelEnabled(user, channel) && !notices.hasUsableDevices(user)) {
-            notices.recordMissingDevice(user, "seat:" + outbox.getId(), outbox.getCourseKey(), outbox.getCourseName());
-        }
         for (SeatDeliveryAttempt.TargetFailure failure : attempt.failures()) {
             NotificationDevice device = failure.target().getDevice();
             String sourceKey = "seat:" + delivery.getId() + (device == null ? "" : ":" + device.id());

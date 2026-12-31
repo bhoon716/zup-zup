@@ -166,7 +166,7 @@ class SeatNotificationOutboxProcessorTest {
 
 
         new SeatNotificationDeliveryStateService(deliveryRepository, outboxRepository, meterRegistry,
-                null, null, null, null)
+                null, null, null)
                 .claimReadyDeliveries(4);
 
 
@@ -180,7 +180,7 @@ class SeatNotificationOutboxProcessorTest {
     private void stubFailure(SeatNotificationDelivery delivery, RuntimeException failure) {
         var target = new SeatDeliveryAttempt.TargetFailure(NotificationTarget.of("user@example.com"), failure);
         when(notificationService.attemptSeatOpening(eq(1L), eq(NotificationChannel.EMAIL),
-                eq(delivery.getOutbox()), anyString()))
+                eq(delivery.getOutbox()), anyString(), eq(0L)))
                 .thenReturn(new SeatDeliveryAttempt("제목", "내용", List.of(target), failure, false));
     }
 
@@ -204,6 +204,6 @@ class SeatNotificationOutboxProcessorTest {
 
     private SeatNotificationDeliveryDispatch dispatch(SeatNotificationDelivery delivery) {
         return new SeatNotificationDeliveryDispatch(delivery.getUserId(), delivery.getChannel(),
-                delivery.getOutbox(), delivery.getIdempotencyKey());
+                delivery.getOutbox(), delivery.getIdempotencyKey(), delivery.getDeviceId());
     }
 }

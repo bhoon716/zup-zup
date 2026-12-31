@@ -5,6 +5,7 @@ import bhoon.sugang_helper.common.api.error.CustomException;
 import bhoon.sugang_helper.common.api.error.ErrorCode;
 import bhoon.sugang_helper.common.api.web.PageableGuard;
 import bhoon.sugang_helper.identity.api.users.CurrentUserQuery;
+import bhoon.sugang_helper.seatalert.api.NotificationChannel;
 import bhoon.sugang_helper.seatalert.notification.dto.response.AdminNotificationDeliveryResponse;
 import bhoon.sugang_helper.seatalert.notification.entity.SeatNotificationDelivery;
 import bhoon.sugang_helper.seatalert.notification.enums.SeatNotificationDeliveryStatus;
@@ -43,6 +44,10 @@ public class AdminNotificationDeliveryService {
     public AdminNotificationDeliveryResponse replay(Long adminId, Long deliveryId, boolean forceSentReplay) {
         SeatNotificationDelivery delivery = deliveryRepository.findByIdForUpdate(deliveryId)
                 .orElseThrow(() -> new CustomException(ErrorCode.NOT_FOUND));
+        if (delivery.getChannel() == NotificationChannel.WEB
+                && delivery.getDeviceId() == SeatNotificationDelivery.NO_DEVICE) {
+            throw new CustomException(ErrorCode.NOTIFICATION_DELIVERY_REPLAY_NOT_ALLOWED);
+        }
         SeatNotificationDeliveryStatus previousStatus = delivery.getStatus();
         if (previousStatus != SeatNotificationDeliveryStatus.DLQ
                 && !(previousStatus == SeatNotificationDeliveryStatus.SENT && forceSentReplay)) {

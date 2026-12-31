@@ -85,12 +85,16 @@ class SeatNotificationOutboxMaterializationMySqlTest {
                     next_attempt_at, idempotency_key)
                 values (?, 1, 'EMAIL', 'SENT', 1, now(), uuid())
                 """, outboxId);
+        jdbc.update("""
+                insert into user_devices (user_id, token, p256dh, auth)
+                values (1, 'third-endpoint', 'test-public-key', 'test-auth')
+                """);
         List<Map<String, Object>> existingDelivery = findDeliveries(outboxId);
         assertThat(existingDelivery).hasSize(1);
 
         processor.materializePendingOutboxes();
         List<Map<String, Object>> materializedDeliveries = findDeliveries(outboxId);
-        assertThat(materializedDeliveries).hasSize(5).containsAll(existingDelivery);
+        assertThat(materializedDeliveries).hasSize(6).containsAll(existingDelivery);
         jdbc.update("update seat_inbox_items set read_at = now() where outbox_id = ? and user_id = 1", outboxId);
         jdbc.update("update seat_inbox_items set deleted_at = now() where outbox_id = ? and user_id = 2", outboxId);
         List<Map<String, Object>> existingInbox = findInboxItems(outboxId);
@@ -104,10 +108,15 @@ class SeatNotificationOutboxMaterializationMySqlTest {
                 String.class, outboxId)).isEqualTo("PROCESSING");
         assertThat(jdbc.queryForList("""
                 select count(*) from seat_notification_deliveries group by outbox_id
-                """, Long.class)).containsExactly(5L);
+                """, Long.class)).containsExactly(6L);
         assertThat(jdbc.queryForList("""
                 select count(*) from seat_inbox_items group by outbox_id
                 """, Long.class)).containsExactly(2L);
+        assertThat(jdbc.queryForList("""
+                select device_id from seat_notification_deliveries
+                where outbox_id = ? and user_id = 1 and channel = 'WEB'
+                """, Long.class, outboxId)).containsExactlyInAnyOrderElementsOf(
+                        jdbc.queryForList("select id from user_devices where user_id = 1", Long.class));
         assertThat(findInboxItems(outboxId)).isEqualTo(existingInbox);
         assertThat(findDeliveries(outboxId)).isEqualTo(materializedDeliveries);
         assertThat(jdbc.queryForList("""
@@ -150,7 +159,7 @@ class SeatNotificationOutboxMaterializationMySqlTest {
 
     private List<Map<String, Object>> findDeliveries(Long outboxId) {
         return jdbc.queryForList("""
-                select id, outbox_id, user_id, channel, status, attempts, idempotency_key, next_attempt_at,
+                select id, outbox_id, user_id, channel, device_id, status, attempts, idempotency_key, next_attempt_at,
                     locked_until, claim_token, attempt_started, superseded_attempt_tokens, cancelled_at,
                     last_error, dead_lettered_at, version, created_at, updated_at
                 from seat_notification_deliveries where outbox_id = ? order by id

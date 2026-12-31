@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 
 import bhoon.sugang_helper.common.api.error.ErrorCode;
 import bhoon.sugang_helper.common.api.security.SensitiveDataRedactor;
+import bhoon.sugang_helper.identity.api.notifications.NotificationDevice;
 import bhoon.sugang_helper.identity.user.service.UserDeviceService;
 import bhoon.sugang_helper.identity.user.service.WebPushEndpointValidator;
 import bhoon.sugang_helper.seatalert.notification.dto.provider.NotificationTarget;
@@ -51,6 +52,9 @@ import org.springframework.test.util.ReflectionTestUtils;
 @ExtendWith(MockitoExtension.class)
 class WebPushNotificationSenderTest {
 
+    private static final String PUSH_SERVICE_FIELD = "pushService";
+    private static final String NOTIFICATIONS_PATH = "/notifications";
+
     private WebPushNotificationSender webPushNotificationSender;
     private UserDeviceService devices;
 
@@ -76,7 +80,7 @@ class WebPushNotificationSenderTest {
         when(response.getStatusLine()).thenReturn(statusLine);
         when(statusLine.getStatusCode()).thenReturn(201);
         webPushNotificationSender.init();
-        ReflectionTestUtils.setField(webPushNotificationSender, "pushService", pushService);
+        ReflectionTestUtils.setField(webPushNotificationSender, PUSH_SERVICE_FIELD, pushService);
         Logger logger = (Logger) LoggerFactory.getLogger(WebPushNotificationSender.class);
         Level previousLevel = logger.getLevel();
         logger.setLevel(Level.DEBUG);
@@ -117,17 +121,59 @@ class WebPushNotificationSenderTest {
         when(response.getStatusLine()).thenReturn(statusLine);
         when(statusLine.getStatusCode()).thenReturn(410);
         webPushNotificationSender.init();
-        ReflectionTestUtils.setField(webPushNotificationSender, "pushService", pushService);
+        ReflectionTestUtils.setField(webPushNotificationSender, PUSH_SERVICE_FIELD, pushService);
 
 
-        assertThatThrownBy(() -> webPushNotificationSender.sendDelivery(target, "제목", "내용", "key", "/notifications"))
+        assertThatThrownBy(() -> webPushNotificationSender.sendDelivery(target, "제목", "내용", "key", NOTIFICATIONS_PATH))
                 .isInstanceOf(NotificationProviderException.class)
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.WEB_PUSH_INVALID_SUBSCRIPTION);
-        verify(devices, never()).deleteDeviceByToken(endpoint);
+        verify(devices, never()).deleteInvalidSubscription(any());
         ArgumentCaptor<Notification> notification = ArgumentCaptor.forClass(Notification.class);
         verify(pushService).sendAsync(notification.capture(), eq(Encoding.AESGCM));
         String payload = new String(notification.getValue().getPayload(), StandardCharsets.UTF_8);
-        assertThat(new ObjectMapper().readTree(payload).get("url").asText()).isEqualTo("/notifications");
+        assertThat(new ObjectMapper().readTree(payload).get("url").asText()).isEqualTo(NOTIFICATIONS_PATH);
+    }
+
+    @Test
+    @DisplayName("테스트 발송 만료 응답은 발송 당시 구독과 일치하는 기기만 삭제 요청한다")
+    @SuppressWarnings("deprecation")
+    void expiredTestPushChecksOriginalSubscription() throws Exception {
+        NotificationDevice device = new NotificationDevice(11L, 1L, "https://fcm.googleapis.com/fcm/send/expired",
+                generateP256dh(), generateAuth(), "브라우저");
+        PushService pushService = Mockito.mock(PushService.class);
+        HttpResponse response = new BasicHttpResponse(HttpVersion.HTTP_1_1, 410, "Gone");
+        when(pushService.sendAsync(any(Notification.class), eq(Encoding.AESGCM)))
+                .thenReturn(CompletableFuture.completedFuture(response));
+        webPushNotificationSender.init();
+        ReflectionTestUtils.setField(webPushNotificationSender, PUSH_SERVICE_FIELD, pushService);
+
+        assertThatThrownBy(() -> webPushNotificationSender.send(NotificationTarget.ofWeb(device), "제목", "내용"))
+                .isInstanceOf(NotificationProviderException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.WEB_PUSH_INVALID_SUBSCRIPTION);
+
+        verify(devices).deleteInvalidSubscription(device);
+    }
+
+    @Test
+    @DisplayName("웹 푸시 서비스 장애 응답의 Retry-After를 발송 예외에 전달한다")
+    @SuppressWarnings("deprecation")
+    void forwardsRetryAfterOnServiceOutage() throws Exception {
+        NotificationTarget target = NotificationTarget.ofWeb("https://fcm.googleapis.com/fcm/send/outage",
+                generateP256dh(), generateAuth());
+        PushService pushService = Mockito.mock(PushService.class);
+        HttpResponse response = new BasicHttpResponse(HttpVersion.HTTP_1_1, 503, "Unavailable");
+        response.addHeader("Retry-After", "600");
+        when(pushService.sendAsync(any(Notification.class), eq(Encoding.AESGCM)))
+                .thenReturn(CompletableFuture.completedFuture(response));
+        webPushNotificationSender.init();
+        ReflectionTestUtils.setField(webPushNotificationSender, PUSH_SERVICE_FIELD, pushService);
+
+        assertThatThrownBy(() -> webPushNotificationSender.sendDelivery(target, "제목", "내용", "key", NOTIFICATIONS_PATH))
+                .isInstanceOfSatisfying(NotificationProviderException.class, failure -> {
+                    assertThat(failure.getErrorCode()).isEqualTo(ErrorCode.WEB_PUSH_SEND_ERROR);
+                    assertThat(failure.isRetryable()).isTrue();
+                    assertThat(failure.getRetryAfterSeconds()).isEqualTo(600L);
+                });
     }
 
     @Test
@@ -136,7 +182,7 @@ class WebPushNotificationSenderTest {
     void createsChromiumStagingPushRequest() throws Exception {
 
         String endpoint = "https://jmt17.google.com/fcm/send/client_id:fixture-token_1";
-        UserDeviceService subscriptions = new UserDeviceService(null, null, new WebPushEndpointValidator());
+        UserDeviceService subscriptions = new UserDeviceService(null, null, new WebPushEndpointValidator(), null);
         WebPushNotificationSender sender = new WebPushNotificationSender("", "", "", new ObjectMapper(), subscriptions);
         sender.init();
 
@@ -144,11 +190,11 @@ class WebPushNotificationSenderTest {
         HttpResponse response = new BasicHttpResponse(HttpVersion.HTTP_1_1, 201, "Created");
         when(pushService.sendAsync(any(Notification.class), eq(Encoding.AESGCM)))
                 .thenReturn(CompletableFuture.completedFuture(response));
-        ReflectionTestUtils.setField(sender, "pushService", pushService);
+        ReflectionTestUtils.setField(sender, PUSH_SERVICE_FIELD, pushService);
 
 
         sender.sendDelivery(NotificationTarget.ofWeb(endpoint, generateP256dh(), generateAuth()),
-                "제목", "내용", "key", "/notifications");
+                "제목", "내용", "key", NOTIFICATIONS_PATH);
 
 
         ArgumentCaptor<Notification> notification = ArgumentCaptor.forClass(Notification.class);

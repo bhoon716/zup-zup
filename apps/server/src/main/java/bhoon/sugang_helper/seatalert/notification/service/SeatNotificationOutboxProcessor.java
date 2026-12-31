@@ -60,12 +60,11 @@ public class SeatNotificationOutboxProcessor {
     private final NotificationService notificationService;
     private final SeatNotificationDeliveryStateService deliveryStateService;
     private final MeterRegistry meterRegistry;
-    private final InboxWebPushNotices webPushNotices;
 
     @Value("${app.notification.outbox.batch-size:50}")
     private int batchSize;
 
-    @Value("${app.notification.outbox.max-attempts:5}")
+    @Value("${app.notification.outbox.max-attempts:10}")
     private int maximumAttempts;
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -118,12 +117,15 @@ public class SeatNotificationOutboxProcessor {
 
         recordClaimToAttemptLag(claim, dispatch.channel());
         SeatDeliveryAttempt attempt = notificationService.attemptSeatOpening(
-                dispatch.userId(), dispatch.channel(), dispatch.outbox(), dispatch.idempotencyKey());
+                dispatch.userId(), dispatch.channel(), dispatch.outbox(), dispatch.idempotencyKey(), dispatch.deviceId());
         RuntimeException failure = attempt.channelFailure();
         String failureCode = failure == null ? null : SensitiveDataRedactor.failureCode(failure);
         int attempts = failure != null && NotificationFailureClassifier.isRetryable(failure) ? maximumAttempts : 1;
         SeatNotificationDeliveryFailureResult result = NotificationDeliveryRetry.settle(
                 () -> deliveryStateService.settleAttempt(claim, dispatch.userId(), attempt, failureCode, attempts));
+        if (dispatch.channel() == NotificationChannel.WEB && InboxWebPushNotices.isInvalidSubscription(failure)) {
+            return;
+        }
         if (failure == null) {
             if (!result.settled()) {
                 logSuccessSettlementSkipped(claim.deliveryId());
@@ -255,18 +257,17 @@ public class SeatNotificationOutboxProcessor {
             if (!notificationChannelPolicy.isChannelEnabled(user, channel) || existingChannels.contains(channel)) {
                 continue;
             }
-            if (notificationChannelPolicy.resolveDeliveryTargets(user, devices, channel).isEmpty()) {
-                if (channel == NotificationChannel.WEB) {
-                    webPushNotices.recordMissingDevice(user, "seat:" + outbox.getId(),
-                            outbox.getCourseKey(), outbox.getCourseName());
+            var targets = notificationChannelPolicy.resolveDeliveryTargets(user, devices, channel);
+            for (var target : targets) {
+                NotificationDevice device = target.getDevice();
+                if (device != null && device.registeredAt() != null && outbox.getCreatedAt() != null
+                        && device.registeredAt().isAfter(outbox.getCreatedAt())) {
+                    continue;
                 }
-                continue;
+                long deviceId = device == null ? SeatNotificationDelivery.NO_DEVICE : device.id();
+                deliveries.add(SeatNotificationDelivery.builder()
+                        .outbox(outbox).userId(user.id()).channel(channel).deviceId(deviceId).build());
             }
-            deliveries.add(SeatNotificationDelivery.builder()
-                    .outbox(outbox)
-                    .userId(user.id())
-                    .channel(channel)
-                    .build());
         }
     }
 

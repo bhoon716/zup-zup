@@ -13,7 +13,6 @@ import bhoon.sugang_helper.seatalert.notification.client.NotificationSender;
 import bhoon.sugang_helper.seatalert.notification.dto.provider.NotificationTarget;
 import bhoon.sugang_helper.seatalert.notification.entity.SeatNotificationOutbox;
 import java.time.Duration;
-import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -40,13 +39,15 @@ public class NotificationService implements NotificationOperations {
     private final NotificationProviderResilience notificationProviderResilience;
 
     SeatDeliveryAttempt attemptSeatOpening(Long userId, NotificationChannel channel, SeatNotificationOutbox outbox,
-                                           String idempotencyKey) {
+                                           String idempotencyKey, long deviceId) {
         NotificationRecipient user = userNotificationQuery.findById(userId).orElse(null);
         if (user == null || !notificationChannelPolicy.isChannelEnabled(user, channel)) {
             return SeatDeliveryAttempt.skipped(false);
         }
-        List<NotificationTarget> targets = resolveDeliveryTargets(user, channel);
-        if (targets.isEmpty()) {
+        NotificationTarget target = resolveDeliveryTargets(user, channel).stream()
+                .filter(candidate -> channel != NotificationChannel.WEB || candidate.getDevice().id() == deviceId)
+                .findFirst().orElse(null);
+        if (target == null) {
             return SeatDeliveryAttempt.skipped(channel == NotificationChannel.WEB);
         }
 
@@ -54,16 +55,13 @@ public class NotificationService implements NotificationOperations {
         String path = seatAlertPath(channel);
         String body = channel == NotificationChannel.DISCORD
                 ? message.body() + "\n\nhttps://www.zup-zup.com" + path : message.body();
-        List<SeatDeliveryAttempt.TargetFailure> failures = new ArrayList<>();
-        for (NotificationTarget target : targets) {
-            try {
-                sendDelivery(channel, target, message.title(), body, idempotencyKey, path);
-            } catch (RuntimeException exception) {
-                failures.add(new SeatDeliveryAttempt.TargetFailure(target, exception));
-            }
+        try {
+            sendDelivery(channel, target, message.title(), body, idempotencyKey, path);
+            return new SeatDeliveryAttempt(message.title(), message.body(), List.of(), null, false);
+        } catch (RuntimeException failure) {
+            return new SeatDeliveryAttempt(message.title(), message.body(),
+                    List.of(new SeatDeliveryAttempt.TargetFailure(target, failure)), failure, false);
         }
-        RuntimeException failure = channelFailure(channel, targets.size(), failures);
-        return new SeatDeliveryAttempt(message.title(), message.body(), failures, failure, false);
     }
 
     private static String seatAlertPath(NotificationChannel channel) {
@@ -72,27 +70,6 @@ public class NotificationService implements NotificationOperations {
             case DISCORD -> "/notifications?seat_alert=discord";
             case WEB -> "/notifications?seat_alert=web_push";
         };
-    }
-
-    private RuntimeException channelFailure(NotificationChannel channel, int targetCount,
-                                            List<SeatDeliveryAttempt.TargetFailure> failures) {
-        RuntimeException firstPermanentFailure = null;
-        for (var failure : failures) {
-            RuntimeException error = failure.exception();
-            if (NotificationFailureClassifier.isRetryable(error)) {
-                return error;
-            }
-            if (channel == NotificationChannel.WEB && InboxWebPushNotices.isInvalidSubscription(error)) {
-                continue;
-            }
-            if (firstPermanentFailure == null) {
-                firstPermanentFailure = error;
-            }
-        }
-        if (firstPermanentFailure == null && targetCount > 0 && failures.size() == targetCount) {
-            return failures.getFirst().exception();
-        }
-        return firstPermanentFailure;
     }
 
     List<NotificationTarget> resolveDeliveryTargets(NotificationRecipient user, NotificationChannel channel) {

@@ -7,6 +7,8 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import java.time.LocalDateTime;
+import java.util.Objects;
 import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
@@ -38,6 +40,13 @@ public class UserDevice extends BaseTimeEntity {
     @Column
     private String alias;
 
+    @Column(name = "delivery_eligible_from", updatable = false)
+    private LocalDateTime deliveryEligibleFrom;
+
+    public LocalDateTime getDeliveryEligibleFrom() {
+        return deliveryEligibleFrom == null ? getCreatedAt() : deliveryEligibleFrom;
+    }
+
     @Builder
     public UserDevice(Long userId, String token, String p256dh, String auth, String alias) {
         this.userId = userId;
@@ -47,11 +56,13 @@ public class UserDevice extends BaseTimeEntity {
         this.alias = alias;
     }
 
-    public void updateToken(Long userId, String token, String p256dh, String auth, String alias) {
-        this.userId = userId;
-        this.token = token;
-        this.p256dh = p256dh;
-        this.auth = auth;
+    public boolean matchesSubscription(String token, String p256dh, String auth) {
+        return Objects.equals(this.token, token)
+                && Objects.equals(this.p256dh, p256dh)
+                && Objects.equals(this.auth, auth);
+    }
+
+    public void updateAlias(String alias) {
         if (StringUtils.hasText(alias)) {
             this.alias = alias;
         }

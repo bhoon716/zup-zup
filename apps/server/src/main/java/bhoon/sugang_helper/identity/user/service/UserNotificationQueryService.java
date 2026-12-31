@@ -81,6 +81,6 @@ public class UserNotificationQueryService implements NotificationRecipients {
 
     private static NotificationDevice toNotificationDevice(UserDevice device) {
         return new NotificationDevice(device.getId(), device.getUserId(), device.getToken(),
-                device.getP256dh(), device.getAuth(), device.getAlias());
+                device.getP256dh(), device.getAuth(), device.getAlias(), device.getDeliveryEligibleFrom());
     }
 }

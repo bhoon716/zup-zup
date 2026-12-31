@@ -34,6 +34,7 @@ import org.mockito.Mock;
 import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 
 @ExtendWith(MockitoExtension.class)
 @SuppressWarnings("PMD.AvoidDuplicateLiterals")
@@ -51,13 +52,17 @@ class UserDeviceServiceTest {
     @Mock
     private UserRepository userRepository;
 
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
+
     private User testUser;
     private Logger userDeviceLogger;
     private ListAppender<ILoggingEvent> logAppender;
 
     @BeforeEach
     void setUp() {
-        userDeviceService = new UserDeviceService(userDeviceRepository, userRepository, new WebPushEndpointValidator());
+        userDeviceService = new UserDeviceService(userDeviceRepository, userRepository,
+                new WebPushEndpointValidator(), eventPublisher);
         securityUtil = mockStatic(SecurityUtil.class);
         testUser = mock(User.class);
         lenient().when(testUser.getId()).thenReturn(1L);
@@ -87,13 +92,14 @@ class UserDeviceServiceTest {
         RegisterDeviceCommand request = new RegisterDeviceCommand(
                 TOKEN, "NEW_P256DH", "NEW_AUTH", "NewAlias");
         UserDevice existingDevice = UserDevice.builder()
-                .userId(2L)
+                .userId(1L)
                 .token(TOKEN)
-                .p256dh("OLD_P256DH")
-                .auth("OLD_AUTH")
+                .p256dh(request.p256dh())
+                .auth(request.auth())
                 .alias("OldAlias")
                 .build();
-        given(userDeviceRepository.findByToken(TOKEN)).willReturn(Optional.of(existingDevice));
+        given(userRepository.findActiveByIdForUpdate(1L)).willReturn(Optional.of(testUser));
+        given(userDeviceRepository.findByTokenForUpdate(TOKEN)).willReturn(Optional.of(existingDevice));
 
         userDeviceService.registerDevice(request);
 
@@ -103,6 +109,7 @@ class UserDeviceServiceTest {
         assertThat(existingDevice.getAuth()).isEqualTo("NEW_AUTH");
         assertThat(existingDevice.getAlias()).isEqualTo("NewAlias");
         verify(userDeviceRepository, never()).save(any(UserDevice.class));
+        verifyNoInteractions(eventPublisher);
         assertRedactedTokenLog("notification_device_updated");
     }
 
@@ -117,7 +124,7 @@ class UserDeviceServiceTest {
         assertThatThrownBy(() -> userDeviceService.registerDevice(request))
                 .isInstanceOf(CustomException.class)
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.INVALID_INPUT);
-        verifyNoInteractions(userDeviceRepository);
+        verifyNoInteractions(userDeviceRepository, eventPublisher);
     }
 
     @Test
@@ -125,11 +132,13 @@ class UserDeviceServiceTest {
     void registerDevice_New_DoesNotLogRawToken() {
 
         mockUser();
-        given(userDeviceRepository.findByToken(TOKEN)).willReturn(Optional.empty());
+        given(userRepository.findActiveByIdForUpdate(1L)).willReturn(Optional.of(testUser));
+        given(userDeviceRepository.findByTokenForUpdate(TOKEN)).willReturn(Optional.empty());
 
         userDeviceService.registerDevice(
                 new RegisterDeviceCommand(TOKEN, "p256", "auth", "Personal phone"));
 
+        verifyNoInteractions(eventPublisher);
         assertRedactedTokenLog("notification_device_registered");
     }
 
@@ -154,6 +163,7 @@ class UserDeviceServiceTest {
         assertThatThrownBy(() -> userDeviceService.registerDevice(request))
                 .isInstanceOf(CustomException.class)
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.USER_UNAUTHORIZED);
+        verifyNoInteractions(userDeviceRepository, eventPublisher);
     }
 
 }

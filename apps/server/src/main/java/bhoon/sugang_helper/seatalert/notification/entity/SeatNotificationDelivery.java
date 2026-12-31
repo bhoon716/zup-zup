@@ -33,10 +33,12 @@ import org.hibernate.type.SqlTypes;
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Table(name = "seat_notification_deliveries", uniqueConstraints = {
-        @UniqueConstraint(name = "uk_seat_notif_delivery_outbox_user_channel",
-                columnNames = {"outbox_id", "user_id", "channel"})
+        @UniqueConstraint(name = "uk_seat_delivery_outbox_user_channel_device",
+                columnNames = {"outbox_id", "user_id", "channel", "device_id"})
 })
 public class SeatNotificationDelivery extends BaseTimeEntity {
+
+    public static final long NO_DEVICE = 0L;
 
     private static final Pattern FAILURE_CODE_PATTERN = Pattern.compile("^(?:[A-Z]\\d{3}|UNEXPECTED)$");
 
@@ -50,6 +52,9 @@ public class SeatNotificationDelivery extends BaseTimeEntity {
 
     @Column(name = "user_id", nullable = false)
     private Long userId;
+
+    @Column(name = "device_id", nullable = false)
+    private long deviceId;
 
     @Column(name = "idempotency_key", nullable = false, length = 36, updatable = false)
     private String idempotencyKey;
@@ -95,13 +100,19 @@ public class SeatNotificationDelivery extends BaseTimeEntity {
     private Long version;
 
     @Builder
-    private SeatNotificationDelivery(SeatNotificationOutbox outbox, Long userId, NotificationChannel channel) {
+    private SeatNotificationDelivery(SeatNotificationOutbox outbox, Long userId, NotificationChannel channel, long deviceId) {
         this.outbox = outbox;
         this.userId = userId;
         this.channel = channel;
+        this.deviceId = deviceId;
         this.idempotencyKey = UUID.randomUUID().toString();
         this.status = SeatNotificationDeliveryStatus.PENDING;
         this.nextAttemptAt = LocalDateTime.now();
+    }
+
+    public void skipAttempt(LocalDateTime now) {
+        clearClaim();
+        cancel(now);
     }
 
     public boolean isReady(LocalDateTime now) {

@@ -35,7 +35,7 @@ public class InboxChannelDeliveries {
     @Value("${app.notification.outbox.lease-seconds:60}")
     private long leaseSeconds;
 
-    @Value("${app.notification.outbox.max-attempts:5}")
+    @Value("${app.notification.outbox.max-attempts:10}")
     private int maximumAttempts;
 
     @Transactional(propagation = Propagation.MANDATORY)
@@ -110,7 +110,7 @@ public class InboxChannelDeliveries {
         }
         int attempts = NotificationFailureClassifier.isRetryable(failure) ? maximumAttempts : 1;
         boolean terminal = delivery.fail(attempts, now,
-                now.plusSeconds(NotificationDeliveryRetry.backoffSeconds(delivery.getAttempts() + 1)));
+                NotificationDeliveryRetry.retryAt(now, failure));
         notices.recordFailure(user, delivery.getId(), null, null, delivery.getChannel(),
                 dispatch.target(), failure, terminal);
     }

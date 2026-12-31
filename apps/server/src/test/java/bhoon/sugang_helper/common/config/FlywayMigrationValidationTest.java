@@ -476,6 +476,27 @@ class FlywayMigrationValidationTest {
                 VALUES (1, 'SUCCESS', '2026-11-11 09:00:00', '2026-11-11 09:00:00')
                 """)).isEqualTo(1);
 
+        jdbc.update("""
+                INSERT INTO user_devices (id, user_id, token, p256dh, auth, created_at)
+                VALUES (81, 1002, 'first', 'key', 'auth', '2026-11-11 09:00:00'),
+                       (82, 1002, 'second', 'key', 'auth', '2026-11-11 09:01:00'),
+                       (83, 1002, 'late', 'key', 'auth', '2026-11-11 11:00:00'),
+                       (84, 1002, 'changed', 'key', 'auth', '2026-11-11 09:00:00')
+                """);
+        jdbc.update("UPDATE user_devices SET updated_at = '2026-11-11 11:00:00' WHERE id = 84");
+        jdbc.update("""
+                INSERT INTO seat_notification_outbox
+                    (id, course_key, course_name, previous_seats, current_seats, status, version, created_at)
+                VALUES (1001, 'legacy-course', '이전 강의', 0, 1, 'PROCESSING', 0, '2026-11-11 10:00:00'),
+                       (1003, 'legacy-early', '이른 강의', 0, 1, 'PROCESSING', 0, '2026-11-11 08:00:00')
+                """);
+        jdbc.update("""
+                INSERT INTO seat_notification_deliveries
+                    (outbox_id, user_id, channel, status, attempts, next_attempt_at, idempotency_key)
+                VALUES (1001, 1002, 'WEB', 'PENDING', 2, NOW(6), UUID()),
+                       (1003, 1002, 'WEB', 'PENDING', 2, NOW(6), UUID())
+                """);
+
         Flyway flyway = Flyway.configure().dataSource(mysql.getJdbcUrl(), mysql.getUsername(), mysql.getPassword())
                 .locations(MIGRATION_LOCATION).load();
         flyway.migrate();
@@ -485,6 +506,13 @@ class FlywayMigrationValidationTest {
                 WHERE outbox_id = 1001 AND user_id = 1002 AND type = 'SEAT_OPENED' AND available_seats = 2
                   AND read_at = '2026-11-11 11:00:00' AND deleted_at = '2026-11-11 12:00:00'
                 """, Long.class)).isEqualTo(1L);
+        assertThat(jdbc.queryForList("""
+                SELECT device_id FROM seat_notification_deliveries
+                WHERE user_id = 1002 AND channel = 'WEB' AND attempts = 2
+                """, Long.class)).containsExactlyInAnyOrder(81L, 82L);
+        assertThat(jdbc.queryForList("""
+                SELECT status FROM seat_notification_outbox WHERE id IN (1001, 1003) ORDER BY id
+                """, String.class)).containsExactly("PROCESSING", "COMPLETED");
         return flyway;
     }
 

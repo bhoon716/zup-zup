@@ -8,10 +8,12 @@ public record SeatNotificationDeliveryDispatch(
         Long userId,
         NotificationChannel channel,
         SeatNotificationOutbox outbox,
-        String idempotencyKey) {
+        String idempotencyKey,
+        long deviceId) {
 
     public static SeatNotificationDeliveryDispatch from(SeatNotificationDelivery delivery) {
         return new SeatNotificationDeliveryDispatch(
-                delivery.getUserId(), delivery.getChannel(), delivery.getOutbox(), delivery.getIdempotencyKey());
+                delivery.getUserId(), delivery.getChannel(), delivery.getOutbox(), delivery.getIdempotencyKey(),
+                delivery.getDeviceId());
     }
 }

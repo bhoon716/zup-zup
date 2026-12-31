@@ -14,6 +14,7 @@ import bhoon.sugang_helper.common.api.error.ErrorCode;
 import bhoon.sugang_helper.common.api.security.SecurityUtil;
 import bhoon.sugang_helper.identity.auth.service.SessionInvalidator;
 import bhoon.sugang_helper.identity.events.UserWithdrawnEvent;
+import bhoon.sugang_helper.identity.events.WebPushDisabledEvent;
 import bhoon.sugang_helper.identity.user.dto.command.CompleteOnboardingCommand;
 import bhoon.sugang_helper.identity.user.dto.command.UpdateSettingsCommand;
 import bhoon.sugang_helper.identity.user.dto.result.UserProfileResult;
@@ -169,7 +170,7 @@ class UserServiceTest {
                 NEW_EMAIL, true, true, true);
 
         securityUtil.when(SecurityUtil::getCurrentUserEmail).thenReturn(TEST_EMAIL);
-        when(userRepository.findByEmail(TEST_EMAIL)).thenReturn(Optional.of(user));
+        when(userRepository.findActiveByEmailForUpdate(TEST_EMAIL)).thenReturn(Optional.of(user));
         when(emailVerificationService.isVerified(1L, NEW_EMAIL)).thenReturn(true);
 
 
@@ -180,6 +181,33 @@ class UserServiceTest {
         assertThat(result.discordEnabled()).isTrue();
         assertThat(user.getNotificationEmail()).isEqualTo(NEW_EMAIL);
         assertThat(user.isDiscordEnabled()).isTrue();
+        verifyNoInteractions(eventPublisher);
+    }
+
+    @Test
+    @DisplayName("웹 푸시를 끄고 같은 설정을 다시 저장하면 비활성화 이벤트는 한 번만 발행된다")
+    void publishesOnlyWhenWebPushBecomesDisabled() {
+        User user = User.builder().id(1L).email(TEST_EMAIL).role(Role.USER).webPushEnabled(true).build();
+        securityUtil.when(SecurityUtil::getCurrentUserEmail).thenReturn(TEST_EMAIL);
+        when(userRepository.findActiveByEmailForUpdate(TEST_EMAIL)).thenReturn(Optional.of(user));
+        UpdateSettingsCommand command = new UpdateSettingsCommand(TEST_EMAIL, true, false, false);
+
+        userService.updateSettings(command);
+        userService.updateSettings(command);
+
+        verify(eventPublisher).publishEvent(new WebPushDisabledEvent(1L));
+    }
+
+    @Test
+    @DisplayName("온보딩 완료 시 기존 웹 푸시를 끄면 비활성화 이벤트를 발행한다")
+    void publishesWhenOnboardingDisablesWebPush() {
+        User user = User.builder().id(1L).email(TEST_EMAIL).role(Role.USER).webPushEnabled(true).build();
+        securityUtil.when(SecurityUtil::getCurrentUserEmail).thenReturn(TEST_EMAIL);
+        when(userRepository.findActiveByEmailForUpdate(TEST_EMAIL)).thenReturn(Optional.of(user));
+
+        userService.completeOnboarding(new CompleteOnboardingCommand(TEST_EMAIL, true, false, false));
+
+        verify(eventPublisher).publishEvent(new WebPushDisabledEvent(1L));
     }
 
     @Test
@@ -198,7 +226,7 @@ class UserServiceTest {
                 "notify@example.com", true, true, false);
 
         securityUtil.when(SecurityUtil::getCurrentUserEmail).thenReturn(TEST_EMAIL);
-        when(userRepository.findByEmail(TEST_EMAIL)).thenReturn(Optional.of(user));
+        when(userRepository.findActiveByEmailForUpdate(TEST_EMAIL)).thenReturn(Optional.of(user));
         when(emailVerificationService.isVerified(1L, NOTIFY_EMAIL)).thenReturn(true);
 
 
