@@ -38,6 +38,14 @@ public interface SeatNotificationDeliveryRepository extends JpaRepository<SeatNo
         SeatNotificationDeliveryStatus getStatus();
     }
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    List<SeatNotificationDelivery> findByUserIdAndChannelAndStatusInOrderById(
+            Long userId, NotificationChannel channel, List<SeatNotificationDeliveryStatus> statuses);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    List<SeatNotificationDelivery> findByUserIdAndChannelAndDeviceIdAndStatusInOrderById(
+            Long userId, NotificationChannel channel, long deviceId, List<SeatNotificationDeliveryStatus> statuses);
+
     @Query("select distinct d.status from SeatNotificationDelivery d where d.outbox.id = :outboxId")
     List<SeatNotificationDeliveryStatus> findStatusesByOutboxId(@Param("outboxId") Long outboxId);
 

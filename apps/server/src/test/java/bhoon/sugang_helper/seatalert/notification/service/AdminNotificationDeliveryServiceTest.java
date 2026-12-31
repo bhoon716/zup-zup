@@ -93,6 +93,20 @@ class AdminNotificationDeliveryServiceTest {
         verify(adminAuditRecorder).recordDeliveryReplay(ADMIN_ID, 1L, "SENT", 0);
     }
 
+    @Test
+    @DisplayName("기기 식별자가 없는 이전 웹 푸시는 재전송을 거절한다")
+    void rejectsUnboundLegacyPush() {
+        SeatNotificationDelivery delivery = dlqDelivery();
+        ReflectionTestUtils.setField(delivery, "channel", NotificationChannel.WEB);
+        when(deliveryRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(delivery));
+
+        assertThatThrownBy(() -> service.replay(ADMIN_ID, 1L, false))
+                .isInstanceOf(CustomException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.NOTIFICATION_DELIVERY_REPLAY_NOT_ALLOWED);
+
+        assertThat(delivery.getStatus()).isEqualTo(SeatNotificationDeliveryStatus.DLQ);
+    }
+
     private SeatNotificationDelivery dlqDelivery() {
         SeatNotificationDelivery delivery = pendingDelivery();
         LocalDateTime now = LocalDateTime.of(2026, 7, 13, 14, 0);

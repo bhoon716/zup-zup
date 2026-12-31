@@ -15,6 +15,10 @@ public interface UserRepository extends JpaRepository<User, Long> {
     @Transactional(readOnly = true)
     Optional<User> findByEmail(String email);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select u from User u where u.email = :email and u.deletedAt is null")
+    Optional<User> findActiveByEmailForUpdate(@Param("email") String email);
+
     Optional<User> findByOauthIssuerAndOauthSubjectAndDeletedAtIsNull(String oauthIssuer, String oauthSubject);
 
     Optional<User> findByIdAndEmailAndDeletedAtIsNull(Long id, String email);

@@ -19,6 +19,8 @@ import lombok.extern.slf4j.Slf4j;
 import nl.martijndwars.webpush.Encoding;
 import nl.martijndwars.webpush.Notification;
 import nl.martijndwars.webpush.PushService;
+import org.apache.http.Header;
+import org.apache.http.HttpHeaders;
 import org.apache.http.HttpResponse;
 import org.bouncycastle.jce.provider.BouncyCastleProvider;
 import org.springframework.beans.factory.annotation.Value;
@@ -90,8 +92,9 @@ public class WebPushNotificationSender implements NotificationSender {
         try {
             sendPush(target, title, message, idempotencyKey, "/", false);
         } catch (NotificationProviderException exception) {
-            if (exception.getErrorCode() == ErrorCode.WEB_PUSH_INVALID_SUBSCRIPTION) {
-                userDeviceWebPushManagement.deleteDeviceByToken(target.getRecipient());
+            if (exception.getErrorCode() == ErrorCode.WEB_PUSH_INVALID_SUBSCRIPTION
+                    && target.getDevice() != null) {
+                userDeviceWebPushManagement.deleteInvalidSubscription(target.getDevice());
             }
             throw exception;
         }
@@ -129,7 +132,7 @@ public class WebPushNotificationSender implements NotificationSender {
             logSendStarted(endpointFingerprint);
             @SuppressWarnings("deprecation")
             Future<HttpResponse> request = pushService.sendAsync(notification, Encoding.AESGCM);
-            validateResponseStatus(awaitStatusCode(request));
+            validateResponseStatus(awaitResponse(request));
             logSendSucceeded(endpointFingerprint);
         } catch (CustomException e) {
             throw e;
@@ -160,15 +163,18 @@ public class WebPushNotificationSender implements NotificationSender {
         return builder.build();
     }
 
-    private void validateResponseStatus(int statusCode) {
+    private void validateResponseStatus(HttpResponse response) {
+        int statusCode = response.getStatusLine().getStatusCode();
         if (statusCode == 404 || statusCode == 410) {
             throw new NotificationProviderException(ErrorCode.WEB_PUSH_INVALID_SUBSCRIPTION,
                     false, "INVALID_RECIPIENT", statusCode, null);
         }
         if (statusCode >= 400) {
             boolean retryable = statusCode == 429 || statusCode >= 500;
+            Header retryAfter = retryable ? response.getFirstHeader(HttpHeaders.RETRY_AFTER) : null;
             throw new NotificationProviderException(ErrorCode.WEB_PUSH_SEND_ERROR,
-                    retryable, failureReason(statusCode), statusCode, null);
+                    retryable, failureReason(statusCode), statusCode,
+                    retryAfter == null ? null : RetryAfter.parseSeconds(retryAfter.getValue()), null);
         }
     }
 
@@ -182,9 +188,9 @@ public class WebPushNotificationSender implements NotificationSender {
         return "PERMANENT";
     }
 
-    private int awaitStatusCode(Future<HttpResponse> request) throws ExecutionException, InterruptedException {
+    private HttpResponse awaitResponse(Future<HttpResponse> request) throws ExecutionException, InterruptedException {
         try {
-            return request.get().getStatusLine().getStatusCode();
+            return request.get();
         } catch (InterruptedException exception) {
             request.cancel(true);
             Thread.currentThread().interrupt();

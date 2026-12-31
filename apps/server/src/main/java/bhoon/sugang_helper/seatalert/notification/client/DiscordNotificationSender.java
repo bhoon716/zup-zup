@@ -5,6 +5,9 @@ import bhoon.sugang_helper.common.api.security.SensitiveDataRedactor;
 import bhoon.sugang_helper.seatalert.api.NotificationChannel;
 import bhoon.sugang_helper.seatalert.notification.dto.provider.NotificationTarget;
 import bhoon.sugang_helper.seatalert.notification.exception.NotificationProviderException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.io.IOException;
 import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;
@@ -28,6 +31,8 @@ public class DiscordNotificationSender implements NotificationSender {
     private static final String EVENT_KEY = "event";
     private static final String CHANNEL_ID_FIELD = "id";
     private static final String USER_ID_FINGERPRINT_KEY = "userIdFingerprint";
+
+    private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
     private RestClient restClient;
 
@@ -118,19 +123,37 @@ public class DiscordNotificationSender implements NotificationSender {
     }
 
     private NotificationProviderException toProviderException(Exception failure) {
-        Integer statusCode = null;
-        if (failure instanceof RestClientResponseException responseException) {
-            statusCode = responseException.getStatusCode().value();
+        if (!(failure instanceof RestClientResponseException response)) {
+            return new NotificationProviderException(ErrorCode.DISCORD_SEND_ERROR, true, "ERROR", null, failure);
         }
-        boolean retryable = statusCode == null || statusCode == 429 || statusCode >= 500;
+        int statusCode = response.getStatusCode().value();
+        boolean retryable = statusCode == 429 || statusCode >= 500;
         String reason = "ERROR";
-        if (statusCode != null && statusCode == 429) {
+        if (statusCode == 429) {
             reason = "RATE_LIMIT";
-        }
-        if (statusCode != null && statusCode >= 500) {
+        } else if (statusCode >= 500) {
             reason = "OUTAGE";
         }
-        return new NotificationProviderException(ErrorCode.DISCORD_SEND_ERROR, retryable, reason, statusCode, failure);
+        return new NotificationProviderException(ErrorCode.DISCORD_SEND_ERROR, retryable, reason, statusCode,
+                retryable ? retryAfterSeconds(response) : null, failure);
+    }
+
+    private Long retryAfterSeconds(RestClientResponseException response) {
+        HttpHeaders headers = response.getResponseHeaders();
+        Long header = headers == null ? null : RetryAfter.parseSeconds(headers.getFirst(HttpHeaders.RETRY_AFTER));
+        if (response.getStatusCode().value() != 429) {
+            return header;
+        }
+        try {
+            JsonNode retryAfter = OBJECT_MAPPER.readTree(response.getResponseBodyAsByteArray()).path("retry_after");
+            if (!retryAfter.isNumber() || retryAfter.doubleValue() < 0) {
+                return header;
+            }
+            long seconds = (long) Math.ceil(retryAfter.doubleValue());
+            return header == null ? seconds : Math.max(seconds, header);
+        } catch (IOException exception) {
+            return header;
+        }
     }
 
     private void logMessageSent(String userIdFingerprint) {

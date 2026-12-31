@@ -59,7 +59,7 @@ class InboxWebPushNotices {
             return;
         }
         notices.recordFailure(user.id(), sourceKey, courseKey, courseName, NotificationChannel.WEB, device.alias());
-        if (!hasUsableDevices(user)) {
+        if (courseKey == null && !hasUsableDevices(user)) {
             notices.recordReregistration(user.id(), "web:expired:" + device.id(), courseKey, courseName);
         }
     }

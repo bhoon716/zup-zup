@@ -2,6 +2,7 @@ package bhoon.sugang_helper.seatalert.notification.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -82,8 +83,8 @@ class SeatNotificationOutboxRecoveryTest {
         when(userNotificationQuery.findDevicesByUserIds(List.of(1L))).thenReturn(List.of(
                 new NotificationDevice(1L, 1L, "web-endpoint", "p256", "auth", "브라우저")));
 
-        when(notificationService.attemptSeatOpening(eq(1L), any(), any(), any()))
-                .thenReturn(SeatDeliveryAttempt.skipped(false));
+        when(notificationService.attemptSeatOpening(eq(1L), any(), any(), any(), anyLong()))
+                .thenReturn(new SeatDeliveryAttempt("빈자리", "발송 성공", List.of(), null, false));
         processor.materializePendingOutboxes();
         List<SeatNotificationDeliveryClaim> deliveryClaims = deliveryStateService.claimReadyDeliveries();
         deliveryClaims.forEach(processor::processDelivery);
@@ -102,7 +103,7 @@ class SeatNotificationOutboxRecoveryTest {
                 .extracting(SeatNotificationOutbox::getStatus)
                 .isEqualTo(SeatNotificationOutboxStatus.COMPLETED);
         for (NotificationChannel channel : NotificationChannel.values()) {
-            verify(notificationService).attemptSeatOpening(eq(1L), eq(channel), any(), any());
+            verify(notificationService).attemptSeatOpening(eq(1L), eq(channel), any(), any(), anyLong());
         }
     }
 

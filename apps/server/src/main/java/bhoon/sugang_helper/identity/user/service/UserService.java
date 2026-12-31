@@ -2,6 +2,7 @@ package bhoon.sugang_helper.identity.user.service;
 
 import bhoon.sugang_helper.identity.auth.service.SessionInvalidator;
 import bhoon.sugang_helper.identity.events.UserWithdrawnEvent;
+import bhoon.sugang_helper.identity.events.WebPushDisabledEvent;
 import org.springframework.context.ApplicationEventPublisher;
 import bhoon.sugang_helper.common.api.error.CustomException;
 import bhoon.sugang_helper.common.api.error.ErrorCode;
@@ -44,20 +45,22 @@ public class UserService implements OnboardingNotificationRecipients {
         return UserProfileResult.from(requireCurrentUser());
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public UserProfileResult updateSettings(UpdateSettingsCommand command) {
-        User user = requireCurrentUser();
+        User user = requireCurrentUserForUpdate();
 
         String newEmail = command.notificationEmail();
         if (newEmail != null && !newEmail.equals(user.getNotificationEmail())) {
             requireVerifiedNotificationEmail(user, newEmail);
         }
 
+        boolean wasWebPushEnabled = user.isWebPushEnabled();
         user.updateSettings(
                 newEmail,
                 command.emailEnabled(),
                 command.webPushEnabled(),
                 command.discordEnabled());
+        publishWebPushDisabledIfChanged(user, wasWebPushEnabled);
         logUserNotificationSettingsUpdated(user.getId(), command.emailEnabled(), command.webPushEnabled());
         return UserProfileResult.from(user);
     }
@@ -76,18 +79,20 @@ public class UserService implements OnboardingNotificationRecipients {
         scheduleWithdrawalAuthInvalidation(userId, email, notificationEmail);
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public UserProfileResult completeOnboarding(CompleteOnboardingCommand command) {
-        User user = requireCurrentUser();
+        User user = requireCurrentUserForUpdate();
         String newEmail = command.notificationEmail();
 
         requireVerifiedNotificationEmail(user, newEmail);
 
+        boolean wasWebPushEnabled = user.isWebPushEnabled();
         user.completeOnboarding(
                 newEmail,
                 command.emailEnabled(),
                 command.webPushEnabled(),
                 command.discordEnabled());
+        publishWebPushDisabledIfChanged(user, wasWebPushEnabled);
         logUserOnboardingCompleted(user.getId(), SensitiveDataRedactor.fingerprint(user.getEmail()));
         return UserProfileResult.from(user);
     }
@@ -129,6 +134,17 @@ public class UserService implements OnboardingNotificationRecipients {
         User user = requireCurrentUser();
         user.unlinkDiscord();
         logUserDiscordUnlinked(user.getId());
+    }
+
+    private User requireCurrentUserForUpdate() {
+        return userRepository.findActiveByEmailForUpdate(SecurityUtil.getCurrentUserEmail())
+                .orElseThrow(() -> new CustomException(ErrorCode.USER_UNAUTHORIZED));
+    }
+
+    private void publishWebPushDisabledIfChanged(User user, boolean wasWebPushEnabled) {
+        if (wasWebPushEnabled && !user.isWebPushEnabled()) {
+            eventPublisher.publishEvent(new WebPushDisabledEvent(user.getId()));
+        }
     }
 
     private User requireCurrentUser() {

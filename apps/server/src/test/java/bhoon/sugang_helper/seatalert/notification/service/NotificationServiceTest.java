@@ -335,7 +335,7 @@ class NotificationServiceTest {
 
 
         for (NotificationChannel channel : NotificationChannel.values()) {
-            notificationService.attemptSeatOpening(1L, channel, outbox, canonicalKey);
+            notificationService.attemptSeatOpening(1L, channel, outbox, canonicalKey, 1L);
         }
 
 
@@ -350,31 +350,17 @@ class NotificationServiceTest {
     }
 
     @Test
-    @DisplayName("여러 기기가 실패하면 일시적 오류를 기준으로 채널을 재시도한다")
-    void prioritizesRetryableFailure() {
-        prepareWebDevices();
-        RuntimeException temporary = new RuntimeException("일시적 장애");
-        doThrow(new CustomException(ErrorCode.WEB_PUSH_MISSING_KEYS), temporary).when(notificationSender)
-                .sendDelivery(any(), anyString(), anyString(), anyString(), eq("/notifications?seat_alert=web_push"));
-
-        var result = sendWebAlert();
-
-        assertThat(result.channelFailure()).isSameAs(temporary);
-        assertThat(result.failures()).hasSize(2);
-    }
-
-    private void prepareWebDevices() {
+    @DisplayName("대상 기기가 없으면 다른 기기로 대신 발송하지 않는다")
+    void skipsMissingDevice() {
         addRecipient(User.builder().id(1L).email(EMAIL).webPushEnabled(true).build());
-        for (String token : List.of("first", "second")) {
-            addDevice(UserDevice.builder().userId(1L).token(token).p256dh("p256").auth("auth").build());
-        }
-        given(notificationSender.supports(NotificationChannel.WEB)).willReturn(true);
-    }
+        addDevice(UserDevice.builder().userId(1L).token("first").p256dh("p256").auth("auth").build());
 
-    private SeatDeliveryAttempt sendWebAlert() {
-        SeatNotificationOutbox outbox = SeatNotificationOutbox.builder()
-                .courseKey(COURSE_KEY).courseName(COURSE_NAME).currentSeats(1).previousSeats(0).build();
-        return notificationService.attemptSeatOpening(1L, NotificationChannel.WEB, outbox, "key");
+        var result = notificationService.attemptSeatOpening(1L, NotificationChannel.WEB,
+                SeatNotificationOutbox.builder().build(), "key", 2L);
+
+        assertThat(result.missingWebTarget()).isTrue();
+        assertThat(result.sent()).isFalse();
+        verify(notificationSender, never()).sendDelivery(any(), anyString(), anyString(), any(), anyString());
     }
 
     private void addRecipient(User user) {
